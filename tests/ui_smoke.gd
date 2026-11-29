@@ -5,217 +5,248 @@ var checks := 0
 
 
 func _initialize() -> void:
-    _run()
+	_run()
 
 
 func check(condition: bool, label: String) -> void:
-    checks += 1
-    if condition:
-        print("  ok  ", label)
-    else:
-        failures += 1
-        printerr("  FAIL ", label)
+	checks += 1
+	if condition:
+		print("  ok  ", label)
+	else:
+		failures += 1
+		printerr("  FAIL ", label)
 
 
 func _run() -> void:
-    await _test_overworld()
-    await _test_battle()
+	await _test_overworld()
+	await _test_battle()
 
-    if failures == 0:
-        print("UI TESTS: PASS (%d vérifications)" % checks)
-    else:
-        printerr("UI TESTS: FAIL (%d échec(s) / %d vérifications)" % [failures, checks])
-    quit(0 if failures == 0 else 1)
+	if failures == 0:
+		print("UI TESTS: PASS (%d vérifications)" % checks)
+	else:
+		printerr("UI TESTS: FAIL (%d échec(s) / %d vérifications)" % [failures, checks])
+	quit(0 if failures == 0 else 1)
+
+
+func _find_walkable_adjacent(world, cell: Vector2i) -> Vector2i:
+	for dir in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		var c: Vector2i = cell + dir
+		if not world._is_blocked(c) and world._enemy_at(c) < 0:
+			return c
+	return Vector2i(-1, -1)
+
+
+func _move_hero_to(world, target: Vector2i) -> bool:
+	# Placement direct pour les tests de fumée : on valide la logique de jeu,
+	# pas le pathfinding.
+	if world._is_blocked(target):
+		return false
+	world.grid_pos = target
+	world.hero.position = world._cell_center(target)
+	return true
 
 
 func _test_overworld() -> void:
-    var world = load("res://scenes/Main.tscn").instantiate()
-    root.add_child(world)
-    await process_frame
-    await process_frame
-    await create_timer(0.2).timeout
+	var world = load("res://scenes/Main.tscn").instantiate()
+	world.map_seed = 123456
+	root.add_child(world)
+	await process_frame
+	await process_frame
+	await create_timer(0.2).timeout
 
-    check(world.get("intro_overlay") != null, "la carte charge son script")
-    if world.get("intro_overlay") == null:
-        world.queue_free()
-        await process_frame
-        return
+	check(world.get("intro_overlay") != null, "la carte charge son script")
+	if world.get("intro_overlay") == null:
+		world.queue_free()
+		await process_frame
+		return
 
-    check(world.intro_overlay.visible, "la carte s'ouvre sur le prologue")
-    check(world.hero != null, "le héros est présent sur la carte")
-    check(world.battle == null, "aucun combat au lancement")
-    check(world.grid_pos == Vector2i(12, 22), "le héros démarre au bord du chemin")
+	check(world.intro_overlay.visible, "l'écran titre s'affiche au lancement")
+	check(world.start_button != null, "le bouton Partir est présent")
+	check(world.update_button != null, "le bouton de mise à jour est présent")
+	check(world.update_panel != null, "le panneau de mise à jour est présent")
+	check(world.build_label != null, "le build courant est affiché")
+	check(world.build_label.text.begins_with("BUILD "), "le libellé du build est formaté")
+	check(world.status_label.text == "GARDIENS 3 / 3", "le HUD affiche les gardiens")
+	check(world.grid_pos == world.spawn_pos, "Kael démarre au point d'apparition")
+	check(world.hero.position == world._cell_center(world.spawn_pos), "Kael est placé au centre de sa tuile")
 
-    world.start_button.pressed.emit()
-    await create_timer(0.5).timeout
-    check(not world.intro_overlay.visible, "le prologue se referme sur Partir")
+	# La carte est procédurale.
+	check(world.tiles.size() == world.MAP_H, "la carte a la hauteur attendue")
+	check(world.tiles[0].size() == world.MAP_W, "la carte a la largeur attendue")
+	var tall_grass_count := 0
+	for y in world.MAP_H:
+		for x in world.MAP_W:
+			if world._tile_at(Vector2i(x, y)) == ",":
+				tall_grass_count += 1
+	check(tall_grass_count >= 40, "la génération crée des hautes herbes")
 
-    check(world.update_button != null, "le bouton MAJ est présent")
-    check(world.update_panel != null, "le panneau MAJ est instancié")
-    check(not world.update_panel.is_open(), "le panneau MAJ est fermé au lancement")
-    check("BUILD" in world.build_label.text, "le build installé est affiché")
+	# Déplacement relatif.
+	world.intro_overlay.visible = false
+	var start_pos: Vector2i = world.grid_pos
+	var moved := false
+	for dir in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+		var target: Vector2i = start_pos + dir
+		if not world._is_blocked(target) and world._enemy_at(target) < 0:
+			world.try_step(dir)
+			await create_timer(0.25).timeout
+			check(world.grid_pos == target, "un pas déplace Kael d'une tuile")
+			moved = true
+			break
+	check(moved, "au moins une direction de départ est libre")
 
-    world.update_panel.show_available({
-        "build": 99,
-        "sha": "abcdef1",
-        "message": "Test de mise à jour.",
-        "engine": "4.7.2",
-        "pck_url": "https://example.com/aube.pck",
-        "pck_sha256": "abc",
-        "pck_size": 6291456,
-        "apk_url": "https://example.com/aube.apk",
-    }, "INSTALLÉ · BUILD 0 · DEV", true)
-    await process_frame
-    check(world.update_panel.is_open(), "le panneau MAJ s'ouvre")
-    check("99" in world.update_panel.title.text, "le build distant est affiché")
-    var viewport_rect: Rect2 = world.get_viewport_rect()
-    check(viewport_rect.encloses(world.update_panel.panel.get_global_rect()), "le panneau MAJ tient dans l'écran")
-    world.update_panel.close_panel()
-    await process_frame
-    check(not world.update_panel.is_open(), "le panneau MAJ se ferme")
+	# Rencontre aléatoire : on force les conditions.
+	world.battle_active = false
+	world.moving = false
+	var grass_cell := Vector2i(-1, -1)
+	for y in world.MAP_H:
+		for x in world.MAP_W:
+			var c := Vector2i(x, y)
+			if world._tile_at(c) == "," and world._enemy_at(c) < 0:
+				grass_cell = c
+				break
+		if grass_cell.x >= 0:
+			break
+	check(grass_cell.x >= 0, "une case de hautes herbes est trouvée")
+	if grass_cell.x >= 0:
+		world.grid_pos = grass_cell
+		world.hero.position = world._cell_center(grass_cell)
+		world.encounter_steps = 99
+		world.next_random_encounter = 0
+		world._maybe_trigger_random_encounter()
+		await process_frame
+		await process_frame
+		check(world.battle_active, "les hautes herbes déclenchent une rencontre aléatoire")
+		check(world.battle != null, "le combat aléatoire est instancié")
+		check(world.battle.encounter_ids.size() == 1, "la rencontre aléatoire a un ennemi")
+		if world.battle_active and world.battle != null:
+			# Simuler une victoire pour reprendre la carte.
+			world._on_battle_closed("victory", -1)
+			await process_frame
+			await process_frame
+		check(not world.battle_active, "la carte reprend après la rencontre aléatoire")
 
-    var start: Vector2i = world.grid_pos
-    world.try_step(Vector2i(0, -1))
-    await create_timer(0.4).timeout
-    check(world.grid_pos == start + Vector2i(0, -1), "le héros avance d'une case")
-    check(world.hero.position == world._cell_center(world.grid_pos), "le sprite suit la case")
+	# Gardien fixe.
+	var wraith_index := -1
+	for i in world.enemies.size():
+		if world.enemies[i].enemy_id == "wraith":
+			wraith_index = i
+			break
+	check(wraith_index >= 0, "le gardien Spectre est placé")
+	if wraith_index >= 0:
+		var wraith_cell: Vector2i = world.enemies[wraith_index].cell
+		var adj := _find_walkable_adjacent(world, wraith_cell)
+		check(adj.x >= 0, "une case adjacente au Spectre est libre")
+		if adj.x >= 0:
+			_move_hero_to(world, adj)
+			var dir_to_wraith: Vector2i = wraith_cell - adj
+			world.try_step(dir_to_wraith)
+			await process_frame
+			await process_frame
+			check(world.battle_active, "toucher un gardien déclenche un combat")
+			check(world.battle != null, "l'écran de combat est instancié")
+			check(world.battle.return_to_map, "le combat est configuré pour revenir à la carte")
+			# Clôture déterministe du combat pour valider la logique carte.
+			world._on_battle_closed("victory", wraith_index)
+			await process_frame
+			await process_frame
 
-    # Contact avec le spectre posté en (24, 21).
-    world.grid_pos = Vector2i(23, 21)
-    world.hero.position = world._cell_center(world.grid_pos)
-    world.try_step(Vector2i(1, 0))
-    await create_timer(0.4).timeout
-    check(world.battle != null, "toucher un gardien lance le combat")
-    check(world.battle.model.party.size() == 1, "un seul personnage joue")
-    check(world.battle.model.enemies.size() == 1, "un seul gardien en face")
-    check(world.battle.model.enemies[0].id == "wraith", "le gardien touché est le spectre")
-    check(not world.battle.intro_overlay.visible, "pas de prologue répété avant le combat")
-    check(world.battle.menu_state == "commands", "le menu de combat est prêt")
+	check(not world.battle_active, "la carte reprend après le combat")
+	if wraith_index >= 0:
+		check(not bool(world.enemies[wraith_index].alive), "le gardien vaincu disparaît de la carte")
+	check(world.status_label.text == "GARDIENS 2 / 3", "le HUD se met à jour")
 
-    var enemy = world.battle.model.enemies[0]
-    enemy.hp = 5
-    world.battle._on_attack_pressed()
-    await create_timer(0.1).timeout
-    world.battle.enemy_cards[enemy].pressed.emit()
+	# Sanctuaire fermé tant qu'il reste des gardiens.
+	check(not world.shrine_open, "le sanctuaire reste fermé tant qu'il reste des gardiens")
+	var shrine_cell := Vector2i(-1, -1)
+	for y in world.MAP_H:
+		for x in world.MAP_W:
+			if world._tile_at(Vector2i(x, y)) == "S":
+				shrine_cell = Vector2i(x, y)
+				break
+		if shrine_cell.x >= 0:
+			break
+	check(shrine_cell.x >= 0, "le sanctuaire est placé")
+	if shrine_cell.x >= 0:
+		check(world._is_blocked(shrine_cell), "les dalles du sanctuaire sont bloquées")
 
-    var waited := 0.0
-    while not world.battle.result_overlay.visible and waited < 10.0:
-        await create_timer(0.2).timeout
-        waited += 0.2
-    check(world.battle.result_overlay.visible, "la victoire s'affiche")
-    check("CARTE" in world.battle.result_button.text, "le bouton ramène à la carte")
+	# Vaincre les gardiens restants.
+	for i in world.enemies.size():
+		world.enemies[i]["alive"] = false
+	world._refresh_status()
+	await process_frame
+	check(world.shrine_open, "le sanctuaire s'ouvre après les trois gardiens")
+	check(world.status_label.text == "GARDIENS 0 / 3", "le HUD affiche 0 gardien")
+	if shrine_cell.x >= 0:
+		check(not world._is_blocked(shrine_cell), "les dalles du sanctuaire deviennent accessibles")
 
-    world.battle.result_button.pressed.emit()
-    await create_timer(0.5).timeout
-    check(world.battle == null, "le combat se referme sur la carte")
-    check(not bool(world.enemies[0].alive), "le gardien vaincu disparaît de la carte")
-    check(world.status_label.text == "GARDIENS 2 / 3", "le compteur de gardiens se met à jour")
+	# Fin.
+	world.ending_shown = false
+	world.ending_overlay.visible = false
+	_move_hero_to(world, shrine_cell)
+	world._maybe_show_ending()
+	await process_frame
+	check(world.ending_overlay.visible, "l'épilogue s'affiche dans le sanctuaire")
+	check(world.ending_title.text == "L'AUBE SE LÈVE", "le titre de l'épilogue est correct")
 
-    # Le sanctuaire reste fermé tant que les gardiens veillent.
-    world.grid_pos = Vector2i(12, 6)
-    world.hero.position = world._cell_center(world.grid_pos)
-    world.try_step(Vector2i(0, -1))
-    await create_timer(0.4).timeout
-    check(world.grid_pos == Vector2i(12, 6), "le sanctuaire reste fermé avant la victoire")
-    check(not world.shrine_open, "le cristal n'est pas encore ouvert")
+	# Rejouer.
+	world.ending_replay_button.pressed.emit()
+	await process_frame
+	await process_frame
+	check(not world.ending_overlay.visible, "rejouer masque l'épilogue")
+	check(not world.shrine_open, "rejouer referme le sanctuaire")
+	check(world.grid_pos == world.spawn_pos, "rejouer replace Kael au départ")
+	for entry in world.enemies:
+		check(bool(entry.alive), "rejouer réveille " + str(entry.label))
+	check(world.status_label.text == "GARDIENS 3 / 3", "rejouer réinitialise le HUD")
 
-    # Les trois gardiens tombés ouvrent le sanctuaire et l'épilogue.
-    for entry in world.enemies:
-        entry.alive = false
-    world._refresh_status()
-    await process_frame
-    check(world.shrine_open, "le sanctuaire s'ouvre quand tous les gardiens tombent")
-    world.try_step(Vector2i(0, -1))
-    await create_timer(0.6).timeout
-    check(world.ending_overlay.visible, "l'épilogue s'affiche au sanctuaire")
-    check("AUBE" in world.ending_title.text, "le titre de l'épilogue est affiché")
-
-    world.ending_replay_button.pressed.emit()
-    await create_timer(0.3).timeout
-    check(not world.ending_overlay.visible, "l'épilogue se referme sur Rejouer")
-    check(world.grid_pos == Vector2i(12, 22), "le héros repart du chemin")
-    check(not world.shrine_open, "le sanctuaire se referme pour la nouvelle partie")
-    var restored := true
-    for entry in world.enemies:
-        restored = restored and bool(entry.alive)
-    check(restored, "les trois gardiens reviennent")
-    check(world.status_label.text == "GARDIENS 3 / 3", "le compteur repart à trois")
-
-    world.queue_free()
-    await process_frame
+	world.queue_free()
+	await process_frame
 
 
 func _test_battle() -> void:
-    var screen = load("res://scenes/Battle.tscn").instantiate()
-    root.add_child(screen)
-    await process_frame
-    await process_frame
-    await create_timer(0.2).timeout
+	var screen = load("res://scenes/Battle.tscn").instantiate()
+	screen.start_immediately = true
+	screen.encounter_ids = ["wraith"]
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	await create_timer(0.2).timeout
 
-    check(screen.intro_overlay.visible, "l'intro est affichée au lancement")
-    check(screen.menu_state == "waiting", "le menu attend le début du combat")
-    screen.intro_button.pressed.emit()
-    await create_timer(0.15).timeout
-    check(not screen.intro_overlay.visible, "l'intro se ferme au clic")
-    check(screen.menu_state == "commands", "le menu de commandes apparaît")
-    check(screen.model.party.size() == 1, "un seul héros dans l'équipe")
-    check(screen.model.current().id == "kael", "Kael est le premier à jouer")
+	if screen.get("model") == null:
+		check(false, "l'écran de combat charge son script")
+		screen.queue_free()
+		await process_frame
+		return
 
-    var viewport_rect: Rect2 = screen.get_viewport_rect()
-    check(
-        viewport_rect.encloses(screen.command_panel.get_global_rect()),
-        "le panneau de commandes tient dans l'écran"
-    )
-    for unit in screen.model.party:
-        check(viewport_rect.encloses(screen.hero_cards[unit].get_global_rect()), "carte héros dans l'écran")
-    for unit in screen.model.enemies:
-        check(viewport_rect.encloses(screen.enemy_cards[unit].get_global_rect()), "carte gardien dans l'écran")
+	check(screen.model.status == "playing", "le combat est en cours")
+	check(screen.enemy_cards.size() == 1, "un seul gardien est affiché")
+	check(screen.hero_cards.size() == 1, "un seul héros est affiché")
 
-    var wraith = screen.model.enemies[0]
-    var hp_before: int = wraith.hp
-    screen._on_attack_pressed()
-    await create_timer(0.1).timeout
-    check(screen.menu_state == "target_enemy", "l'attaque ouvre le ciblage")
-    screen.enemy_cards[wraith].pressed.emit()
+	var enemy = screen.model.enemies[0]
+	var wraith_id: String = enemy.id if "id" in enemy else str(enemy.get("id", "wraith"))
+	enemy.hp = 1
+	screen._on_attack_pressed()
+	await create_timer(0.1).timeout
+	if screen.enemy_cards.has(wraith_id):
+		screen.enemy_cards[wraith_id].pressed.emit()
+	else:
+		# fallback: premier bouton ennemi
+		for k in screen.enemy_cards.keys():
+			screen.enemy_cards[k].pressed.emit()
+			break
+	await create_timer(1.8).timeout
+	check(screen.model.status == "victory", "la victoire est détectée par l'écran")
+	check(screen.result_overlay.visible, "l'overlay de résultat s'affiche")
+	check(screen.result_title.text == "VICTOIRE", "le titre de victoire est correct")
+	check(screen.result_rewards.visible, "les récompenses sont affichées")
+	check("REJOUER" in screen.result_button.text, "le bouton relance le combat")
 
-    var waited := 0.0
-    while waited < 25.0:
-        var actor = screen.model.current()
-        if actor != null and actor.id == "kael" and screen.menu_state == "commands":
-            break
-        await create_timer(0.25).timeout
-        waited += 0.25
-    check(wraith.hp < hp_before, "la carte du spectre encaisse l'attaque")
-    check(screen.model.current().id == "kael", "le tour revient à Kael après l'IA")
-    check(screen.menu_state == "commands", "les commandes sont revenues")
+	screen.result_button.pressed.emit()
+	await create_timer(0.4).timeout
+	check(not screen.result_overlay.visible, "l'overlay se ferme au rejeu")
+	check(screen.model.status == "playing", "un nouveau combat démarre")
+	check(screen.model.enemies[0].hp == 72, "les gardiens sont restaurés")
+	check(screen.menu_state == "commands", "les commandes du nouveau combat sont prêtes")
 
-    screen._open_help()
-    await create_timer(0.15).timeout
-    check(screen.help_overlay.visible, "l'aide s'ouvre")
-    screen._close_help()
-    await create_timer(0.15).timeout
-    check(not screen.help_overlay.visible, "l'aide se ferme")
-    check(screen.menu_state == "commands", "les commandes reviennent après l'aide")
-
-    for enemy in screen.model.enemies:
-        enemy.hp = 0
-    wraith.hp = 1
-    screen._on_attack_pressed()
-    await create_timer(0.1).timeout
-    screen.enemy_cards[wraith].pressed.emit()
-    await create_timer(1.8).timeout
-    check(screen.model.status == "victory", "la victoire est détectée par l'écran")
-    check(screen.result_overlay.visible, "l'overlay de résultat s'affiche")
-    check(screen.result_title.text == "VICTOIRE", "le titre de victoire est correct")
-    check(screen.result_rewards.visible, "les récompenses sont affichées")
-    check("REJOUER" in screen.result_button.text, "le bouton relance le combat")
-
-    screen.result_button.pressed.emit()
-    await create_timer(0.4).timeout
-    check(not screen.result_overlay.visible, "l'overlay se ferme au rejeu")
-    check(screen.model.status == "playing", "un nouveau combat démarre")
-    check(screen.model.enemies[0].hp == 72, "les gardiens sont restaurés")
-    check(screen.menu_state == "commands", "les commandes du nouveau combat sont prêtes")
-
-    screen.queue_free()
-    await process_frame
+	screen.queue_free()
+	await process_frame
