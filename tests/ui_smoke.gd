@@ -35,6 +35,12 @@ func _test_overworld() -> void:
     await process_frame
     await create_timer(0.2).timeout
 
+    check(world.get("intro_overlay") != null, "la carte charge son script")
+    if world.get("intro_overlay") == null:
+        world.queue_free()
+        await process_frame
+        return
+
     check(world.intro_overlay.visible, "la carte s'ouvre sur le prologue")
     check(world.hero != null, "le héros est présent sur la carte")
     check(world.battle == null, "aucun combat au lancement")
@@ -43,6 +49,30 @@ func _test_overworld() -> void:
     world.start_button.pressed.emit()
     await create_timer(0.5).timeout
     check(not world.intro_overlay.visible, "le prologue se referme sur Partir")
+
+    check(world.update_button != null, "le bouton MAJ est présent")
+    check(world.update_panel != null, "le panneau MAJ est instancié")
+    check(not world.update_panel.is_open(), "le panneau MAJ est fermé au lancement")
+    check("BUILD" in world.build_label.text, "le build installé est affiché")
+
+    world.update_panel.show_available({
+        "build": 99,
+        "sha": "abcdef1",
+        "message": "Test de mise à jour.",
+        "engine": "4.7.2",
+        "pck_url": "https://example.com/aube.pck",
+        "pck_sha256": "abc",
+        "pck_size": 6291456,
+        "apk_url": "https://example.com/aube.apk",
+    }, "INSTALLÉ · BUILD 0 · DEV", true)
+    await process_frame
+    check(world.update_panel.is_open(), "le panneau MAJ s'ouvre")
+    check("99" in world.update_panel.title.text, "le build distant est affiché")
+    var viewport_rect: Rect2 = world.get_viewport_rect()
+    check(viewport_rect.encloses(world.update_panel.panel.get_global_rect()), "le panneau MAJ tient dans l'écran")
+    world.update_panel.close_panel()
+    await process_frame
+    check(not world.update_panel.is_open(), "le panneau MAJ se ferme")
 
     var start: Vector2i = world.grid_pos
     world.try_step(Vector2i(0, -1))

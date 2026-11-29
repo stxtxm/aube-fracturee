@@ -48,12 +48,14 @@ jobs:
           ls "$ANDROID_HOME/platforms"
           ls "$ANDROID_HOME/build-tools"
 
-      - name: Générer la clé de debug
+      - name: Installer la clé de signature stable
         run: |
-          keytool -keyalg RSA -genkeypair -alias androiddebugkey \
-            -keypass android -keystore debug.keystore -storepass android \
-            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 \
-            -deststoretype pkcs12
+          set -euo pipefail
+          test -s signing/aube-debug.keystore
+          cp signing/aube-debug.keystore debug.keystore
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /tmp/keystore.txt
+          head -4 /tmp/keystore.txt
+          echo "SIGNATURE=stable"
 
       - name: Configurer l'éditeur Godot pour Android
         run: |
@@ -71,16 +73,51 @@ jobs:
           EOF
           cat "$HOME/.config/godot/editor_settings-4.7.tres"
 
-      - name: Exporter l'APK de debug
+      - name: Injecter la version du build
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from datetime import datetime, timezone
+
+          build = int(os.environ["GITHUB_RUN_NUMBER"])
+          sha = os.environ["GITHUB_SHA"][:7]
+          message = subprocess.check_output(["git", "log", "-1", "--pretty=%s"], text=True).strip()
+          built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          info = {"build": build, "sha": sha, "built_at": built_at, "message": message}
+          with open("build_info.json", "w", encoding="utf-8") as handle:
+              json.dump(info, handle, ensure_ascii=False, indent=2)
+              handle.write("\n")
+
+          preset = "export_presets.cfg"
+          with open(preset, encoding="utf-8") as handle:
+              text = handle.read()
+          text = re.sub(r"(?m)^version/code=.*$", f"version/code={build}", text)
+          text = re.sub(r"(?m)^version/name=.*$", f'version/name="0.2.0+{build}"', text)
+          with open(preset, "w", encoding="utf-8") as handle:
+              handle.write(text)
+          print(open("build_info.json", encoding="utf-8").read())
+          PY
+
+      - name: Importer le projet et lancer les tests
+        run: |
+          set -euo pipefail
+          .ci/godot-bin --headless --path . --import
+          .ci/godot-bin --headless --path . --script res://tests/run_tests.gd
+          .ci/godot-bin --headless --path . --script res://tests/ui_smoke.gd
+
+      - name: Exporter l'APK et le pack de contenu
         run: |
           set -euo pipefail
           mkdir -p build
-          .ci/godot-bin --headless --path . --import
           .ci/godot-bin --headless --path . --export-debug "Android" build/aube-fracturee.apk
+          .ci/godot-bin --headless --path . --export-pack "Android" build/aube-fracturee.pck
           ls -lh build
           test -s build/aube-fracturee.apk
+          test -s build/aube-fracturee.pck
+          strings build/aube-fracturee.pck | grep -q "build_info.json"
 
-      - name: Vérifier l'APK (paquet, lanceur, signature)
+      - name: Vérifier l'APK (paquet, permissions, signature)
         run: |
           set -euo pipefail
           SDK_BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -95,30 +132,79 @@ jobs:
           "$AAPT2" dump xmltree --file AndroidManifest.xml build/aube-fracturee.apk > /tmp/manifest.txt || true
           grep -nE "E: (activity|activity-alias)|android:name|MAIN|LAUNCHER" /tmp/manifest.txt | head -40 || true
 
+          echo "--- permissions ---"
+          "$AAPT2" dump permissions build/aube-fracturee.apk > /tmp/permissions.txt || true
+          cat /tmp/permissions.txt
+
           echo "--- signature ---"
           "$APKSIGNER" verify --verbose build/aube-fracturee.apk | head -4
 
           grep -q "package: name='com.stxtxm.aubefracturee'" /tmp/badging.txt
+          grep -q "versionCode='${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
+          grep -q "versionName='0.2.0+${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
           grep -q "android.intent.category.LAUNCHER" /tmp/manifest.txt
+          grep -q "android.permission.INTERNET" /tmp/permissions.txt
+          unzip -l build/aube-fracturee.apk | grep -q "build_info.json"
           echo "VERIF_APK=OK"
 
-      - name: Publier l'APK
+      - name: Préparer la publication
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os
+
+          info = json.load(open("build_info.json", encoding="utf-8"))
+          pck = open("build/aube-fracturee.pck", "rb").read()
+          repo = "stxtxm/aube-fracturee"
+          manifest = {
+              "build": info["build"],
+              "sha": info["sha"],
+              "built_at": info["built_at"],
+              "message": info["message"],
+              "engine": os.environ["GODOT_VERSION"],
+              "apk_url": f"https://github.com/{repo}/releases/download/apk-latest/aube-fracturee.apk",
+              "pck_url": f"https://github.com/{repo}/releases/download/apk-latest/aube-fracturee.pck",
+              "pck_size": len(pck),
+              "pck_sha256": hashlib.sha256(pck).hexdigest(),
+          }
+          with open("build/version.json", "w", encoding="utf-8") as handle:
+              json.dump(manifest, handle, ensure_ascii=False, indent=2)
+              handle.write("\n")
+
+          notes = (
+              f"**Build {info['build']}** · `{info['sha']}` · {info['built_at']}\n\n"
+              f"{info['message']}\n\n"
+              "**Mise à jour intégrée**\n\n"
+              "Au lancement, le jeu compare son build à cette publication. S'il existe une version plus récente, "
+              "il télécharge le pack de contenu et l'applique au redémarrage suivant. Le bouton **MAJ** en haut "
+              "à droite de la carte permet de vérifier et de télécharger à la demande ; l'APK complet reste "
+              "disponible en secours.\n\n"
+              "**Installation**\n\n"
+              "Télécharge `aube-fracturee.apk` et installe-le par-dessus l'ancienne version (même signature). "
+              "Les mises à jour de contenu suivantes ne demandent plus de réinstaller l'APK."
+          )
+          with open("build/release_notes.md", "w", encoding="utf-8") as handle:
+              handle.write(notes)
+          print(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Publier l'APK et le pack
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: "Aube Fracturée — APK de test"
-          body: |
-            APK de debug, dernière version de `main`.
-
-            **Installation sur Android**
-            1. Télécharger `aube-fracturee.apk` sur le téléphone.
-            2. Autoriser l'installation depuis cette source (Réglages → Appliquer → Installer des applis inconnues).
-            3. Ouvrir l'appli : le jeu se lance en paysage.
-          files: build/aube-fracturee.apk
+          name: "Aube Fracturée — build ${{ github.run_number }}"
+          body_path: build/release_notes.md
+          files: |
+            build/aube-fracturee.apk
+            build/aube-fracturee.pck
+            build/version.json
           fail_on_unmatched_files: true
 
-      - name: Conserver l'APK en artifact
+      - name: Conserver les fichiers en artifact
         uses: actions/upload-artifact@v4
         with:
           name: aube-fracturee-apk
-          path: build/aube-fracturee.apk
+          path: |
+            build/aube-fracturee.apk
+            build/aube-fracturee.pck
+            build/version.json

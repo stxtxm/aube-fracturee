@@ -1,6 +1,7 @@
 extends SceneTree
 
 const BattleModel = preload("res://scripts/battle_model.gd")
+const UpdateService = preload("res://scripts/update_service.gd")
 
 var failures := 0
 var checks := 0
@@ -44,6 +45,7 @@ func _initialize() -> void:
     _test_flee()
     _test_dead_unit_skipped()
     _test_round_rollover()
+    _test_update_checker()
 
     if failures == 0:
         print("MODEL TESTS: PASS (%d vérifications)" % checks)
@@ -253,3 +255,57 @@ func _test_round_rollover() -> void:
     model._advance()
     check(model.round_number == 2, "un nouveau tour de table démarre")
     check(model.turn_index == 0, "l'ordre repart de la première unité")
+
+
+func _test_update_checker() -> void:
+    var info := UpdateService.read_build_info()
+    check(info.has("build"), "build_info.json est lisible")
+    check(int(info.get("build", -1)) >= 0, "le build local est valide")
+
+    check(UpdateService.is_newer(5, 4), "un build supérieur est une mise à jour")
+    check(not UpdateService.is_newer(4, 4), "un build identique n'est pas une mise à jour")
+    check(not UpdateService.is_newer(3, 4), "un build inférieur n'est pas une mise à jour")
+
+    var engine_info := Engine.get_version_info()
+    var local_engine := "%d.%d.%d" % [
+        int(engine_info.major),
+        int(engine_info.minor),
+        int(engine_info.patch),
+    ]
+    var source := {
+        "build": 12,
+        "sha": "abc1234",
+        "message": "Test",
+        "engine": local_engine,
+        "pck_url": "https://example.com/a.pck",
+        "pck_size": 2048,
+        "pck_sha256": "deadbeef",
+        "apk_url": "https://example.com/a.apk",
+    }
+    var remote := UpdateService.parse_manifest(JSON.stringify(source))
+    check(int(remote.get("build", 0)) == 12, "le manifeste publie le bon build")
+    check(str(remote.get("sha", "")) == "abc1234", "le manifeste publie le SHA")
+    check(int(remote.get("pck_size", 0)) == 2048, "la taille du pack est lue")
+    check(UpdateService.pck_compatible(remote), "le pack du manifeste est compatible")
+    check(
+        not UpdateService.pck_compatible({"pck_url": "", "engine": local_engine}),
+        "un pack sans URL est refusé"
+    )
+    check(UpdateService.parse_manifest("pas du json").is_empty(), "un manifeste invalide est rejeté")
+    check(UpdateService.parse_manifest("{\"build\":0}").is_empty(), "un build nul est rejeté")
+    check(UpdateService.parse_manifest("{\"build\":\"12\"}").is_empty(), "un build non numérique est rejeté")
+    check(UpdateService.engine_matches(local_engine), "le moteur local est reconnu")
+    check(not UpdateService.engine_matches("1.0.0"), "un autre moteur est refusé")
+
+    var hash_path := "user://update_hash_test.txt"
+    var file := FileAccess.open(hash_path, FileAccess.WRITE)
+    check(file != null, "le fichier de test est créé")
+    if file != null:
+        file.store_string("abc")
+        file.close()
+        check(
+            UpdateService.file_sha256(hash_path) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "l'empreinte SHA-256 est correcte"
+        )
+    if FileAccess.file_exists(hash_path):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(hash_path))

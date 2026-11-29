@@ -3,6 +3,8 @@ extends Node2D
 const UiStyle = preload("res://scripts/ui_style.gd")
 const Hero = preload("res://scripts/overworld_hero.gd")
 const BattleScene = preload("res://scenes/Battle.tscn")
+const UpdateService = preload("res://scripts/update_service.gd")
+const UpdatePanel = preload("res://scripts/update_panel.gd")
 const BOLD_FONT = preload("res://fonts/LiberationSerif-Bold.ttf")
 const REGULAR_FONT = preload("res://fonts/LiberationSerif-Regular.ttf")
 
@@ -41,6 +43,13 @@ var hint_label: Label
 var dpad: Control
 var battle_layer: CanvasLayer
 var battle = null
+var updater = null
+var update_panel = null
+var update_button: Button = null
+var build_label: Label = null
+var remote_manifest: Dictionary = {}
+var auto_download_started := false
+var download_ready := false
 
 var touch_dir := Vector2i.ZERO
 var step_player: AudioStreamPlayer
@@ -55,12 +64,16 @@ func _ready() -> void:
     _build_audio()
     _build_hud()
     _build_intro()
+    _build_updater()
+    _confirm_pack_boot()
 
 
 func _process(_delta: float) -> void:
     if moving or battle_active:
         return
     if intro_overlay != null and intro_overlay.visible:
+        return
+    if update_panel != null and update_panel.is_open():
         return
     var dir := touch_dir
     if dir == Vector2i.ZERO:
@@ -87,6 +100,8 @@ func _unhandled_input(event: InputEvent) -> void:
     if battle_active:
         return
     if intro_overlay != null and intro_overlay.visible:
+        return
+    if update_panel != null and update_panel.is_open():
         return
     match (event as InputEventKey).physical_keycode:
         KEY_UP, KEY_W:
@@ -199,6 +214,8 @@ func try_step(dir: Vector2i) -> void:
         return
     if intro_overlay != null and intro_overlay.visible:
         return
+    if update_panel != null and update_panel.is_open():
+        return
 
     hero.set_facing(dir)
     var target := grid_pos + dir
@@ -277,6 +294,7 @@ func _on_battle_closed(status: String, enemy_index: int) -> void:
         _set_hint("Kael se réveille au bord du chemin. Le gardien rôde encore.")
     else:
         _set_hint("Kael reprend son souffle avant de poursuivre.")
+    _maybe_auto_download()
 
 
 # ---------------------------------------------------------------- HUD
@@ -362,6 +380,8 @@ func _build_hud() -> void:
     column.add_child(_label("CLAIRIÈRE DU SANCTUAIRE", 9, UiStyle.GOLD))
     status_label = _label("GARDIENS 3 / 3", 10, UiStyle.MUTED)
     column.add_child(status_label)
+    build_label = _label(_format_build_line(UpdateService.read_build_info()), 9, UiStyle.DIM)
+    column.add_child(build_label)
 
     # Consigne en bas au centre.
     hint_label = _label(
@@ -465,6 +485,7 @@ func _build_intro() -> void:
     intro_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
     hud_layer.add_child(intro_overlay)
     intro_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    intro_overlay.z_index = 10
 
     var center := CenterContainer.new()
     intro_overlay.add_child(center)
@@ -557,7 +578,269 @@ func _on_start_pressed() -> void:
         return
     var tween := create_tween()
     tween.tween_property(intro_overlay, "modulate:a", 0.0, 0.25)
-    tween.tween_callback(func() -> void: intro_overlay.visible = false)
+    tween.tween_callback(func() -> void:
+        intro_overlay.visible = false
+        _maybe_auto_download()
+    )
+
+
+# ---------------------------------------------------------------- mise à jour
+
+func _build_updater() -> void:
+    updater = UpdateService.new()
+    updater.name = "UpdateService"
+    add_child(updater)
+    updater.check_finished.connect(_on_update_checked)
+    updater.download_progress.connect(_on_update_progress)
+    updater.download_finished.connect(_on_update_downloaded)
+
+    var layer := CanvasLayer.new()
+    layer.name = "UpdateLayer"
+    layer.layer = 8
+    add_child(layer)
+
+    update_panel = UpdatePanel.new()
+    update_panel.theme = _make_theme()
+    layer.add_child(update_panel)
+    update_panel.check_requested.connect(_on_update_check_requested)
+    update_panel.download_requested.connect(_on_update_download_requested)
+    update_panel.apk_requested.connect(_on_update_apk_requested)
+    update_panel.quit_requested.connect(_on_update_quit_requested)
+
+    _build_update_button()
+    _report_previous_update_failure()
+
+    if updater.has_pending_restart():
+        _mark_update_ready()
+
+    if DisplayServer.get_name() != "headless" and not updater.has_pending_restart():
+        var timer := get_tree().create_timer(2.5)
+        timer.timeout.connect(func() -> void:
+            if updater != null and updater.mode == "" and not updater.has_pending_restart():
+                updater.check()
+        )
+
+
+func _build_update_button() -> void:
+    update_button = Button.new()
+    update_button.text = "MAJ"
+    update_button.theme = _make_theme()
+    update_button.focus_mode = Control.FOCUS_NONE
+    update_button.custom_minimum_size = Vector2(96, 40)
+    update_button.pressed.connect(_on_update_button_pressed)
+    hud_layer.add_child(update_button)
+    update_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    update_button.offset_left = -120
+    update_button.offset_right = -24
+    update_button.offset_top = 20
+    update_button.offset_bottom = 60
+
+
+func _confirm_pack_boot() -> void:
+    var boot := get_node_or_null("/root/UpdateBootstrap")
+    if boot == null or not boot.has_method("was_applied") or not boot.was_applied():
+        return
+    var timer := get_tree().create_timer(5.0)
+    timer.timeout.connect(func() -> void:
+        var node := get_node_or_null("/root/UpdateBootstrap")
+        if node != null and node.has_method("confirm_boot"):
+            node.confirm_boot()
+    )
+
+
+func _report_previous_update_failure() -> void:
+    var boot := get_node_or_null("/root/UpdateBootstrap")
+    if boot == null or not boot.has_method("take_failure"):
+        return
+    var failed := int(boot.take_failure())
+    if failed > 0 and update_panel != null:
+        update_panel.show_toast("Mise à jour %d annulée · version installée conservée." % failed, 10.0)
+
+
+func _on_update_checked(result: Dictionary) -> void:
+    if not bool(result.get("ok", false)):
+        if update_panel.is_open() and update_panel.state == "checking":
+            update_panel.show_error(str(result.get("error", "Vérification impossible.")))
+        return
+
+    var remote: Dictionary = result.get("manifest", {})
+    var installed := _installed_line()
+    if not bool(result.get("available", false)):
+        _set_update_badge("")
+        if update_panel.is_open():
+            update_panel.show_latest(remote, installed)
+        return
+
+    var remote_build := int(remote.get("build", 0))
+    if updater.pending_build() >= remote_build:
+        _mark_update_ready()
+        if update_panel.is_open():
+            var pending: Dictionary = updater.pending_info()
+            update_panel.show_ready(
+                int(pending.get("build", remote_build)),
+                str(pending.get("message", "")),
+                installed
+            )
+        return
+
+    _set_update_badge("●")
+    if update_panel.is_open():
+        update_panel.show_available(remote, installed, UpdateService.pck_compatible(remote))
+    _maybe_auto_download()
+
+
+func _on_update_progress(received: int, total: int) -> void:
+    if update_panel.is_open() and update_panel.state == "downloading":
+        update_panel.set_download_progress(received, total)
+
+
+func _on_update_downloaded(ok: bool, message: String) -> void:
+    if ok:
+        download_ready = true
+        _mark_update_ready()
+        if update_panel.is_open():
+            var pending: Dictionary = updater.pending_info()
+            update_panel.show_ready(
+                int(pending.get("build", 0)),
+                str(pending.get("message", "")),
+                _installed_line()
+            )
+    else:
+        _set_update_badge("!")
+        if update_panel.is_open():
+            update_panel.show_download_error(message)
+        else:
+            update_panel.show_toast("Mise à jour impossible · touche MAJ", 9.0)
+
+
+func _on_update_button_pressed() -> void:
+    if battle_active:
+        return
+    if update_panel.is_open():
+        update_panel.close_panel()
+        return
+
+    var installed := _installed_line()
+    if updater.has_pending_restart() or download_ready:
+        var pending: Dictionary = updater.pending_info()
+        update_panel.show_ready(
+            int(pending.get("build", updater.pending_build())),
+            str(pending.get("message", "")),
+            installed
+        )
+        return
+    if updater.downloading and not remote_manifest.is_empty():
+        update_panel.show_downloading(remote_manifest, installed)
+        return
+    if not remote_manifest.is_empty() and int(remote_manifest.get("build", 0)) > updater.current_build():
+        update_panel.show_available(remote_manifest, installed, UpdateService.pck_compatible(remote_manifest))
+        return
+    _on_update_check_requested()
+
+
+func _on_update_check_requested() -> void:
+    var installed := _installed_line()
+    if updater.downloading:
+        if not remote_manifest.is_empty():
+            update_panel.show_downloading(remote_manifest, installed)
+        return
+    if updater.has_pending_restart() or download_ready:
+        var pending: Dictionary = updater.pending_info()
+        update_panel.show_ready(
+            int(pending.get("build", updater.pending_build())),
+            str(pending.get("message", "")),
+            installed
+        )
+        return
+    update_panel.show_checking(installed)
+    updater.check()
+
+
+func _on_update_download_requested() -> void:
+    if remote_manifest.is_empty():
+        _on_update_check_requested()
+        return
+    if not UpdateService.pck_compatible(remote_manifest):
+        _on_update_apk_requested()
+        return
+    auto_download_started = true
+    update_panel.show_downloading(remote_manifest, _installed_line())
+    updater.download(remote_manifest)
+
+
+func _on_update_apk_requested() -> void:
+    var url := UpdateService.APK_URL
+    var remote_url := str(remote_manifest.get("apk_url", ""))
+    if not remote_url.is_empty():
+        url = remote_url
+    var err := OS.shell_open(url)
+    if err != OK:
+        update_panel.show_toast("Impossible d'ouvrir le navigateur.", 7.0)
+    else:
+        update_panel.show_toast("Le navigateur télécharge l'APK · installe-le par-dessus l'ancien.", 9.0)
+
+
+func _on_update_quit_requested() -> void:
+    get_tree().quit()
+
+
+func _maybe_auto_download() -> void:
+    if auto_download_started or download_ready or updater == null:
+        return
+    if remote_manifest.is_empty():
+        return
+    if intro_overlay != null and intro_overlay.visible:
+        return
+    if battle_active or updater.downloading or updater.mode != "":
+        return
+    var build := int(remote_manifest.get("build", 0))
+    if build <= updater.current_build():
+        return
+    if not UpdateService.pck_compatible(remote_manifest):
+        update_panel.show_toast("Build %d disponible · touche MAJ pour l'APK." % build, 8.0)
+        return
+    auto_download_started = true
+    _set_update_badge("…")
+    update_panel.show_toast("Mise à jour %d · téléchargement…" % build, 6.0)
+    updater.download(remote_manifest)
+
+
+func _mark_update_ready() -> void:
+    download_ready = true
+    _set_update_badge("●")
+    var info := UpdateService.read_build_info()
+    var pending: int = updater.pending_build()
+    if build_label != null:
+        var line := _format_build_line(info)
+        if pending > int(info.get("build", 0)):
+            line += " → %d" % pending
+        build_label.text = line
+    if update_panel != null:
+        update_panel.show_toast("Mise à jour prête · ferme et rouvre le jeu.", 9.0)
+
+
+func _set_update_badge(mark: String) -> void:
+    if update_button == null:
+        return
+    update_button.text = "MAJ" if mark.is_empty() else "MAJ %s" % mark
+    var color := UiStyle.INK if mark.is_empty() else UiStyle.GOLD_BRIGHT
+    update_button.add_theme_color_override("font_color", color)
+    update_button.add_theme_color_override("font_pressed_color", UiStyle.VOID)
+
+
+func _format_build_line(info: Dictionary) -> String:
+    var build := int(info.get("build", 0))
+    if build <= 0:
+        return "BUILD DEV · NON PUBLIÉ"
+    return "BUILD %d · %s" % [build, str(info.get("sha", ""))]
+
+
+func _installed_line() -> String:
+    var info := UpdateService.read_build_info()
+    var build := int(info.get("build", 0))
+    if build <= 0:
+        return "INSTALLÉ · BUILD DEV"
+    return "INSTALLÉ · BUILD %d · %s" % [build, str(info.get("sha", ""))]
 
 
 # ---------------------------------------------------------------- audio
