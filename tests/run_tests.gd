@@ -46,6 +46,7 @@ func _initialize() -> void:
     _test_dead_unit_skipped()
     _test_round_rollover()
     _test_update_checker()
+    _test_android_export_preset()
 
     if failures == 0:
         print("MODEL TESTS: PASS (%d vérifications)" % checks)
@@ -309,3 +310,22 @@ func _test_update_checker() -> void:
         )
     if FileAccess.file_exists(hash_path):
         DirAccess.remove_absolute(ProjectSettings.globalize_path(hash_path))
+
+
+func _test_android_export_preset() -> void:
+    var path := "res://export_presets.cfg"
+    check(FileAccess.file_exists(path), "export_presets.cfg est présent")
+    var file := FileAccess.open(path, FileAccess.READ)
+    check(file != null, "export_presets.cfg est lisible")
+    if file == null:
+        return
+    var text := file.get_as_text()
+    file.close()
+
+    check(text.find('package/unique_name="com.stxtxm.aubefracturee"') != -1, "le nom de paquet Android est correct")
+    check(text.find("architectures/arm64-v8a=true") != -1, "l'ABI arm64-v8a est activée pour Pixel 9a")
+    check(text.find("architectures/armeabi-v7a=true") != -1, "l'ABI armeabi-v7a est activée")
+    check(text.find("package/signed=true") != -1, "l'APK est signé")
+    check(text.find('gradle_build/min_sdk="24"') != -1, "min_sdk Android est défini")
+    check(text.find('gradle_build/target_sdk="35"') != -1, "target_sdk Android est défini pour Android 15")
+    check(text.find('keystore/debug="debug.keystore"') != -1, "la clé debug stable est configurée")

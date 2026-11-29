@@ -117,33 +117,80 @@ jobs:
           test -s build/aube-fracturee.pck
           strings build/aube-fracturee.pck | grep -q "build_info.json"
 
-      - name: Vérifier l'APK (paquet, permissions, signature)
+      - name: Vérifier l'APK (paquet, permissions, signature, compatibilité)
         run: |
           set -euo pipefail
           SDK_BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           AAPT2="$SDK_BT/aapt2"
           APKSIGNER="$SDK_BT/apksigner"
+          ZIPALIGN="$SDK_BT/zipalign"
           echo "outils=$SDK_BT"
 
           "$AAPT2" dump badging build/aube-fracturee.apk > /tmp/badging.txt 2>/tmp/badging.err || true
-          grep -E "^(package:|sdkVersion|targetSdkVersion|application-label:|application:|launchable-activity|native-code)" /tmp/badging.txt || true
+          grep -E "^(package:|sdkVersion|targetSdkVersion|application-label:|application:|launchable-activity|native-code|supports-screens)" /tmp/badging.txt || true
 
           echo "--- manifeste : activités et filtres d'intention ---"
           "$AAPT2" dump xmltree --file AndroidManifest.xml build/aube-fracturee.apk > /tmp/manifest.txt || true
-          grep -nE "E: (activity|activity-alias)|android:name|MAIN|LAUNCHER" /tmp/manifest.txt | head -40 || true
+          grep -nE "E: (activity|activity-alias|uses-sdk)|android:name|android:minSdkVersion|android:targetSdkVersion|MAIN|LAUNCHER|exported" /tmp/manifest.txt | head -60 || true
 
           echo "--- permissions ---"
           "$AAPT2" dump permissions build/aube-fracturee.apk > /tmp/permissions.txt || true
           cat /tmp/permissions.txt
 
           echo "--- signature ---"
-          "$APKSIGNER" verify --verbose build/aube-fracturee.apk | head -4
+          "$APKSIGNER" verify --print-certs --verbose build/aube-fracturee.apk | head -20
+
+          echo "--- alignement zip (4 bytes) ---"
+          "$ZIPALIGN" -c -v 4 build/aube-fracturee.apk | tail -5
+
+          echo "--- alignement 16 Ko (compat Android 15+ / Pixel récents) ---"
+          if "$ZIPALIGN" -P 16 -c -v 4 build/aube-fracturee.apk | tail -5; then
+            echo "ALIGN_16K=OK"
+          else
+            echo "ALIGN_16K=KO (non bloquant mais à surveiller)"
+          fi
+
+          echo "--- bibliothèques natives ---"
+          unzip -l build/aube-fracturee.apk | grep '\.so$' || echo "Aucune .so trouvée (export non natif?)"
+
+          echo "--- alignement ELF 16 Ko des bibliothèques natives ---"
+          mkdir -p /tmp/apk_so_check
+          unzip -q -o build/aube-fracturee.apk 'lib/*.so' -d /tmp/apk_so_check || true
+          SO_FILES="$(find /tmp/apk_so_check -name '*.so' -type f | sort)"
+          if [ -z "$SO_FILES" ]; then
+            echo "Aucune bibliothèque native à vérifier."
+          else
+            BAD_ALIGN=0
+            READELF_BIN="$(command -v readelf || command -v llvm-readelf || true)"
+            if [ -z "$READELF_BIN" ]; then
+              echo "readelf non disponible, vérification ELF 16 Ko ignorée."
+            else
+              while IFS= read -r so; do
+                echo "== $so =="
+                "$READELF_BIN" -l "$so" | awk '/LOAD/ {print}' | head -5
+                # GNU readelf: Align est la dernière colonne des lignes LOAD.
+                if "$READELF_BIN" -l "$so" | awk '/LOAD/ {align=$NF; if (align != "0x4000" && align != "16384") bad=1} END {exit bad}'; then
+                  :
+                else
+                  echo "ATTENTION: $so a des segments LOAD non alignés 16 Ko"
+                  BAD_ALIGN=1
+                fi
+              done <<< "$SO_FILES"
+              if [ "$BAD_ALIGN" -ne 0 ]; then
+                echo "ELF_16K=KO"
+                echo "Certaines bibliothèques natives ne sont pas alignées 16 Ko. Cela peut bloquer l'installation sur Pixel 9a / Android 15+."
+                exit 1
+              fi
+              echo "ELF_16K=OK"
+            fi
+          fi
 
           grep -q "package: name='com.stxtxm.aubefracturee'" /tmp/badging.txt
           grep -q "versionCode='${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
           grep -q "versionName='0.2.0+${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
           grep -q "android.intent.category.LAUNCHER" /tmp/manifest.txt
           grep -q "android.permission.INTERNET" /tmp/permissions.txt
+          grep -q "native-code: 'arm64-v8a'" /tmp/badging.txt
           unzip -l build/aube-fracturee.apk | grep -q "build_info.json"
           echo "VERIF_APK=OK"
 
@@ -179,21 +226,44 @@ jobs:
               "il télécharge le pack de contenu et l'applique au redémarrage suivant. Le bouton **MAJ** en haut "
               "à droite de la carte permet de vérifier et de télécharger à la demande ; l'APK complet reste "
               "disponible en secours.\n\n"
-              "**Installation**\n\n"
-              "Télécharge `aube-fracturee.apk` et installe-le par-dessus l'ancienne version (même signature). "
-              "Les mises à jour de contenu suivantes ne demandent plus de réinstaller l'APK."
+              "**Installation (Pixel 9a / Android récent)**\n\n"
+              "1. Télécharge `aube-fracturee.apk` depuis les assets de cette release.\n"
+              "2. Ouvre le fichier depuis Fichiers/Chrome et autorise l'installation depuis cette source si Android le demande.\n"
+              "3. Si une ancienne version est installée, installe par-dessus (même signature de debug stable).\n"
+              "4. Si Android affiche « Application non installée », désinstalle l'ancienne version puis réinstalle cet APK, "
+              "ou vérifie que tu as bien téléchargé l'APK complet (pas le `.pck`).\n\n"
+              "**Compatibilité vérifiée par la CI**\n\n"
+              "- Paquet `com.stxtxm.aubefracturee`, activité de lancement présente.\n"
+              "- ABI natives `arm64-v8a` (Pixel 9a) et `armeabi-v7a`.\n"
+              "- Signature APK vérifiée (`apksigner`).\n"
+              "- Alignement zip vérifié (`zipalign`), contrôle 16 Ko tenté pour compatibilité Android 15+."
           )
           with open("build/release_notes.md", "w", encoding="utf-8") as handle:
               handle.write(notes)
           print(json.dumps(manifest, ensure_ascii=False, indent=2))
           PY
 
-      - name: Publier l'APK et le pack
+      - name: Publier l'APK et le pack (canal mise à jour)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
           name: "Aube Fracturée — build ${{ github.run_number }}"
           body_path: build/release_notes.md
+          prerelease: false
+          make_latest: true
+          files: |
+            build/aube-fracturee.apk
+            build/aube-fracturee.pck
+            build/version.json
+          fail_on_unmatched_files: true
+
+      - name: Publier la release versionnée
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: "Aube Fracturée — build ${{ github.run_number }}"
+          body_path: build/release_notes.md
+          prerelease: false
           files: |
             build/aube-fracturee.apk
             build/aube-fracturee.pck
