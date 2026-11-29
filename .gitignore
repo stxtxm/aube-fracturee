@@ -3,3 +3,8 @@ tools/godot
 tools/godot.exe
 *.tmp
 *.log
+
+# Export Android / CI
+build/
+.ci/
+debug.keystore
