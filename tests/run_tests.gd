@@ -30,6 +30,7 @@ class FakeRng extends RefCounted:
 
 func _initialize() -> void:
     _test_initial_state()
+    _test_encounter_selection()
     _test_attack_and_turn_advance()
     _test_damage_floor_guard_and_crit()
     _test_defend()
@@ -66,12 +67,22 @@ func check(condition: bool, label: String) -> void:
 
 func _test_initial_state() -> void:
     var model = _make_model()
-    check(model.party.size() == 3, "trois héros dans l'équipe")
+    check(model.party.size() == 1, "un seul héros dans l'équipe")
+    check(model.party[0].id == "kael", "Kael est le personnage joué")
     check(model.enemies.size() == 3, "trois gardiens en face")
     check(model.status == "playing", "le combat démarre")
-    check(model.current().id == "borin", "Borin agit en premier (vitesse 14)")
+    check(model.current().id == "kael", "Kael agit en premier (vitesse 15)")
     check(model.order[0].speed >= model.order[1].speed, "ordre décroissant par vitesse")
     check(model.inventory[0].count == 3, "trois potions au départ")
+
+
+func _test_encounter_selection() -> void:
+    var solo = BattleModel.new(1, FakeRng.new(), ["wraith"])
+    check(solo.enemies.size() == 1, "une embuscade ne garde qu'un ennemi")
+    check(solo.enemies[0].id == "wraith", "l'ennemi demandé est le spectre")
+
+    var full = BattleModel.new(1, FakeRng.new())
+    check(full.enemies.size() == 3, "sans filtre, les trois gardiens sont présents")
 
 
 func _test_attack_and_turn_advance() -> void:
@@ -88,18 +99,18 @@ func _test_attack_and_turn_advance() -> void:
 
 func _test_damage_floor_guard_and_crit() -> void:
     var model = _make_model([0.9])
-    var borin = model.party[2]
+    var kael = model.party[0]
     var wraith = model.enemies[0]
-    var normal = model._compute_damage(borin, wraith, 1.0).amount
+    var normal = model._compute_damage(kael, wraith, 1.0).amount
     wraith.guarding = true
-    var guarded = model._compute_damage(borin, wraith, 1.0).amount
+    var guarded = model._compute_damage(kael, wraith, 1.0).amount
     check(guarded < normal, "la garde réduit les dégâts")
     wraith.guarding = false
-    var tiny = model._compute_damage(borin, wraith, 0.0).amount
+    var tiny = model._compute_damage(kael, wraith, 0.0).amount
     check(tiny == 1, "les dégâts ne descendent jamais sous 1")
 
     var crit_model = _make_model([0.0])
-    var crit = crit_model._compute_damage(borin, wraith, 1.0)
+    var crit = crit_model._compute_damage(kael, wraith, 1.0)
     check(crit.crit, "un jet bas déclenche un critique")
     check(crit.amount > normal, "le critique inflige plus de dégâts")
 
@@ -117,34 +128,53 @@ func _test_defend() -> void:
 
 func _test_heal_skill() -> void:
     var model = _make_model()
-    model.turn_index = model.order.find(model.party[1])
-    var lyra = model.current()
-    check(lyra.id == "lyra", "Lyra est bien active")
-    var kael = model.party[0]
+    var kael = model.current()
+    kael.skills.append({
+        "id": "heal_test",
+        "name": "Soin",
+        "cost": 10,
+        "heal": 58,
+        "target": "ally",
+        "kind": "heal",
+        "desc": "Soin de test."
+    })
+    var index: int = kael.skills.size() - 1
     kael.hp = 40
-    var mp_before = lyra.mp
-    var result = model.player_skill(1, kael)
+    var mp_before: int = kael.mp
+    var result = model.player_skill(index, kael)
     check(result.ok, "soin accepté")
     check(kael.hp == 98, "le soin rend 58 PV")
-    check(lyra.mp == mp_before - 10, "le soin coûte 10 MP")
-    var again = model.player_skill(1, kael)
+    check(kael.mp == mp_before - 10, "le soin coûte 10 MP")
+
+    model.turn_index = model.order.find(kael)
+    kael.hp = kael.max_hp
+    var again = model.player_skill(index, kael)
     check(not again.ok, "on ne soigne pas au-delà des PV max")
 
 
 func _test_aoe_skill() -> void:
     var model = _make_model()
-    var borin = model.current()
+    var kael = model.current()
+    kael.skills.append({
+        "id": "rain_test",
+        "name": "Pluie de flèches",
+        "cost": 12,
+        "power": 1.0,
+        "target": "all_enemies",
+        "kind": "damage",
+        "desc": "Zone de test."
+    })
     var before := []
     for enemy in model.enemies:
         before.append(enemy.hp)
-    var result = model.player_skill(1, null)
+    var result = model.player_skill(kael.skills.size() - 1, null)
     check(result.ok, "compétence de zone acceptée")
     var touched := 0
     for i in model.enemies.size():
         if model.enemies[i].hp < before[i]:
             touched += 1
     check(touched == 3, "les trois gardiens sont touchés")
-    check(borin.mp == 18, "la pluie de flèches coûte 12 MP")
+    check(kael.mp == 18, "la pluie de flèches coûte 12 MP")
 
 
 func _test_item() -> void:
@@ -161,7 +191,7 @@ func _test_insufficient_mp() -> void:
     var model = _make_model()
     var actor = model.current()
     actor.mp = 0
-    var result = model.player_skill(1, null)
+    var result = model.player_skill(0, model.enemies[0])
     check(not result.ok, "MP insuffisants refusés")
     check(model.current() == actor, "un refus ne consomme pas le tour")
 
@@ -182,7 +212,7 @@ func _test_defeat() -> void:
     for hero in model.party:
         hero.hp = 0
     model._check_end()
-    check(model.status == "defeat", "toute l'équipe à terre déclenche la défaite")
+    check(model.status == "defeat", "le héros à terre déclenche la défaite")
 
 
 func _test_enemy_action() -> void:
@@ -190,12 +220,12 @@ func _test_enemy_action() -> void:
     model.turn_index = 1
     var wolf = model.current()
     check(wolf.id == "wolf", "le loup d'ombre agit")
-    var lyra = model.party[1]
-    var before = lyra.hp
+    var kael = model.party[0]
+    var before = kael.hp
     var result = model.enemy_action()
     check(result.ok, "l'IA joue son tour")
-    check(lyra.hp < before, "l'IA blesse la cible choisie")
-    check(model.current().id == "lyra", "le tour revient à Lyra")
+    check(kael.hp < before, "l'IA blesse la cible choisie")
+    check(model.current().id == "wraith", "le tour avance dans l'ordre")
 
 
 func _test_flee() -> void:
@@ -214,7 +244,7 @@ func _test_dead_unit_skipped() -> void:
     var model = _make_model()
     model.order[1].hp = 0
     model.player_defend()
-    check(model.current().id == "lyra", "l'unité morte est sautée dans l'ordre")
+    check(model.current().id == "wraith", "l'unité morte est sautée dans l'ordre")
 
 
 func _test_round_rollover() -> void:

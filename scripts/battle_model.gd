@@ -2,6 +2,9 @@ extends RefCounted
 
 const BattleUnit = preload("res://scripts/battle_unit.gd")
 
+# Un seul personnage jouable pour le moment.
+const PARTY_IDS = ["kael"]
+
 const HERO_DATA = [
     {
         "id": "kael",
@@ -9,11 +12,11 @@ const HERO_DATA = [
         "short_name": "Kael",
         "role": "Chevalier",
         "portrait": "res://art/hero_kael.jpg",
-        "max_hp": 132,
-        "max_mp": 24,
-        "atk": 20,
+        "max_hp": 150,
+        "max_mp": 30,
+        "atk": 22,
         "defense": 16,
-        "speed": 9,
+        "speed": 15,
         "skills": [
             {
                 "id": "frost",
@@ -199,7 +202,7 @@ var xp_reward: int = 120
 var gold_reward: int = 65
 
 
-func _init(seed_value: int = 0, custom_rng = null) -> void:
+func _init(seed_value: int = 0, custom_rng = null, enemy_ids: Array = []) -> void:
     if custom_rng != null:
         rng = custom_rng
     else:
@@ -209,15 +212,17 @@ func _init(seed_value: int = 0, custom_rng = null) -> void:
         else:
             generator.seed = seed_value
         rng = generator
-    _build_units()
+    _build_units(enemy_ids)
     _build_order()
 
 
-func _build_units() -> void:
+func _build_units(enemy_ids: Array = []) -> void:
     for data in HERO_DATA:
-        party.append(BattleUnit.new(data))
+        if PARTY_IDS.has(str(data.get("id", ""))):
+            party.append(BattleUnit.new(data))
     for data in ENEMY_DATA:
-        enemies.append(BattleUnit.new(data))
+        if enemy_ids.is_empty() or enemy_ids.has(str(data.get("id", ""))):
+            enemies.append(BattleUnit.new(data))
     for data in ITEM_DATA:
         inventory.append(data.duplicate(true))
 

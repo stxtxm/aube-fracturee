@@ -1,5 +1,7 @@
 extends Control
 
+signal battle_closed(status: String)
+
 const BattleModel = preload("res://scripts/battle_model.gd")
 const UnitCard = preload("res://scripts/unit_card.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
@@ -35,6 +37,10 @@ var result_title: Label
 var result_body: Label
 var result_rewards: Label
 
+var start_immediately := false
+var return_to_map := false
+var encounter_ids: Array = []
+
 var busy := false
 var menu_state := "waiting"
 var pending_action := ""
@@ -54,7 +60,11 @@ func _ready() -> void:
     _setup_audio()
     _setup_battle()
     _build_overlays()
-    _show_intro()
+    if start_immediately:
+        intro_overlay.visible = false
+        _begin_turn()
+    else:
+        _show_intro()
 
 
 func _build_theme() -> void:
@@ -335,7 +345,9 @@ func _setup_battle() -> void:
     pending_action = ""
     pending_skill = -1
     pending_item = -1
-    model = BattleModel.new(int(Time.get_unix_time_from_system()) % 2147483647)
+    model = BattleModel.new(
+        int(Time.get_unix_time_from_system()) % 2147483647, null, encounter_ids
+    )
 
     for child in enemy_row.get_children():
         enemy_row.remove_child(child)
@@ -366,7 +378,10 @@ func _setup_battle() -> void:
         unit_cards[unit] = card
 
     _refresh_all()
-    _message("Trois gardiens corrompus barrent la route.")
+    if model.enemies.size() == 1:
+        _message("%s barre la route." % model.enemies[0].display_name)
+    else:
+        _message("%d gardiens corrompus barrent la route." % model.enemies.size())
     _show_waiting("La clairière retient son souffle.")
 
 
@@ -1159,8 +1174,8 @@ func _build_intro_overlay() -> void:
     column.add_child(_label("—", 13, UiStyle.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 
     var story := _label(
-        "Le cristal d'aube s'est brisé. Trois gardiens corrompus barrent la route du sanctuaire.\n"
-        + "Kael, Lyra et Borin n'ont qu'une nuit pour les vaincre.",
+        "Le cristal d'aube s'est brisé. Des gardiens corrompus barrent la route du sanctuaire.\n"
+        + "Kael n'a qu'une nuit pour les vaincre.",
         15,
         UiStyle.MUTED,
         HORIZONTAL_ALIGNMENT_CENTER
@@ -1302,6 +1317,9 @@ func _on_intro_pressed() -> void:
 func _on_replay_pressed() -> void:
     _play_sfx("ui_confirm")
     result_overlay.visible = false
+    if return_to_map:
+        battle_closed.emit(model.status)
+        return
     _set_header_focus(true)
     _setup_battle()
     _begin_turn()
@@ -1329,7 +1347,7 @@ func _show_result() -> void:
         result_eyebrow.text = "RETRAITE"
         result_title.text = "LA BRUME VOUS AVALE"
         result_title.add_theme_color_override("font_color", UiStyle.TEAL)
-        result_body.text = "L'équipe recule hors de la clairière. Le sanctuaire attendra une autre nuit."
+        result_body.text = "Kael recule hors de la clairière. Le sanctuaire attendra une autre nuit."
         result_rewards.visible = false
         _play_sfx("defeat", 1.15, -10)
     else:
@@ -1340,7 +1358,7 @@ func _show_result() -> void:
         result_rewards.visible = false
         _play_sfx("defeat")
 
-    result_button.text = "REJOUER LE COMBAT"
+    result_button.text = "REVENIR À LA CARTE" if return_to_map else "REJOUER LE COMBAT"
     result_overlay.visible = true
     result_overlay.modulate = Color(1, 1, 1, 0)
     var tween := create_tween()
