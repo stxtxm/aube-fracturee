@@ -1336,10 +1336,10 @@ func _show_result() -> void:
     var won: bool = model.status == "victory"
     var fled: bool = model.status == "fled"
     if won:
-        result_eyebrow.text = "PROLOGUE ACHEVÉ"
+        result_eyebrow.text = "COMBAT ACHEVÉ"
         result_title.text = "VICTOIRE"
         result_title.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
-        result_body.text = "Les gardiens se dissipent. Le chemin du sanctuaire s'ouvre dans la lumière pâle."
+        result_body.text = "Le silence retombe sur la clairière. Le cristal attend son heure."
         result_rewards.text = "+%d XP     ·     +%d pièces d'or" % [model.xp_reward, model.gold_reward]
         result_rewards.visible = true
         _play_sfx("victory")

@@ -111,6 +111,36 @@ func _test_overworld() -> void:
     check(not bool(world.enemies[0].alive), "le gardien vaincu disparaît de la carte")
     check(world.status_label.text == "GARDIENS 2 / 3", "le compteur de gardiens se met à jour")
 
+    # Le sanctuaire reste fermé tant que les gardiens veillent.
+    world.grid_pos = Vector2i(12, 6)
+    world.hero.position = world._cell_center(world.grid_pos)
+    world.try_step(Vector2i(0, -1))
+    await create_timer(0.4).timeout
+    check(world.grid_pos == Vector2i(12, 6), "le sanctuaire reste fermé avant la victoire")
+    check(not world.shrine_open, "le cristal n'est pas encore ouvert")
+
+    # Les trois gardiens tombés ouvrent le sanctuaire et l'épilogue.
+    for entry in world.enemies:
+        entry.alive = false
+    world._refresh_status()
+    await process_frame
+    check(world.shrine_open, "le sanctuaire s'ouvre quand tous les gardiens tombent")
+    world.try_step(Vector2i(0, -1))
+    await create_timer(0.6).timeout
+    check(world.ending_overlay.visible, "l'épilogue s'affiche au sanctuaire")
+    check("AUBE" in world.ending_title.text, "le titre de l'épilogue est affiché")
+
+    world.ending_replay_button.pressed.emit()
+    await create_timer(0.3).timeout
+    check(not world.ending_overlay.visible, "l'épilogue se referme sur Rejouer")
+    check(world.grid_pos == Vector2i(12, 22), "le héros repart du chemin")
+    check(not world.shrine_open, "le sanctuaire se referme pour la nouvelle partie")
+    var restored := true
+    for entry in world.enemies:
+        restored = restored and bool(entry.alive)
+    check(restored, "les trois gardiens reviennent")
+    check(world.status_label.text == "GARDIENS 3 / 3", "le compteur repart à trois")
+
     world.queue_free()
     await process_frame
 

@@ -26,6 +26,7 @@ const COL_CANOPY_DARK := Color("#2a4a33")
 const COL_TRUNK := Color("#241a12")
 
 const SPAWN := Vector2i(12, 22)
+const DEFAULT_HINT := "ZQSD / flèches pour marcher · approche un gardien pour l'affronter"
 
 var tiles: Array = []
 var enemies: Array = []
@@ -38,6 +39,12 @@ var camera: Camera2D
 var hud_layer: CanvasLayer
 var intro_overlay: Control
 var start_button: Button
+var ending_overlay: Control
+var ending_title: Label
+var ending_replay_button: Button
+var ending_quit_button: Button
+var shrine_open := false
+var ending_shown := false
 var status_label: Label
 var hint_label: Label
 var dpad: Control
@@ -64,6 +71,7 @@ func _ready() -> void:
     _build_audio()
     _build_hud()
     _build_intro()
+    _build_ending()
     _build_updater()
     _confirm_pack_boot()
 
@@ -74,6 +82,8 @@ func _process(_delta: float) -> void:
     if intro_overlay != null and intro_overlay.visible:
         return
     if update_panel != null and update_panel.is_open():
+        return
+    if ending_overlay != null and ending_overlay.visible:
         return
     var dir := touch_dir
     if dir == Vector2i.ZERO:
@@ -102,6 +112,8 @@ func _unhandled_input(event: InputEvent) -> void:
     if intro_overlay != null and intro_overlay.visible:
         return
     if update_panel != null and update_panel.is_open():
+        return
+    if ending_overlay != null and ending_overlay.visible:
         return
     match (event as InputEventKey).physical_keycode:
         KEY_UP, KEY_W:
@@ -193,7 +205,10 @@ func _build_map() -> void:
 func _is_blocked(cell: Vector2i) -> bool:
     if cell.x < 0 or cell.y < 0 or cell.x >= MAP_W or cell.y >= MAP_H:
         return true
-    return BLOCKED.has(str(tiles[cell.y][cell.x]))
+    var kind := str(tiles[cell.y][cell.x])
+    if kind == "S":
+        return not shrine_open
+    return BLOCKED.has(kind)
 
 
 func _enemy_at(cell: Vector2i) -> int:
@@ -216,6 +231,8 @@ func try_step(dir: Vector2i) -> void:
         return
     if update_panel != null and update_panel.is_open():
         return
+    if ending_overlay != null and ending_overlay.visible:
+        return
 
     hero.set_facing(dir)
     var target := grid_pos + dir
@@ -232,8 +249,13 @@ func try_step(dir: Vector2i) -> void:
     var tween := create_tween()
     tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     tween.tween_property(hero, "position", _cell_center(grid_pos), 0.16)
-    tween.tween_callback(func() -> void: moving = false)
+    tween.tween_callback(_on_step_finished)
     _play_sfx("ui_move", 1.35, -22.0)
+
+
+func _on_step_finished() -> void:
+    moving = false
+    _maybe_show_ending()
 
 
 func _build_hero() -> void:
@@ -287,7 +309,8 @@ func _on_battle_closed(status: String, enemy_index: int) -> void:
         enemies[enemy_index]["alive"] = false
         queue_redraw()
         _refresh_status()
-        _set_hint("Le gardien se dissipe dans la brume.")
+        if _guardians_left() > 0:
+            _set_hint("Le gardien se dissipe dans la brume.")
     elif status == "defeat":
         grid_pos = SPAWN
         hero.position = _cell_center(grid_pos)
@@ -384,11 +407,7 @@ func _build_hud() -> void:
     column.add_child(build_label)
 
     # Consigne en bas au centre.
-    hint_label = _label(
-        "ZQSD / flèches pour marcher · approche un gardien pour l'affronter",
-        12,
-        UiStyle.MUTED
-    )
+    hint_label = _label(DEFAULT_HINT, 12, UiStyle.MUTED)
     hint_label.add_theme_color_override("font_outline_color", Color(0.01, 0.01, 0.02, 0.95))
     hint_label.add_theme_constant_override("outline_size", 4)
     hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -467,16 +486,29 @@ func _set_hint(text: String) -> void:
         hint_label.text = text
 
 
-func _refresh_status() -> void:
-    if status_label == null:
-        return
+func _guardians_left() -> int:
     var alive := 0
     for entry in enemies:
         if bool(entry.alive):
             alive += 1
+    return alive
+
+
+func _refresh_status() -> void:
+    if status_label == null:
+        return
+    var alive := _guardians_left()
     status_label.text = "GARDIENS %d / %d" % [alive, enemies.size()]
     if alive == 0:
-        _set_hint("La voie du sanctuaire est libre.")
+        _open_shrine()
+
+
+func _open_shrine() -> void:
+    if shrine_open:
+        return
+    shrine_open = true
+    queue_redraw()
+    _set_hint("Le sanctuaire est ouvert · rejoins le cristal au nord.")
 
 
 func _build_intro() -> void:
@@ -582,6 +614,130 @@ func _on_start_pressed() -> void:
         intro_overlay.visible = false
         _maybe_auto_download()
     )
+
+
+# ---------------------------------------------------------------- épilogue
+
+func _maybe_show_ending() -> void:
+    if not shrine_open or ending_shown:
+        return
+    if str(tiles[grid_pos.y][grid_pos.x]) != "S":
+        return
+    _show_ending()
+
+
+func _show_ending() -> void:
+    if ending_overlay == null:
+        return
+    ending_shown = true
+    touch_dir = Vector2i.ZERO
+    _play_sfx("victory")
+    ending_overlay.visible = true
+    ending_overlay.modulate = Color(1, 1, 1, 0)
+    var tween := create_tween()
+    tween.tween_property(ending_overlay, "modulate:a", 1.0, 0.4)
+    ending_replay_button.grab_focus()
+
+
+func _on_ending_replay() -> void:
+    _play_sfx("ui_confirm")
+    ending_overlay.visible = false
+    ending_shown = false
+    shrine_open = false
+    moving = false
+    for entry in enemies:
+        entry.alive = true
+    grid_pos = SPAWN
+    hero.position = _cell_center(grid_pos)
+    _refresh_status()
+    _set_hint(DEFAULT_HINT)
+    queue_redraw()
+
+
+func _on_ending_quit() -> void:
+    get_tree().quit()
+
+
+func _build_ending() -> void:
+    ending_overlay = ColorRect.new()
+    ending_overlay.color = Color(0.015, 0.02, 0.035, 0.92)
+    ending_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    ending_overlay.visible = false
+    hud_layer.add_child(ending_overlay)
+    ending_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ending_overlay.z_index = 11
+
+    var center := CenterContainer.new()
+    ending_overlay.add_child(center)
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+    var panel := PanelContainer.new()
+    var style := UiStyle.panel(Color(0.03, 0.04, 0.065, 0.96), UiStyle.GOLD, 14, 1)
+    style.content_margin_left = 44
+    style.content_margin_right = 44
+    style.content_margin_top = 30
+    style.content_margin_bottom = 28
+    panel.add_theme_stylebox_override("panel", style)
+    center.add_child(panel)
+
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 10)
+    column.custom_minimum_size = Vector2(580, 0)
+    panel.add_child(column)
+
+    var eyebrow := _label("ÉPILOGUE", 10, UiStyle.GOLD)
+    eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(eyebrow)
+
+    ending_title = _label("L'AUBE SE LÈVE", 40, UiStyle.INK)
+    ending_title.add_theme_font_override("font", BOLD_FONT)
+    ending_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    ending_title.add_theme_color_override("font_outline_color", Color(0.01, 0.01, 0.02, 0.9))
+    ending_title.add_theme_constant_override("outline_size", 4)
+    column.add_child(ending_title)
+
+    var rule := _label("—", 12, UiStyle.GOLD)
+    rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(rule)
+
+    var story := _label(
+        "Kael gravit les marches du sanctuaire. Les trois gardiens ne sont plus "
+        + "que poussière, et le cristal d'aube bat de nouveau au centre de la clairière. "
+        + "Une première lumière, fragile, traverse la brume.",
+        14,
+        UiStyle.MUTED
+    )
+    story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    story.custom_minimum_size = Vector2(560, 0)
+    story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(story)
+
+    var tally := _label("TROIS GARDIENS VAINCUS · LE CRISTAL EST RESTAURÉ", 10, UiStyle.GOLD_BRIGHT)
+    tally.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(tally)
+
+    var row := HBoxContainer.new()
+    row.alignment = BoxContainer.ALIGNMENT_CENTER
+    row.add_theme_constant_override("separation", 10)
+    column.add_child(row)
+
+    ending_replay_button = Button.new()
+    ending_replay_button.text = "REJOUER"
+    ending_replay_button.theme = _make_theme()
+    ending_replay_button.custom_minimum_size = Vector2(180, 46)
+    ending_replay_button.pressed.connect(_on_ending_replay)
+    row.add_child(ending_replay_button)
+
+    ending_quit_button = Button.new()
+    ending_quit_button.text = "QUITTER"
+    ending_quit_button.theme = _make_theme()
+    ending_quit_button.custom_minimum_size = Vector2(140, 46)
+    ending_quit_button.pressed.connect(_on_ending_quit)
+    row.add_child(ending_quit_button)
+
+    var note := _label("Le cristal brille · la clairière respire", 9, UiStyle.DIM)
+    note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(note)
 
 
 # ---------------------------------------------------------------- mise à jour
@@ -955,21 +1111,31 @@ func _draw_tile(x: int, y: int, kind: String) -> void:
 
 func _draw_shrine_glow() -> void:
     var center := Vector2(12.5 * TILE, 4.5 * TILE)
-    draw_circle(center, 74.0, Color(0.72, 0.82, 0.95, 0.04))
-    draw_circle(center, 52.0, Color(0.8, 0.88, 1.0, 0.05))
-    draw_circle(center, 26.0, Color(0.9, 0.94, 1.0, 0.08))
+    var awake := shrine_open
+    draw_circle(center, 88.0 if awake else 74.0, Color(0.72, 0.82, 0.95, 0.09 if awake else 0.04))
+    draw_circle(center, 52.0, Color(0.8, 0.88, 1.0, 0.12 if awake else 0.05))
+    draw_circle(center, 26.0, Color(0.9, 0.94, 1.0, 0.2 if awake else 0.08))
+    if awake:
+        for i in 6:
+            var angle := TAU * float(i) / 6.0 + 0.2
+            var from := center + Vector2(cos(angle), sin(angle)) * 22.0
+            var to := center + Vector2(cos(angle), sin(angle)) * 62.0
+            draw_line(from, to, Color(0.97, 0.91, 0.7, 0.22), 2.0)
     var crystal := PackedVector2Array([
         center + Vector2(0, -18), center + Vector2(9, 0),
         center + Vector2(0, 20), center + Vector2(-9, 0)
     ])
-    draw_colored_polygon(crystal, Color(0.76, 0.9, 1.0, 0.78))
+    draw_colored_polygon(
+        crystal,
+        Color(1.0, 0.93, 0.72, 0.92) if awake else Color(0.76, 0.9, 1.0, 0.78)
+    )
     draw_polyline(
         PackedVector2Array([
             center + Vector2(0, -18), center + Vector2(9, 0),
             center + Vector2(0, 20), center + Vector2(-9, 0),
             center + Vector2(0, -18)
         ]),
-        Color(0.95, 0.99, 1.0, 0.9),
+        Color(1.0, 0.97, 0.86, 0.95) if awake else Color(0.95, 0.99, 1.0, 0.9),
         1.4
     )
 
