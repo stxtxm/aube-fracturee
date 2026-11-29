@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Aube Fracturée">
+  <defs>
+    <radialGradient id="sun" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#f5dda2"/>
+      <stop offset="0.55" stop-color="#d9b56b"/>
+      <stop offset="1" stop-color="#8a6a33"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#070a10"/>
+  <rect x="0.5" y="0.5" width="63" height="63" rx="13.5" fill="none" stroke="#d9b56b" stroke-opacity="0.35"/>
+  <circle cx="32" cy="29" r="14" fill="url(#sun)"/>
+  <path d="M32 7v7M32 44v8M8 29h8M48 29h8M14 11l6 6M44 41l6 6M50 11l-6 6M20 41l-6 6" stroke="#d9b56b" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>
+  <path d="M32 17l4 9 8 3-8 3-4 9-4-9-8-3 8-3z" fill="#070a10" opacity="0.8"/>
+  <path d="M25 50l7-4 7 4" fill="none" stroke="#69c8c1" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

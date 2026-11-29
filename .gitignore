@@ -1,0 +1,5 @@
+.godot/
+tools/godot
+tools/godot.exe
+*.tmp
+*.log
