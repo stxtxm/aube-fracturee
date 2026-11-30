@@ -11,6 +11,7 @@ const UpdatePanel = preload("res://scripts/update_panel.gd")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
+const CAMERA_ZOOM := 3.0
 const ENCOUNTER_CHANCE := 0.24
 const GOAL_WINS := 6
 const XP_BASE := 10
@@ -114,12 +115,14 @@ func _ready() -> void:
     hero.position = _cell_center(START_CELL)
     add_child(hero)
     hero.set_facing(facing)
+    hero.footstep.connect(_spawn_dust)
     hp = _max_hp()
 
     camera = Camera2D.new()
     camera.name = "Camera"
+    camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
     camera.position_smoothing_enabled = true
-    camera.position_smoothing_speed = 9.0
+    camera.position_smoothing_speed = 10.0
     camera.limit_left = 0
     camera.limit_top = 0
     camera.limit_right = map_width * TILE
@@ -249,6 +252,30 @@ func _on_step_finished() -> void:
         _start_battle()
 
 
+func _spawn_dust(pos: Vector2) -> void:
+    if state != State.EXPLORE:
+        return
+    var dust := CPUParticles2D.new()
+    dust.position = pos
+    dust.emitting = true
+    dust.one_shot = true
+    dust.explosiveness = 0.95
+    dust.amount = 5
+    dust.lifetime = 0.35
+    dust.direction = Vector2(0, -1)
+    dust.spread = 70.0
+    dust.gravity = Vector2(0, 30)
+    dust.initial_velocity_min = 8.0
+    dust.initial_velocity_max = 18.0
+    dust.scale_amount_min = 1.5
+    dust.scale_amount_max = 3.0
+    dust.color = Color(0.82, 0.76, 0.62, 0.55)
+    dust.z_index = 1
+    add_child(dust)
+    var timer := get_tree().create_timer(0.6)
+    timer.timeout.connect(dust.queue_free)
+
+
 func _tier_for_wins() -> int:
     if wins >= 4:
         return 3
@@ -276,6 +303,33 @@ func _start_battle() -> void:
     hero.set_walking(false)
     var tier := _tier_for_wins()
     var foe := _foe_for_tier(tier)
+    # Petite transition avant le combat
+    var flash_layer := CanvasLayer.new()
+    flash_layer.layer = 5
+    add_child(flash_layer)
+    var flash := ColorRect.new()
+    flash.color = Color(1, 1, 1, 0.0)
+    flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+    flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    flash_layer.add_child(flash)
+    var ft := create_tween()
+    ft.tween_property(flash, "color:a", 0.55, 0.12)
+    ft.tween_property(flash, "color:a", 0.0, 0.18)
+    ft.finished.connect(func():
+        if not is_instance_valid(flash_layer) or not is_inside_tree():
+            if is_instance_valid(flash_layer):
+                flash_layer.queue_free()
+            return
+        flash_layer.queue_free()
+        if state != State.BATTLE:
+            return
+        _spawn_battle_layer(tier, foe)
+    )
+
+
+func _spawn_battle_layer(tier: int, foe: Dictionary) -> void:
+    if state != State.BATTLE:
+        return
     battle_layer = CanvasLayer.new()
     battle_layer.name = "BattleLayer"
     battle_layer.layer = 6

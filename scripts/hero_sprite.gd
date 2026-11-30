@@ -1,137 +1,131 @@
 extends Node2D
 
-# Héros Kael en vue du dessus façon Pokémon : sprite sheet 4x4 animé, ombre et bulle d'alerte.
+# Affiche le héros avec animation de marche/idle et petits effets de vie.
 
-const SHEET_PATH := "res://assets/hero_overworld.png"
-const FRAME_W := 32
-const FRAME_H := 44
-const WALK_ORDER := [1, 2, 3, 0]
+signal footstep(pos: Vector2)
+
+const SPRITE_SHEET := preload("res://art/generated/hero_sheet.png")
+
+const COLUMNS := 4
+const ROWS := 4
+const DIRECTIONS := {
+	Vector2i.DOWN: 0,
+	Vector2i.LEFT: 1,
+	Vector2i.RIGHT: 2,
+	Vector2i.UP: 3,
+}
+const IDLE_FRAME := 0
+const WALK_FRAMES := [1, 2, 3, 2]
+const WALK_FPS := 9.0
+const IDLE_BOB := 1.2
+const WALK_BOB := 2.4
 
 var facing := Vector2i.DOWN
 var walking := false
-var _walk_time := 0.0
+var _frame_timer := 0.0
+var _frame_index := 0
 var _idle_time := 0.0
-var _sprite: Sprite2D
-var _shadow_scale := 1.0
-var _alert_visible := false
-var _alert_pop := 0.0
-var _bump_tween: Tween
+var _walk_time := 0.0
+var _last_footstep_frame := -1
+var _bump_offset := Vector2.ZERO
+
+@onready var sprite: Sprite2D = Sprite2D.new()
+@onready var shadow: Polygon2D = Polygon2D.new()
 
 
 func _ready() -> void:
-    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    _sprite = Sprite2D.new()
-    _sprite.name = "Sprite"
-    _sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    var tex := load(SHEET_PATH) as Texture2D
-    if tex != null:
-        _sprite.texture = tex
-    _sprite.hframes = 4
-    _sprite.vframes = 4
-    _sprite.offset = Vector2(0, -13)
-    add_child(_sprite)
-    _apply_frame()
+	shadow.polygon = PackedVector2Array([
+		Vector2(-8, 0),
+		Vector2(8, 0),
+		Vector2(11, 3),
+		Vector2(8, 6),
+		Vector2(-8, 6),
+		Vector2(-11, 3),
+	])
+	shadow.color = Color(0.08, 0.12, 0.08, 0.28)
+	shadow.position = Vector2(0, 10)
+	add_child(shadow)
 
-
-func set_facing(dir: Vector2i) -> void:
-    if dir == Vector2i.ZERO:
-        return
-    facing = dir
-    _apply_frame()
-
-
-func set_walking(value: bool) -> void:
-    if walking == value:
-        return
-    walking = value
-    if not walking:
-        _walk_time = 0.0
-        _shadow_scale = 1.0
-    _apply_frame()
-    queue_redraw()
-
-
-func show_alert(active: bool) -> void:
-    _alert_visible = active
-    _alert_pop = 1.0 if active else 0.0
-    if active:
-        var tw := create_tween()
-        tw.tween_property(self, "_alert_pop", 1.22, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-        tw.tween_property(self, "_alert_pop", 1.0, 0.09)
-    queue_redraw()
-
-
-func bump(dir: Vector2i) -> void:
-    if _bump_tween != null and _bump_tween.is_valid():
-        _bump_tween.kill()
-    var base := position
-    _bump_tween = create_tween()
-    _bump_tween.tween_property(self, "position", base + Vector2(dir) * 5.0, 0.05)
-    _bump_tween.tween_property(self, "position", base, 0.08)
+	sprite.texture = SPRITE_SHEET
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.centered = true
+	sprite.hframes = COLUMNS
+	sprite.vframes = ROWS
+	sprite.position = Vector2(0, -2)
+	add_child(sprite)
+	_apply_frame()
 
 
 func _process(delta: float) -> void:
-    if walking:
-        _walk_time += delta
-        _shadow_scale = 0.88 + 0.12 * absf(cos(_walk_time * 12.0))
-        _apply_frame()
-        queue_redraw()
-    else:
-        _idle_time += delta
-        if _sprite != null:
-            var breathe := sin(_idle_time * 3.2) * 0.6
-            _sprite.offset = Vector2(0, -13.0 + breathe)
-        if _alert_visible:
-            queue_redraw()
+	if walking:
+		_walk_time += delta
+		_frame_timer += delta
+		var frame_duration := 1.0 / WALK_FPS
+		while _frame_timer >= frame_duration:
+			_frame_timer -= frame_duration
+			_frame_index = (_frame_index + 1) % WALK_FRAMES.size()
+			_apply_frame()
+			_maybe_emit_footstep()
+		# Bob de marche + léger squash
+		var bob := sin(_walk_time * WALK_FPS * TAU * 0.5) * WALK_BOB
+		sprite.position = Vector2(_bump_offset.x, -2.0 - absf(bob) + _bump_offset.y)
+		sprite.scale.x = 1.0 + sin(_walk_time * WALK_FPS * TAU * 0.5) * 0.03
+		sprite.scale.y = 1.0 - sin(_walk_time * WALK_FPS * TAU * 0.5) * 0.03
+		shadow.scale.x = 1.0 - absf(bob) * 0.015
+	else:
+		_idle_time += delta
+		var idle_bob := sin(_idle_time * 2.4) * IDLE_BOB
+		sprite.position = Vector2(_bump_offset.x, -2.0 - idle_bob * 0.5 + _bump_offset.y)
+		sprite.scale = sprite.scale.lerp(Vector2.ONE, minf(1.0, delta * 12.0))
+		shadow.scale = shadow.scale.lerp(Vector2.ONE, minf(1.0, delta * 10.0))
 
 
-func _row_for_facing() -> int:
-    if facing == Vector2i.UP:
-        return 1
-    if facing == Vector2i.LEFT:
-        return 2
-    if facing == Vector2i.RIGHT:
-        return 3
-    return 0
+func set_facing(dir: Vector2i) -> void:
+	if dir == Vector2i.ZERO or dir == facing:
+		return
+	facing = dir
+	_apply_frame()
+
+
+func set_walking(active: bool) -> void:
+	if walking == active:
+		return
+	walking = active
+	_frame_timer = 0.0
+	_frame_index = 0
+	_last_footstep_frame = -1
+	_walk_time = 0.0
+	if not walking:
+		sprite.position = Vector2(0, -2)
+		sprite.scale = Vector2.ONE
+		shadow.scale = Vector2.ONE
+	_apply_frame()
+
+
+func bump(dir: Vector2i) -> void:
+	var bump_dir := Vector2(dir)
+	if bump_dir == Vector2.ZERO:
+		bump_dir = Vector2.DOWN
+	var tween := create_tween()
+	tween.tween_property(self, "_bump_offset", bump_dir * 3.0, 0.05)
+	tween.tween_property(self, "_bump_offset", Vector2.ZERO, 0.08)
 
 
 func _apply_frame() -> void:
-    if _sprite == null:
-        return
-    var row := _row_for_facing()
-    var col := 0
-    if walking:
-        var idx := int(floor(_walk_time * 11.5)) % WALK_ORDER.size()
-        col = WALK_ORDER[idx]
-        var step_bounce := -1.4 if (col == 1 or col == 3) else 0.0
-        _sprite.offset = Vector2(0, -13.0 + step_bounce)
-    _sprite.frame = row * 4 + col
+	var row: int = DIRECTIONS.get(facing, 0)
+	var column: int = IDLE_FRAME
+	if walking:
+		column = WALK_FRAMES[_frame_index]
+	sprite.frame = row * COLUMNS + column
 
 
-func _draw() -> void:
-    draw_colored_polygon(_ellipse(Vector2(0, 9.5), 10.5 * _shadow_scale, 4.0 * _shadow_scale), Color(0.05, 0.1, 0.06, 0.34))
-    if _alert_visible:
-        _draw_alert_bubble(Vector2(0, -43.0), _alert_pop)
-
-
-func _draw_alert_bubble(center: Vector2, s: float) -> void:
-    var pts := _ellipse(center, 10.0 * s, 9.5 * s)
-    draw_colored_polygon(pts, Color("#241914"))
-    draw_colored_polygon(_ellipse(center, 8.5 * s, 8.0 * s), Color("#fff8e7"))
-    # Pointe vers le bas
-    draw_colored_polygon(PackedVector2Array([
-        center + Vector2(-3.0 * s, 7.0 * s),
-        center + Vector2(3.0 * s, 7.0 * s),
-        center + Vector2(0.0, 12.5 * s),
-    ]), Color("#fff8e7"))
-    # Point d'exclamation rouge vif
-    draw_rect(Rect2(center + Vector2(-1.6 * s, -5.5 * s), Vector2(3.2 * s, 6.8 * s)), Color("#d9423a"))
-    draw_rect(Rect2(center + Vector2(-1.6 * s, 2.5 * s), Vector2(3.2 * s, 2.5 * s)), Color("#d9423a"))
-
-
-func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
-    var pts := PackedVector2Array()
-    for i in 18:
-        var a := TAU * float(i) / 18.0
-        pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
-    return pts
+func _maybe_emit_footstep() -> void:
+	var frame: int = WALK_FRAMES[_frame_index]
+	if frame == _last_footstep_frame:
+		return
+	# Émettre sur les pas "bas" (frame de contact)
+	if frame == 1 or frame == 3:
+		_last_footstep_frame = frame
+		footstep.emit(global_position + Vector2(0, 10))
+	else:
+		_last_footstep_frame = frame

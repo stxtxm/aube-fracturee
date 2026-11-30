@@ -15,6 +15,8 @@ var _time := 0.0
 var _shake := 0.0
 var _shake_who := 0
 var _shake_tween: Tween
+var _hit_impact := 0.0
+var _hit_who := 0
 
 var _foe_panel: PanelContainer
 var _foe_name: Label
@@ -286,6 +288,8 @@ func _set_shake(value: float) -> void:
 
 func _bump(who: int) -> void:
     _shake_who = who
+    _hit_who = who
+    _hit_impact = 1.0
     if _shake_tween != null and _shake_tween.is_valid():
         _shake_tween.kill()
     _shake_tween = create_tween()
@@ -307,6 +311,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
     _time += delta
+    if _hit_impact > 0.0:
+        _hit_impact = maxf(0.0, _hit_impact - delta * 2.8)
     queue_redraw()
 
 
@@ -318,6 +324,7 @@ func _draw() -> void:
     _draw_background(w, h)
     _draw_foe(_offset(1, _actor_pos(1, w, h)))
     _draw_hero(_offset(2, _actor_pos(2, w, h)))
+    _draw_hit_effect(w, h)
 
 
 func _actor_pos(which: int, w: float, h: float) -> Vector2:
@@ -334,14 +341,29 @@ func _offset(who: int, base: Vector2) -> Vector2:
 
 func _draw_background(w: float, h: float) -> void:
     var horizon := h * 0.60
-    var bands := 12
-    var top := Color("#8ec9e8")
-    var low := Color("#ffe6b0")
+    var bands := 14
+    var top := Color("#7ec4ee")
+    var mid := Color("#b8ddf5")
+    var low := Color("#ffe8b8")
     for i in bands:
         var t := float(i) / float(bands - 1)
         var band_h := horizon / float(bands)
-        draw_rect(Rect2(0.0, band_h * float(i), w, band_h + 1.0), top.lerp(low, t))
-    draw_circle(Vector2(w * 0.82, h * 0.16), 46.0, Color(1.0, 0.93, 0.68, 0.85))
+        var col := top.lerp(mid, clampf(t * 1.3, 0.0, 1.0))
+        col = col.lerp(low, clampf((t - 0.45) * 1.8, 0.0, 1.0))
+        draw_rect(Rect2(0.0, band_h * float(i), w, band_h + 1.0), col)
+
+    # Soleil
+    var sun_pos := Vector2(w * 0.82, h * 0.16)
+    draw_circle(sun_pos, 58.0, Color(1.0, 0.93, 0.68, 0.18))
+    draw_circle(sun_pos, 46.0, Color(1.0, 0.94, 0.72, 0.88))
+    draw_circle(sun_pos, 38.0, Color(1.0, 0.97, 0.84, 0.95))
+
+    # Nuages
+    _draw_cloud(Vector2(fmod(w * 0.15 + _time * 8.0, w + 160.0) - 80.0, h * 0.12), 1.0, Color(1, 1, 1, 0.72))
+    _draw_cloud(Vector2(fmod(w * 0.55 + _time * 5.5, w + 200.0) - 100.0, h * 0.2), 0.75, Color(1, 1, 1, 0.55))
+    _draw_cloud(Vector2(fmod(w * 0.85 + _time * 6.5, w + 180.0) - 90.0, h * 0.09), 0.6, Color(1, 1, 1, 0.5))
+
+    # Collines lointaines
     draw_colored_polygon(PackedVector2Array([
         Vector2(0, horizon), Vector2(0, horizon - 46), Vector2(w * 0.18, horizon - 104),
         Vector2(w * 0.36, horizon - 40), Vector2(w * 0.56, horizon - 96),
@@ -352,12 +374,38 @@ func _draw_background(w: float, h: float) -> void:
         Vector2(w * 0.48, horizon - 14), Vector2(w * 0.70, horizon - 44),
         Vector2(w, horizon - 12), Vector2(w, horizon)
     ]), Color("#94c3a0"))
-    draw_rect(Rect2(0, horizon, w, h - horizon), Color("#79c263"))
-    draw_rect(Rect2(0, horizon, w, 8), Color("#8fd077"))
+
+    # Sol
+    var ground_top := Color("#7dca64")
+    var ground_bot := Color("#5da848")
+    for i in 8:
+        var t := float(i) / 7.0
+        var gy := horizon + (h - horizon) * t
+        var gh := (h - horizon) / 7.0 + 1.0
+        draw_rect(Rect2(0, gy, w, gh), ground_top.lerp(ground_bot, t))
+    draw_rect(Rect2(0, horizon, w, 8), Color("#98d87a"))
+
+    # Ombres au sol
     for i in 7:
         var px := w * (0.08 + 0.14 * float(i))
         var py := horizon + 34.0 + float(i % 3) * 46.0
-        draw_colored_polygon(_ellipse(Vector2(px, py), 58.0, 11.0), Color(0.32, 0.55, 0.28, 0.18))
+        draw_colored_polygon(_ellipse(Vector2(px, py), 58.0, 11.0), Color(0.32, 0.55, 0.28, 0.16))
+
+    # Brins d'herbe au premier plan
+    for i in 18:
+        var gx := w * (float(i) / 17.0) + sin(float(i) * 1.7) * 18.0
+        var gy := horizon + 18.0 + float(i % 5) * 28.0
+        var sway := sin(_time * 2.0 + float(i) * 0.6) * 3.0
+        var gc := Color(0.38, 0.62, 0.3, 0.55)
+        draw_line(Vector2(gx, gy), Vector2(gx + sway - 2.0, gy - 12.0), gc, 2.0)
+        draw_line(Vector2(gx + 4.0, gy), Vector2(gx + 4.0 + sway, gy - 9.0), gc, 1.8)
+
+
+func _draw_cloud(center: Vector2, s: float, col: Color) -> void:
+    draw_circle(center + Vector2(-22.0 * s, 2.0 * s), 16.0 * s, col)
+    draw_circle(center + Vector2(0.0, -4.0 * s), 20.0 * s, col)
+    draw_circle(center + Vector2(24.0 * s, 1.0 * s), 17.0 * s, col)
+    draw_circle(center + Vector2(10.0 * s, 6.0 * s), 14.0 * s, col)
 
 
 func _draw_foe(pos: Vector2) -> void:
@@ -459,6 +507,21 @@ func _draw_hero(pos: Vector2) -> void:
     draw_circle(pos + Vector2(0, -50), 12.0, Color("#d9574f"))
     draw_rect(Rect2(pos + Vector2(-14, -51), Vector2(28, 4)), Color("#ac3f3a"))
     draw_rect(Rect2(pos + Vector2(-4, -61), Vector2(8, 6)), Color("#ac3f3a"))
+
+
+func _draw_hit_effect(w: float, h: float) -> void:
+    if _hit_impact <= 0.0:
+        return
+    var pos := _actor_pos(_hit_who, w, h)
+    var alpha := _hit_impact
+    var col := Color(1.0, 0.95, 0.75, alpha * 0.9)
+    var radius := 18.0 + (1.0 - alpha) * 34.0
+    for i in 8:
+        var a := TAU * float(i) / 8.0 + (1.0 - alpha) * 0.5
+        var inner := radius * 0.45
+        var outer := radius
+        draw_line(pos + Vector2(cos(a), sin(a)) * inner, pos + Vector2(cos(a), sin(a)) * outer, col, 3.0 * alpha + 0.5)
+    draw_circle(pos, radius * 0.25, Color(1.0, 1.0, 1.0, alpha * 0.35))
 
 
 func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
