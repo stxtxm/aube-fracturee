@@ -109,7 +109,7 @@ func _on_request_completed(
 	if mode == "check":
 		mode = ""
 		if result != HTTPRequest.RESULT_SUCCESS:
-			check_finished.emit(_failure("Vérification impossible · réseau indisponible."))
+			check_finished.emit(_failure("Vérification impossible (%s)." % _http_result_text(result)))
 			return
 		if response_code != 200:
 			check_finished.emit(_failure("Publication injoignable (HTTP %d)." % response_code))
@@ -137,7 +137,7 @@ func _on_request_completed(
 
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
 		_cleanup_temp()
-		var reason := "réseau indisponible" if result != HTTPRequest.RESULT_SUCCESS else "HTTP %d" % response_code
+		var reason := _http_result_text(result) if result != HTTPRequest.RESULT_SUCCESS else "HTTP %d" % response_code
 		download_finished.emit(false, "Téléchargement interrompu (%s)." % reason)
 		return
 
@@ -190,6 +190,30 @@ func clear_pending() -> void:
 
 
 # ---------------------------------------------------------------- outils statiques
+
+static func _http_result_text(result: int) -> String:
+	match result:
+		HTTPRequest.RESULT_CANT_CONNECT:
+			return "connexion impossible"
+		HTTPRequest.RESULT_CANT_RESOLVE:
+			return "résolution DNS impossible"
+		HTTPRequest.RESULT_CONNECTION_ERROR:
+			return "erreur de connexion"
+		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
+			return "erreur TLS"
+		HTTPRequest.RESULT_NO_RESPONSE:
+			return "pas de réponse"
+		HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED:
+			return "taille dépassée"
+		HTTPRequest.RESULT_REQUEST_FAILED:
+			return "requête échouée"
+		HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED:
+			return "trop de redirections"
+		HTTPRequest.RESULT_TIMEOUT:
+			return "délai dépassé"
+		_:
+			return "erreur réseau (%d)" % result
+
 
 static func read_build_info() -> Dictionary:
 	var fallback := {
