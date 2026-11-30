@@ -4,19 +4,29 @@ const PENDING_PACK := "user://updates/pending.pck"
 const PENDING_META := "user://updates/pending.json"
 const ATTEMPTS := "user://updates/boot_attempts"
 const FAILURE := "user://updates/last_boot_failure.json"
+const BUILD_INFO_PATH := "res://build_info.json"
 const BOOT_READY_SECONDS := 8.0
 const MAX_ATTEMPTS := 2
 
 
 func _ready() -> void:
-	_confirm_pack_boot()
 	_try_pending_pack()
+	_confirm_pack_boot()
 
 
 func _try_pending_pack() -> void:
 	if not FileAccess.file_exists(PENDING_PACK):
 		_write_attempts(0)
 		return
+
+	# Ne jamais charger un pack plus vieux ou égal à l'APK installé :
+	# un ancien pending.pck survivant à une mise à jour APK casserait le jeu.
+	var pending_build := _read_pending_build()
+	var builtin_build := _read_builtin_build()
+	if pending_build <= 0 or pending_build <= builtin_build:
+		_discard_pending()
+		return
+
 	var attempts := _read_attempts() + 1
 	_write_attempts(attempts)
 	if attempts > MAX_ATTEMPTS:
@@ -60,6 +70,10 @@ func _quarantine_pending(message: String) -> void:
 			"at": Time.get_datetime_string_from_system(true),
 		}))
 		failure.close()
+	_discard_pending()
+
+
+func _discard_pending() -> void:
 	for path in [PENDING_PACK, PENDING_META, ATTEMPTS]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -77,3 +91,21 @@ func _write_attempts(value: int) -> void:
 	if file != null:
 		file.store_string(str(value))
 		file.close()
+
+
+func _read_pending_build() -> int:
+	if not FileAccess.file_exists(PENDING_META):
+		return 0
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(PENDING_META))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return 0
+	return int(parsed.get("build", 0))
+
+
+func _read_builtin_build() -> int:
+	if not FileAccess.file_exists(BUILD_INFO_PATH):
+		return 0
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(BUILD_INFO_PATH))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return 0
+	return int(parsed.get("build", 0))

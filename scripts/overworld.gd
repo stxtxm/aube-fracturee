@@ -11,8 +11,8 @@ const UpdatePanel = preload("res://scripts/update_panel.gd")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
-# Zoom caméra : très rapprochée.
-const CAMERA_ZOOM := 10.0
+# Zoom caméra : rapproché mais lisible.
+const CAMERA_ZOOM := 5.0
 const ENCOUNTER_CHANCE := 0.24
 const GOAL_WINS := 6
 const XP_BASE := 10
