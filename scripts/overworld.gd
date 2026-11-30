@@ -11,8 +11,8 @@ const UpdatePanel = preload("res://scripts/update_panel.gd")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
-# Zoom caméra : vue très grossie (0.5 = 2× plus grand).
-const CAMERA_ZOOM := 0.5
+# Zoom caméra : très rapprochée.
+const CAMERA_ZOOM := 10.0
 const ENCOUNTER_CHANCE := 0.24
 const GOAL_WINS := 6
 const XP_BASE := 10
@@ -197,6 +197,7 @@ func _is_walkable(cell: Vector2i) -> bool:
 
 
 func _process(delta: float) -> void:
+    _enforce_camera_zoom()
     if update_panel != null and update_panel.blocks_gameplay():
         return
     if state != State.EXPLORE:
@@ -209,6 +210,18 @@ func _process(delta: float) -> void:
         dir = _keyboard_dir()
     if dir != Vector2i.ZERO:
         _try_step(dir)
+
+
+func _enforce_camera_zoom() -> void:
+    if camera == null or not is_instance_valid(camera):
+        return
+    if not camera.enabled:
+        camera.enabled = true
+    var target := Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
+    if camera.zoom != target:
+        camera.zoom = target
+    if not camera.is_current():
+        camera.make_current()
 
 
 func _keyboard_dir() -> Vector2i:
