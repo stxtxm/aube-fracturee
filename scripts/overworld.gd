@@ -215,7 +215,7 @@ func _try_step(dir: Vector2i) -> void:
     var target := hero_cell + dir
     if not _is_walkable(target):
         hero.bump(dir)
-        step_cooldown = 0.14
+        step_cooldown = 0.16
         return
     hero_cell = target
     moving = true

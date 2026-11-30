@@ -115,6 +115,13 @@ func _test_world() -> void:
     world.hero.position = world._cell_center(world.hero_cell)
     world._try_step(Vector2i.LEFT)
     check(world.hero_cell == Vector2i(2, 5), "pas de traversée d'arbre")
+    for i in 6:
+        world._try_step(Vector2i.LEFT)
+        await create_timer(0.17).timeout
+    var hero_pos: Vector2 = world.hero.position
+    var center: Vector2 = world._cell_center(world.hero_cell)
+    var drift: float = hero_pos.distance_to(center)
+    check(drift < 1.0, "le héros reste aligné après un mur (%.2f px)" % drift)
 
     world.hero_cell = Vector2i(9, 8)
     world.hero.position = world._cell_center(world.hero_cell)

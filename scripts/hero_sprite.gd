@@ -40,8 +40,8 @@ func set_walking(value: bool) -> void:
 func bump(dir: Vector2i) -> void:
     var base := position
     var tw := create_tween()
-    tw.tween_property(self, "position", base + Vector2(dir) * 5.0, 0.06)
-    tw.tween_property(self, "position", base, 0.09)
+    tw.tween_property(self, "position", base + Vector2(dir) * 5.0, 0.05)
+    tw.tween_property(self, "position", base, 0.07)
 
 
 func _process(delta: float) -> void:
@@ -60,7 +60,7 @@ func _draw() -> void:
     # Jambes et bottes
     var left_y := 8.0 - step * 2.0
     var right_y := 8.0 + step * 2.0
-    draw_rect(Rect2(-7, 2, 5, 8 + 0), PANTS)
+    draw_rect(Rect2(-7, 2, 5, 8), PANTS)
     draw_rect(Rect2(2, 2, 5, 8), PANTS)
     draw_rect(Rect2(-7, left_y + 2, 5, 4), BOOT)
     draw_rect(Rect2(2, right_y + 2, 5, 4), BOOT)

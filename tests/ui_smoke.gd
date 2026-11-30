@@ -36,6 +36,27 @@ func _run() -> void:
     await create_timer(0.35).timeout
     check(world.hero_cell == stopped, "le héros s'arrête au relâchement")
 
+    # Progression : une victoire fait monter de niveau et restaure les PV.
+    world.state = 1
+    world._on_battle_finished({"won": true, "hp": 12, "xp": 10})
+    check(world.wins == 1, "victoire enregistrée")
+    check(world.level == 2, "montée de niveau après 10 XP")
+    check(world.hp == world._max_hp(), "PV restaurés après la montée")
+
+    # Défaite : retour au village avec les PV pleins.
+    world.hero_cell = Vector2i(20, 20)
+    world.hp = 5
+    world.state = 1
+    world._on_battle_finished({"won": false, "lost": true, "hp": 0})
+    check(world.hero_cell == Vector2i(9, 9), "défaite : retour au départ")
+    check(world.hp == world._max_hp(), "défaite : PV restaurés")
+
+    world.wins = 0
+    world.level = 1
+    world.xp = 0
+    world.xp_needed = 10
+    world.hp = world._max_hp()
+
     world._start_battle()
     await process_frame
     check(world.state == 1, "état combat")
