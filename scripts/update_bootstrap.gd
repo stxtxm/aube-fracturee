@@ -47,6 +47,10 @@ func consume_failure_message() -> String:
 	return ""
 
 
+func clear_attempts() -> void:
+	_write_attempts(0)
+
+
 func _quarantine_pending(message: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://updates"))
 	var failure := FileAccess.open(FAILURE, FileAccess.WRITE)

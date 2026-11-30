@@ -11,7 +11,7 @@ const UpdatePanel = preload("res://scripts/update_panel.gd")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
-const CAMERA_ZOOM := 3.0
+const CAMERA_ZOOM := 5.0
 const ENCOUNTER_CHANCE := 0.24
 const GOAL_WINS := 6
 const XP_BASE := 10
@@ -781,6 +781,21 @@ func _on_update_download_finished(ok: bool, message: String) -> void:
 
 
 func _on_update_quit_requested() -> void:
+    if update_service != null and update_service.has_pending_restart():
+        var pack_path := ProjectSettings.globalize_path(update_service.PENDING_PACK)
+        if not ProjectSettings.load_resource_pack(pack_path, true):
+            _toast("Impossible de charger la mise à jour. Relance l'application.")
+            return
+        var boot := get_node_or_null("/root/UpdateBootstrap")
+        if boot != null and boot.has_method("clear_attempts"):
+            boot.clear_attempts()
+        # Le pack est chargé en mémoire : recharger la scène suffit pour appliquer
+        # les nouvelles ressources sans fermer l'application (important sur Android).
+        get_tree().call_deferred("reload_current_scene")
+        return
+    # Pas de pack en attente : vraie relance/fermeture.
+    if not OS.has_feature("android") and not OS.has_feature("web"):
+        OS.set_restart_on_exit(true, OS.get_cmdline_user_args())
     get_tree().quit()
 
 
