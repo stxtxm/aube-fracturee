@@ -16,13 +16,13 @@ const DIRECTIONS := {
 }
 const WALK_FRAMES := [1, 2, 3, 2]
 
-const WALK_FRAME_TIME := 0.11
-const IDLE_BOB_SPEED := 2.2
-const IDLE_BOB_AMOUNT := 1.6
-const WALK_BOB_SPEED := 13.0
-const WALK_BOB_AMOUNT := 2.8
-const WALK_SWAY_AMOUNT := 0.055
-const LEAN_AMOUNT := 0.10
+const WALK_FRAME_TIME := 0.06
+const IDLE_BOB_SPEED := 1.8
+const IDLE_BOB_AMOUNT := 0.35
+const WALK_BOB_SPEED := 26.2
+const WALK_BOB_AMOUNT := 0.9
+const WALK_SWAY_AMOUNT := 0.02
+const LEAN_AMOUNT := 0.04
 
 var _direction: Vector2 = Vector2.DOWN
 var _moving := false
@@ -33,6 +33,7 @@ var _blink_time := 0.0
 var _bump_tween: Tween
 var _squash_tween: Tween
 var _spawn_tween: Tween
+var _bump_offset := Vector2.ZERO
 var _last_footstep_frame := -1
 
 var sprite: Sprite2D
@@ -114,11 +115,11 @@ func bump(direction: Vector2 = Vector2.ZERO) -> void:
 	if _bump_tween != null and _bump_tween.is_valid():
 		_bump_tween.kill()
 	var bump_dir := direction if direction != Vector2.ZERO else -_direction
-	var dir := bump_dir * 3.0
-	var base := Vector2.ZERO
+	var dir := bump_dir * 1.5
+	_bump_offset = Vector2.ZERO
 	_bump_tween = create_tween()
-	_bump_tween.tween_property(sprite, "position", base + dir, 0.04)
-	_bump_tween.tween_property(sprite, "position", base, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	_bump_tween.tween_property(self, "_bump_offset", dir, 0.04).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_bump_tween.tween_property(self, "_bump_offset", Vector2.ZERO, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_squash(0.9, 1.1, 0.06)
 
 
@@ -141,30 +142,31 @@ func _process(delta: float) -> void:
 	if _moving:
 		_walk_time += delta
 		_apply_frame()
-		var bob := sin(_walk_time * WALK_BOB_SPEED) * WALK_BOB_AMOUNT
+		# Bob léger vers le haut uniquement, pour garder les pieds ancrés.
+		var step_wave := absf(sin(_walk_time * WALK_BOB_SPEED))
+		var bob := -step_wave * WALK_BOB_AMOUNT
 		var sway := sin(_walk_time * WALK_BOB_SPEED * 0.5) * WALK_SWAY_AMOUNT
 		var lean := _direction.x * LEAN_AMOUNT
-		sprite.position.y = bob
-		sprite.rotation = sway + lean * 0.3
-		sprite.skew = lean * 0.15
-		# squash/stretch subtil sur le cycle de marche
-		var stretch := 1.0 + sin(_walk_time * WALK_BOB_SPEED) * 0.03
+		sprite.position = Vector2(_bump_offset.x, bob + _bump_offset.y)
+		sprite.rotation = sway + lean * 0.15
+		sprite.skew = lean * 0.05
+		# Micro squash/stretch au contact du sol.
+		var stretch := 1.0 + (1.0 - step_wave) * 0.025
 		sprite.scale = Vector2(1.0 / stretch, stretch)
-		# ombre qui se resserre quand le perso "monte"
-		var shadow_scale: float = 1.0 - absf(bob) * 0.04
+		# Ombre stable, légèrement plus petite quand le pied se lève.
+		var shadow_scale: float = 1.0 - step_wave * 0.03
 		shadow.scale = Vector2(shadow_scale, shadow_scale)
-		shadow.modulate.a = 0.18 + (1.0 - absf(bob) / maxf(WALK_BOB_AMOUNT, 0.01)) * 0.06
+		shadow.modulate.a = 0.2 - step_wave * 0.03
 	else:
 		_apply_frame()
-		var bob := sin(_idle_time * IDLE_BOB_SPEED) * IDLE_BOB_AMOUNT
-		var breathe := 1.0 + sin(_idle_time * 1.6) * 0.015
-		var sway := sin(_idle_time * 0.9) * 0.01
-		sprite.position.y = bob
-		sprite.rotation = sway
-		sprite.skew = move_toward(sprite.skew, 0.0, delta * 2.0)
+		var bob := -absf(sin(_idle_time * IDLE_BOB_SPEED)) * IDLE_BOB_AMOUNT
+		var breathe := 1.0 + sin(_idle_time * 1.4) * 0.008
+		sprite.position = Vector2(_bump_offset.x, bob + _bump_offset.y)
+		sprite.rotation = move_toward(sprite.rotation, 0.0, delta * 4.0)
+		sprite.skew = move_toward(sprite.skew, 0.0, delta * 4.0)
 		sprite.scale = Vector2(breathe, 1.0 / breathe)
 		shadow.scale = Vector2(1.0, 1.0)
-		shadow.modulate.a = 0.22
+		shadow.modulate.a = 0.2
 
 	_apply_blink_modulate()
 

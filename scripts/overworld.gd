@@ -11,8 +11,8 @@ const UpdatePanel = preload("res://scripts/update_panel.gd")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
-# Zoom caméra : rapproché mais lisible.
-const CAMERA_ZOOM := 5.0
+# Zoom caméra : plus éloigné pour voir plus de la carte.
+const CAMERA_ZOOM := 3.5
 const ENCOUNTER_CHANCE := 0.24
 const GOAL_WINS := 6
 const XP_BASE := 10
@@ -248,22 +248,36 @@ func _try_step(dir: Vector2i) -> void:
         return
     hero_cell = target
     moving = true
-    step_cooldown = 0.11
+    step_cooldown = 0.0
     hero.set_walking(true)
     var tween := create_tween()
-    tween.tween_property(hero, "position", _cell_center(target), 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    tween.tween_property(hero, "position", _cell_center(target), 0.12).set_trans(Tween.TRANS_LINEAR)
     tween.finished.connect(_on_step_finished)
 
 
 func _on_step_finished() -> void:
     moving = false
     if hero != null:
-        hero.set_walking(false)
         hero.position = _cell_center(hero_cell)
     if state != State.EXPLORE:
+        if hero != null:
+            hero.set_walking(false)
         return
     if tile_at(hero_cell) == MapView.Tile.TALL and rng.randf() < ENCOUNTER_CHANCE:
         _start_battle()
+        if state != State.EXPLORE:
+            if hero != null:
+                hero.set_walking(false)
+            return
+    var dir := held_dir
+    if dir == Vector2i.ZERO:
+        dir = _keyboard_dir()
+    if dir != Vector2i.ZERO:
+        _try_step(dir)
+        if moving:
+            return
+    if hero != null:
+        hero.set_walking(false)
 
 
 func _spawn_dust(pos: Vector2) -> void:
