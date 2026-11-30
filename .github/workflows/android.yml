@@ -131,6 +131,8 @@ jobs:
       - name: Exporter le PCK et générer le manifeste
         env:
           GAME_VERSION: ${{ steps.game_version.outputs.name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           set -euo pipefail
           .ci/godot-bin --headless --path . --export-pack "Android" build/aube-fracturee.pck
@@ -142,7 +144,12 @@ jobs:
           build_num = int(os.environ.get("GITHUB_RUN_NUMBER", "0"))
           sha = os.environ.get("GITHUB_SHA", "")[:7]
           game_version = os.environ.get("GAME_VERSION", "")
-          base_url = f"https://github.com/{repo}/releases/download/apk-latest"
+          ref_name = os.environ.get("REF_NAME", "")
+          ref_type = os.environ.get("REF_TYPE", "")
+          if ref_type == "tag" and ref_name:
+              base_url = f"https://github.com/{repo}/releases/download/{ref_name}"
+          else:
+              base_url = f"https://github.com/{repo}/releases/latest/download"
 
           info = {}
           try:
@@ -210,31 +217,6 @@ jobs:
           grep -q "android.permission.INTERNET" /tmp/manifest.txt
           echo "VERIF_APK=OK"
 
-      - name: Publier l'APK (latest)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: apk-latest
-          name: "Aube Fracturée — v${{ steps.game_version.outputs.name }} (build ${{ github.run_number }})"
-          body: |
-            # Aube Fracturée
-
-            Version ${{ steps.game_version.outputs.name }} — build ${{ github.run_number }} (${{ github.sha }})
-
-            Version simplifiée : carte vue du dessus, 6 créatures à vaincre, combats Attaque / Soin / Fuite.
-
-            ## Installation
-
-            1. Télécharge `aube-fracturee.apk`.
-            2. Ouvre le fichier depuis Fichiers/Chrome et autorise l'installation depuis cette source si Android le demande.
-            3. Installe par-dessus l'ancienne version (même signature de debug stable).
-          files: |
-            build/aube-fracturee.apk
-            build/aube-fracturee.pck
-            build/version.json
-          fail_on_unmatched_files: true
-          make_latest: true
-
       - name: Publier l'APK (release versionnée)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -256,7 +238,34 @@ jobs:
             build/aube-fracturee.pck
             build/version.json
           fail_on_unmatched_files: true
-          make_latest: false
+          make_latest: true
+
+      - name: Mettre à jour le pont apk-latest (compat anciens clients)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          src = pathlib.Path("build/version.json")
+          data = json.loads(src.read_text(encoding="utf-8"))
+          for key in ("apk_url", "pck_url"):
+              url = data.get(key, "")
+              # Pointe vers la release "Latest" pour que les anciens clients suivent.
+              name = url.rsplit("/", 1)[-1] if url else ""
+              if name:
+                  data[key] = f"https://github.com/{data.get('repo','stxtxm/aube-fracturee')}/releases/latest/download/{name}"
+          # Le manifeste ne contient pas repo; on reconstruit proprement.
+          repo = "${{ github.repository }}"
+          for key, name in (("apk_url", "aube-fracturee.apk"), ("pck_url", "aube-fracturee.pck")):
+              data[key] = f"https://github.com/{repo}/releases/latest/download/{name}"
+          out = pathlib.Path("/tmp/apk-latest-bridge")
+          out.mkdir(parents=True, exist_ok=True)
+          (out / "version.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(data, ensure_ascii=False, indent=2))
+          PY
+          gh release upload apk-latest /tmp/apk-latest-bridge/version.json --clobber --repo "${{ github.repository }}"
 
       - name: Conserver l'APK en artifact
         uses: actions/upload-artifact@v4

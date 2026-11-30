@@ -1,8 +1,8 @@
 extends Node
 
 const BUILD_INFO_PATH := "res://build_info.json"
-const MANIFEST_URL := "https://github.com/stxtxm/aube-fracturee/releases/download/apk-latest/version.json"
-const APK_URL := "https://github.com/stxtxm/aube-fracturee/releases/download/apk-latest/aube-fracturee.apk"
+const MANIFEST_URL := "https://github.com/stxtxm/aube-fracturee/releases/latest/download/version.json"
+const APK_URL := "https://github.com/stxtxm/aube-fracturee/releases/latest/download/aube-fracturee.apk"
 const UPDATE_DIR := "user://updates"
 const TEMP_PACK := "user://updates/download.pck"
 const PENDING_PACK := "user://updates/pending.pck"
