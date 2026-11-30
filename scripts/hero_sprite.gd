@@ -4,15 +4,15 @@ extends Node2D
 
 signal footstep(pos: Vector2)
 
-const SPRITE_SHEET := preload("res://art/generated/hero_sheet.png")
+const SPRITE_SHEET := preload("res://assets/hero_overworld.png")
 
 const COLUMNS := 4
 const ROWS := 4
 const DIRECTIONS := {
 	Vector2i.DOWN: 0,
-	Vector2i.LEFT: 1,
-	Vector2i.RIGHT: 2,
-	Vector2i.UP: 3,
+	Vector2i.UP: 1,
+	Vector2i.LEFT: 2,
+	Vector2i.RIGHT: 3,
 }
 const IDLE_FRAME := 0
 const WALK_FRAMES := [1, 2, 3, 2]
