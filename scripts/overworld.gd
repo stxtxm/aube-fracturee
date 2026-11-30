@@ -303,6 +303,10 @@ func _start_battle() -> void:
     hero.set_walking(false)
     var tier := _tier_for_wins()
     var foe := _foe_for_tier(tier)
+    # En headless (tests CI), on saute la transition visuelle.
+    if DisplayServer.get_name() == "headless":
+        _spawn_battle_layer(tier, foe)
+        return
     # Petite transition avant le combat
     var flash_layer := CanvasLayer.new()
     flash_layer.layer = 5
