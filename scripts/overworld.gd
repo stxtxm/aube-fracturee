@@ -982,22 +982,29 @@ func _build_updater() -> void:
 	updater = UpdateService.new()
 	updater.add_to_group("deepai_update_service")
 	add_child(updater)
-	if updater.has_signal("check_finished"):
-		updater.check_finished.connect(_on_update_checked)
-	if updater.has_signal("download_progress"):
-		updater.download_progress.connect(_on_download_progress)
-	if updater.has_signal("download_finished"):
-		updater.download_finished.connect(_on_download_finished)
+	updater.check_finished.connect(_on_update_checked)
+	updater.download_progress.connect(_on_download_progress)
+	updater.download_finished.connect(_on_download_finished)
 
 	update_panel = UpdatePanel.new()
 	update_panel.theme = _make_theme()
-	if update_panel.has_signal("install_pressed"):
-		update_panel.install_pressed.connect(_on_install_pressed)
-	if update_panel.has_signal("later_pressed"):
-		update_panel.later_pressed.connect(func() -> void: _set_hint(DEFAULT_HINT))
+	update_panel.check_requested.connect(_on_update_check_requested)
+	update_panel.download_requested.connect(_on_update_download_requested)
+	update_panel.apk_requested.connect(_on_update_apk_requested)
+	update_panel.quit_requested.connect(_on_update_quit_requested)
+	update_panel.panel_closed.connect(func() -> void: _set_hint(DEFAULT_HINT))
 	hud_layer.add_child(update_panel)
 
-	if updater.has_method("check"):
+	if updater.has_pending_restart():
+		var pending := updater.pending_info()
+		var pending_build := int(pending.get("build", 0))
+		var pending_msg := str(pending.get("message", ""))
+		download_ready = true
+		remote_manifest = pending
+		update_button.text = "MAJ " + str(pending_build)
+		_set_hint("Mise à jour prête. Ouvre MAJ pour fermer et appliquer.")
+		# L'utilisateur peut ouvrir le panel pour redémarrer.
+	else:
 		updater.check()
 
 
@@ -1009,69 +1016,92 @@ func _format_build_line(info: Dictionary) -> String:
 	return "BUILD %d · %s" % [build, sha.to_upper()]
 
 
+func _installed_line() -> String:
+	return _format_build_line(UpdateService.read_build_info())
+
+
 func _on_update_pressed() -> void:
 	_play_sfx("ui_confirm", 1.0, -10.0)
-	if download_ready and updater != null and updater.has_method("apply_downloaded"):
-		update_panel.show_installing(remote_manifest)
-		updater.apply_downloaded()
+	if download_ready:
+		var pinfo := updater.pending_info() if updater != null else {}
+		var b := int(pinfo.get("build", remote_manifest.get("build", 0)))
+		var msg := str(pinfo.get("message", remote_manifest.get("message", "")))
+		update_panel.show_ready(b, msg, _installed_line())
 		return
 	if remote_manifest.is_empty():
-		if update_panel.has_method("show_checking"):
-			update_panel.show_checking(_format_build_line(UpdateService.read_build_info()))
-		if updater != null and updater.has_method("check"):
+		update_panel.show_checking(_installed_line())
+		if updater != null:
 			updater.check()
 		return
-	if update_panel.has_method("show_available"):
-		update_panel.show_available(remote_manifest, _format_build_line(UpdateService.read_build_info()), download_ready)
+	update_panel.show_available(remote_manifest, _installed_line(), UpdateService.pck_compatible(remote_manifest))
+
+
+func _on_update_check_requested() -> void:
+	_play_sfx("ui_confirm", 1.0, -10.0)
+	update_panel.show_checking(_installed_line())
+	if updater != null:
+		updater.check()
 
 
 func _on_update_checked(result: Dictionary) -> void:
 	if not bool(result.get("ok", false)):
-		if update_panel != null and update_panel.is_open() and update_panel.has_method("show_error"):
-			update_panel.show_error(str(result.get("error", "Vérification impossible.")))
+		if update_panel != null and update_panel.is_open():
+			update_panel.show_check_error(str(result.get("error", "Vérification impossible.")), _installed_line())
 		return
 	var remote: Dictionary = result.get("manifest", {})
 	var available := bool(result.get("available", false))
 	if not available:
-		if update_panel != null and update_panel.is_open() and update_panel.has_method("close_panel"):
-			update_panel.close_panel()
+		if update_panel != null and update_panel.is_open():
+			update_panel.show_up_to_date(int(result.get("local_build", 0)), str(UpdateService.read_build_info().get("sha", "")), _installed_line())
 		_set_hint("Aucune mise à jour disponible.")
 		return
 	remote_manifest = remote
 	if update_button != null:
 		update_button.text = "MAJ " + str(int(remote.get("build", 0)))
-	if update_panel != null and update_panel.has_method("show_available"):
-		update_panel.show_available(remote, _format_build_line(UpdateService.read_build_info()), download_ready)
+	if update_panel != null and update_panel.is_open():
+		update_panel.show_available(remote, _installed_line(), UpdateService.pck_compatible(remote))
 	_set_hint("Mise à jour disponible : build %d." % int(remote.get("build", 0)))
 
 
+func _on_update_download_requested() -> void:
+	_play_sfx("ui_confirm", 1.0, -10.0)
+	if updater == null or remote_manifest.is_empty():
+		return
+	update_panel.show_downloading(remote_manifest, _installed_line())
+	updater.download(remote_manifest)
+
+
 func _on_download_progress(received: int, total: int) -> void:
-	if update_panel != null and update_panel.has_method("show_downloading"):
-		update_panel.show_downloading(remote_manifest, received, total)
+	if update_panel != null and update_panel.is_open():
+		update_panel.set_download_progress(received, total)
 
 
 func _on_download_finished(success: bool, message: String) -> void:
 	if not success:
 		download_ready = false
-		auto_download_started = false
-		if update_panel != null and update_panel.has_method("show_error"):
-			update_panel.show_error(message)
+		if update_panel != null and update_panel.is_open():
+			update_panel.show_download_error(message)
 		_set_hint("Échec du téléchargement de la mise à jour.")
 		return
 	download_ready = true
-	if update_panel != null and update_panel.has_method("show_ready"):
-		update_panel.show_ready(remote_manifest)
-	_set_hint("Mise à jour prête. Ouvre MAJ pour l'installer.")
+	var b := int(remote_manifest.get("build", updater.pending_build() if updater != null else 0))
+	var msg := str(remote_manifest.get("message", ""))
+	if update_panel != null and update_panel.is_open():
+		update_panel.show_ready(b, msg, _installed_line())
+	_set_hint("Mise à jour prête. Ouvre MAJ pour fermer et appliquer.")
 
 
-func _on_install_pressed() -> void:
-	if not download_ready or updater == null:
-		return
+func _on_update_apk_requested() -> void:
 	_play_sfx("ui_confirm", 1.0, -10.0)
-	if update_panel != null and update_panel.has_method("show_installing"):
-		update_panel.show_installing(remote_manifest)
-	if updater.has_method("apply_downloaded"):
-		updater.apply_downloaded()
+	var url := UpdateService.APK_URL
+	if not remote_manifest.is_empty():
+		url = str(remote_manifest.get("apk_url", url))
+	OS.shell_open(url)
+
+
+func _on_update_quit_requested() -> void:
+	_play_sfx("ui_confirm", 1.0, -10.0)
+	get_tree().quit()
 
 
 func _confirm_pack_boot() -> void:

@@ -193,49 +193,119 @@ jobs:
           unzip -l build/aube-fracturee.apk | grep -q "build_info.json"
           echo "VERIF_APK=OK"
 
+      - name: Récupérer le PCK précédent (diff)
+        run: |
+          set -euo pipefail
+          mkdir -p build/prev
+          REPO="${GITHUB_REPOSITORY}"
+          BASE="https://github.com/${REPO}/releases/download/apk-latest"
+          curl -fsSL "${BASE}/version.json" -o build/prev/version.json || true
+          curl -fsSL "${BASE}/aube-fracturee.pck" -o build/prev/aube-fracturee.pck || true
+          if [ -f build/prev/version.json ] && [ -f build/prev/aube-fracturee.pck ]; then
+            echo "Previous release assets downloaded."
+          else
+            echo "No previous release assets; full PCK only."
+            rm -f build/prev/version.json build/prev/aube-fracturee.pck
+          fi
+
       - name: Préparer la publication
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib, json, os
+          import hashlib, json, os, pathlib, subprocess, sys
 
-          info = json.load(open("build_info.json", encoding="utf-8"))
-          pck = open("build/aube-fracturee.pck", "rb").read()
-          repo = "stxtxm/aube-fracturee"
+          repo = os.environ.get("GITHUB_REPOSITORY", "stxtxm/aube-fracturee")
+          build_num = int(os.environ.get("GITHUB_RUN_NUMBER", "0"))
+          sha = os.environ.get("GITHUB_SHA", "")[:7]
+          ref = os.environ.get("GITHUB_REF_NAME", "")
+          base_url = f"https://github.com/{repo}/releases/download/apk-latest"
+
+          info = {}
+          try:
+              info = json.load(open("build_info.json", encoding="utf-8"))
+          except Exception:
+              pass
+
+          pck_path = pathlib.Path("build/aube-fracturee.pck")
+          pck = pck_path.read_bytes()
+          apk_path = pathlib.Path("build/aube-fracturee.apk")
+          apk_sha256 = hashlib.sha256(apk_path.read_bytes()).hexdigest()
+
           manifest = {
-              "build": info["build"],
-              "sha": info["sha"],
-              "built_at": info["built_at"],
-              "message": info["message"],
-              "engine": os.environ["GODOT_VERSION"],
-              "apk_url": f"https://github.com/{repo}/releases/download/apk-latest/aube-fracturee.apk",
-              "pck_url": f"https://github.com/{repo}/releases/download/apk-latest/aube-fracturee.pck",
+              "build": int(info.get("build", build_num) or build_num),
+              "sha": info.get("sha", sha) or sha,
+              "built_at": info.get("built_at", ""),
+              "message": info.get("message", ""),
+              "engine": os.environ.get("GODOT_VERSION", ""),
+              "ref": ref,
+              "apk_url": f"{base_url}/aube-fracturee.apk",
+              "apk_size": apk_path.stat().st_size,
+              "apk_sha256": apk_sha256,
+              "pck_url": f"{base_url}/aube-fracturee.pck",
               "pck_size": len(pck),
               "pck_sha256": hashlib.sha256(pck).hexdigest(),
           }
+
+          # Patch différentiel depuis la release précédente
+          prev_pck = pathlib.Path("build/prev/aube-fracturee.pck")
+          prev_manifest_path = pathlib.Path("build/prev/version.json")
+          patch_path = pathlib.Path("build/aube-fracturee.patch.pck")
+          if prev_pck.exists() and prev_manifest_path.exists():
+              try:
+                  prev_manifest = json.loads(prev_manifest_path.read_text(encoding="utf-8"))
+                  prev_build = int(prev_manifest.get("build", 0))
+              except Exception:
+                  prev_build = 0
+              cur_build = int(manifest.get("build", 0))
+              if prev_build > 0 and prev_build < cur_build:
+                  sys.path.insert(0, str(pathlib.Path("tools").resolve()))
+                  try:
+                      import pck_patch
+                      stats = pck_patch.diff_pcks(str(prev_pck), str(pck_path), str(patch_path))
+                      patch_bytes = patch_path.read_bytes()
+                      if patch_bytes and len(patch_bytes) < len(pck):
+                          manifest["patch_url"] = f"{base_url}/aube-fracturee.patch.pck"
+                          manifest["patch_size"] = len(patch_bytes)
+                          manifest["patch_sha256"] = hashlib.sha256(patch_bytes).hexdigest()
+                          manifest["patch_base_build"] = prev_build
+                          manifest["patch_changed_files"] = int(stats.get("changed_files", 0))
+                          manifest["patch_total_files"] = int(stats.get("new_files", 0))
+                          print(f"Patch: {stats['changed_files']}/{stats['new_files']} files, {len(patch_bytes)} bytes vs {len(pck)} full")
+                      else:
+                          patch_path.unlink(missing_ok=True)
+                          print("Patch not smaller than full PCK, skipping.")
+                  except Exception as e:
+                      print(f"Patch generation failed: {e}", file=sys.stderr)
+                      patch_path.unlink(missing_ok=True)
+
           with open("build/version.json", "w", encoding="utf-8") as handle:
               json.dump(manifest, handle, ensure_ascii=False, indent=2)
               handle.write("\n")
 
+          patch_line = ""
+          if "patch_url" in manifest:
+              patch_line = (
+                  f"- Patch différentiel: {manifest['patch_size']/1024:.1f} Ko "
+                  f"({manifest.get('patch_changed_files','?')}/{manifest.get('patch_total_files','?')} fichiers, "
+                  f"base build {manifest.get('patch_base_build')})\n"
+              )
+
           notes = (
-              f"**Build {info['build']}** · `{info['sha']}` · {info['built_at']}\n\n"
-              f"{info['message']}\n\n"
-              "**Mise à jour intégrée**\n\n"
-              "Au lancement, le jeu compare son build à cette publication. S'il existe une version plus récente, "
-              "il télécharge le pack de contenu et l'applique au redémarrage suivant. Le bouton **MAJ** en haut "
-              "à droite de la carte permet de vérifier et de télécharger à la demande ; l'APK complet reste "
-              "disponible en secours.\n\n"
-              "**Installation (Pixel 9a / Android récent)**\n\n"
-              "1. Télécharge `aube-fracturee.apk` depuis les assets de cette release.\n"
+              "# Aube Fracturée\n\n"
+              f"Build {manifest['build']} ({manifest['sha']})\n\n"
+              f"{manifest.get('message', '')}\n\n"
+              "## Téléchargement\n\n"
+              "- `aube-fracturee.apk` : installation complète Android\n"
+              "- `aube-fracturee.pck` : pack complet in-app\n"
+              + (f"- `aube-fracturee.patch.pck` : patch différentiel in-app\n" if "patch_url" in manifest else "")
+              + "\n"
+              "## Mise à jour in-app\n\n"
+              "L'application télécharge un patch différentiel quand la base installée correspond, sinon le PCK complet. Pas de téléchargement APK complet pour les mises à jour de contenu.\n\n"
+              + (f"{patch_line}\n" if patch_line else "")
+              + "## Installation\n\n"
+              "1. Télécharge `aube-fracturee.apk`.\n"
               "2. Ouvre le fichier depuis Fichiers/Chrome et autorise l'installation depuis cette source si Android le demande.\n"
               "3. Si une ancienne version est installée, installe par-dessus (même signature de debug stable).\n"
-              "4. Si Android affiche « Application non installée », désinstalle l'ancienne version puis réinstalle cet APK, "
-              "ou vérifie que tu as bien téléchargé l'APK complet (pas le `.pck`).\n\n"
-              "**Compatibilité vérifiée par la CI**\n\n"
-              "- Paquet `com.stxtxm.aubefracturee`, activité de lancement présente.\n"
-              "- ABI natives `arm64-v8a` (Pixel 9a) et `armeabi-v7a`.\n"
-              "- Signature APK vérifiée (`apksigner`).\n"
-              "- Alignement zip vérifié (`zipalign`), contrôle 16 Ko tenté pour compatibilité Android 15+."
           )
           with open("build/release_notes.md", "w", encoding="utf-8") as handle:
               handle.write(notes)
@@ -253,8 +323,9 @@ jobs:
           files: |
             build/aube-fracturee.apk
             build/aube-fracturee.pck
+            build/aube-fracturee.patch.pck
             build/version.json
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
 
       - name: Publier la release versionnée
         uses: softprops/action-gh-release@v2
@@ -266,8 +337,9 @@ jobs:
           files: |
             build/aube-fracturee.apk
             build/aube-fracturee.pck
+            build/aube-fracturee.patch.pck
             build/version.json
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
 
       - name: Conserver les fichiers en artifact
         uses: actions/upload-artifact@v4
@@ -276,4 +348,5 @@ jobs:
           path: |
             build/aube-fracturee.apk
             build/aube-fracturee.pck
+            build/aube-fracturee.patch.pck
             build/version.json

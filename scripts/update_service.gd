@@ -50,24 +50,47 @@ func check() -> void:
         check_finished.emit(_failure("Vérification impossible (%s)." % error_string(err)))
 
 
+func _select_pck_url(remote: Dictionary) -> Dictionary:
+    var local := current_build()
+    var patch_url := str(remote.get("patch_url", ""))
+    var patch_base := int(remote.get("patch_base_build", 0))
+    var patch_sha := str(remote.get("patch_sha256", ""))
+    if not patch_url.is_empty() and patch_base == local and not patch_sha.is_empty():
+        return {
+            "url": patch_url,
+            "sha256": patch_sha,
+            "size": int(remote.get("patch_size", 0)),
+            "kind": "patch",
+        }
+    return {
+        "url": str(remote.get("pck_url", "")),
+        "sha256": str(remote.get("pck_sha256", "")),
+        "size": int(remote.get("pck_size", 0)),
+        "kind": "full",
+    }
+
+
 func download(remote: Dictionary) -> void:
     if downloading or mode != "":
         return
-    var url := str(remote.get("pck_url", ""))
+    if not pck_compatible(remote):
+        download_finished.emit(false, "Un pack de mise à jour est disponible, mais il n'est pas compatible avec cette version installée. Utilise l'APK complet.")
+        return
+    var selected := _select_pck_url(remote)
+    var url := str(selected.get("url", ""))
     if url.is_empty():
         download_finished.emit(false, "Aucun pack de mise à jour dans la publication.")
         return
-    if not url.contains("?"):
-        url += "?b=%d" % int(remote.get("build", 0))
-
-    _ensure_dir()
+    _ensure_dirs()
     if FileAccess.file_exists(TEMP_PACK):
         DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PACK))
 
     mode = "download"
     downloading = true
-    download_manifest = remote
-    expected_size = int(remote.get("pck_size", 0))
+    download_manifest = remote.duplicate(true)
+    download_manifest["_download_kind"] = str(selected.get("kind", "full"))
+    download_manifest["_download_sha256"] = str(selected.get("sha256", ""))
+    expected_size = int(selected.get("size", remote.get("pck_size", 0)))
     _last_percent = -1
     http.timeout = 180.0
     http.download_file = TEMP_PACK
