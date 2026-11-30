@@ -128,6 +128,51 @@ jobs:
           ls -lh build
           test -s build/aube-fracturee.apk
 
+      - name: Exporter le PCK et générer le manifeste
+        env:
+          GAME_VERSION: ${{ steps.game_version.outputs.name }}
+        run: |
+          set -euo pipefail
+          .ci/godot-bin --headless --path . --export-pack "Android" build/aube-fracturee.pck
+          test -s build/aube-fracturee.pck
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+
+          repo = os.environ.get("GITHUB_REPOSITORY", "stxtxm/aube-fracturee")
+          build_num = int(os.environ.get("GITHUB_RUN_NUMBER", "0"))
+          sha = os.environ.get("GITHUB_SHA", "")[:7]
+          game_version = os.environ.get("GAME_VERSION", "")
+          base_url = f"https://github.com/{repo}/releases/download/apk-latest"
+
+          info = {}
+          try:
+              info = json.load(open("build_info.json", encoding="utf-8"))
+          except Exception:
+              pass
+
+          apk = pathlib.Path("build/aube-fracturee.apk")
+          pck = pathlib.Path("build/aube-fracturee.pck")
+          manifest = {
+              "build": int(info.get("build", build_num) or build_num),
+              "version": game_version,
+              "sha": info.get("sha", sha) or sha,
+              "built_at": info.get("built_at", ""),
+              "message": info.get("message", ""),
+              "engine": os.environ.get("GODOT_VERSION", ""),
+              "apk_url": f"{base_url}/aube-fracturee.apk",
+              "apk_size": apk.stat().st_size,
+              "apk_sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
+              "pck_url": f"{base_url}/aube-fracturee.pck",
+              "pck_size": pck.stat().st_size,
+              "pck_sha256": hashlib.sha256(pck.read_bytes()).hexdigest(),
+          }
+          pathlib.Path("build/version.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
+          ls -lh build/aube-fracturee.pck build/version.json
+
       - name: Vérifier l'APK (paquet, signature, compatibilité)
         env:
           GAME_VERSION: ${{ steps.game_version.outputs.name }}
@@ -186,7 +231,10 @@ jobs:
             1. Télécharge `aube-fracturee.apk`.
             2. Ouvre le fichier depuis Fichiers/Chrome et autorise l'installation depuis cette source si Android le demande.
             3. Installe par-dessus l'ancienne version (même signature de debug stable).
-          files: build/aube-fracturee.apk
+          files: |
+            build/aube-fracturee.apk
+            build/aube-fracturee.pck
+            build/version.json
           fail_on_unmatched_files: true
           make_latest: true
 
@@ -206,7 +254,10 @@ jobs:
             1. Télécharge `aube-fracturee.apk`.
             2. Ouvre le fichier depuis Fichiers/Chrome et autorise l'installation depuis cette source si Android le demande.
             3. Installe par-dessus l'ancienne version (même signature de debug stable).
-          files: build/aube-fracturee.apk
+          files: |
+            build/aube-fracturee.apk
+            build/aube-fracturee.pck
+            build/version.json
           fail_on_unmatched_files: true
           make_latest: false
 

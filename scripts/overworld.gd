@@ -6,6 +6,8 @@ const MapView = preload("res://scripts/map_view.gd")
 const HeroSprite = preload("res://scripts/hero_sprite.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")
 const BattleScene = preload("res://scenes/Battle.tscn")
+const UpdateService = preload("res://scripts/update_service.gd")
+const UpdatePanel = preload("res://scripts/update_panel.gd")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
@@ -91,6 +93,11 @@ var toast: Label
 var toast_tween: Tween
 var ending: Control
 
+var update_service
+var update_panel
+var update_button: Button
+var _startup_check_done := false
+
 
 func _ready() -> void:
     rng.randomize()
@@ -123,8 +130,11 @@ func _ready() -> void:
 
     _build_hud()
     _build_touch_controls()
+    _build_updater()
     _update_hud()
     _toast("Herbes hautes : des créatures rôdent...")
+    _confirm_boot()
+    call_deferred("_startup_update_check")
 
 
 func _draw() -> void:
@@ -183,6 +193,8 @@ func _is_walkable(cell: Vector2i) -> bool:
 
 
 func _process(delta: float) -> void:
+    if update_panel != null and update_panel.blocks_gameplay():
+        return
     if state != State.EXPLORE:
         return
     step_cooldown = maxf(0.0, step_cooldown - delta)
@@ -374,6 +386,14 @@ func _build_hud() -> void:
     hint_label.add_theme_font_size_override("font_size", 15)
     hint_label.add_theme_color_override("font_color", UiTheme.INK_SOFT)
     hint.add_child(hint_label)
+
+    update_button = Button.new()
+    update_button.text = "MAJ"
+    update_button.custom_minimum_size = Vector2(84, 40)
+    update_button.focus_mode = Control.FOCUS_ALL
+    update_button.pressed.connect(_on_update_button_pressed)
+    _place(update_button, 1, 0, 1, 0, -108, 100, -24, 140)
+    root.add_child(update_button)
 
     toast = Label.new()
     _place(toast, 0.5, 0, 0.5, 0, -340, 142, 340, 192)
@@ -584,3 +604,130 @@ func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
         held_dir = Vector2i.ZERO
 
+func _build_updater() -> void:
+    update_service = UpdateService.new()
+    add_child(update_service)
+    update_panel = UpdatePanel.new()
+    var update_layer := CanvasLayer.new()
+    update_layer.name = "UpdateLayer"
+    update_layer.layer = 10
+    add_child(update_layer)
+    update_layer.add_child(update_panel)
+
+    update_service.check_finished.connect(_on_update_check_finished)
+    update_service.download_progress.connect(update_panel.set_download_progress)
+    update_service.download_finished.connect(_on_update_download_finished)
+
+    update_panel.check_requested.connect(_on_update_check_requested)
+    update_panel.download_requested.connect(_on_update_download_requested)
+    update_panel.quit_requested.connect(_on_update_quit_requested)
+
+
+func _confirm_boot() -> void:
+    var boot := get_node_or_null("/root/UpdateBootstrap")
+    if boot != null and boot.has_method("consume_failure_message"):
+        var msg := str(boot.consume_failure_message())
+        if not msg.is_empty():
+            _toast(msg)
+            if update_panel != null:
+                update_panel.show_error(msg)
+    if update_service != null and update_service.has_pending_restart():
+        if update_panel != null:
+            update_panel.show_pending(update_service.pending_info(), _installed_label())
+
+
+func _startup_update_check() -> void:
+    if _startup_check_done:
+        return
+    _startup_check_done = true
+    if update_service == null:
+        return
+    if update_service.has_pending_restart():
+        return
+    update_service.check()
+
+
+func _on_update_button_pressed() -> void:
+    if update_panel == null or update_service == null:
+        return
+    if update_panel.is_open():
+        update_panel.close_panel()
+        return
+    if update_service.has_pending_restart():
+        update_panel.show_pending(update_service.pending_info(), _installed_label())
+        return
+    update_panel.show_checking(_installed_label())
+    update_service.check()
+
+
+func _on_update_check_requested() -> void:
+    if update_service == null or update_panel == null:
+        return
+    update_panel.show_checking(_installed_label())
+    update_service.check()
+
+
+func _on_update_check_finished(result: Dictionary) -> void:
+    if update_panel == null or update_service == null:
+        return
+    if not bool(result.get("ok", false)):
+        if update_panel.is_open():
+            update_panel.show_error(str(result.get("error", "Erreur inconnue.")))
+        else:
+            _toast(str(result.get("error", "Vérification impossible.")))
+        return
+
+    var remote: Dictionary = result.get("manifest", {})
+    if not bool(result.get("available", false)):
+        if update_panel.is_open():
+            update_panel.show_latest(remote, _installed_label())
+        return
+
+    # Update available
+    if update_service.has_pending_restart():
+        if update_panel.is_open():
+            update_panel.show_pending(update_service.pending_info(), _installed_label())
+        else:
+            _toast("Mise à jour prête · relance le jeu.")
+        return
+
+    if update_panel.is_open():
+        update_panel.show_available(remote, _installed_label(), update_service.pck_compatible(remote))
+    else:
+        var build := int(remote.get("build", 0))
+        update_button.text = "MAJ %d" % build
+        _toast("Mise à jour build %d disponible." % build)
+
+
+func _on_update_download_requested() -> void:
+    if update_service == null or update_panel == null:
+        return
+    var remote: Dictionary = update_panel.manifest.duplicate(true)
+    if remote.is_empty():
+        return
+    update_panel.show_downloading(remote)
+    update_service.download(remote)
+
+
+func _on_update_download_finished(ok: bool, message: String) -> void:
+    if update_panel == null or update_service == null:
+        return
+    if ok:
+        update_panel.show_downloaded(update_panel.manifest)
+        _toast("Mise à jour prête · relance pour l'appliquer.")
+    else:
+        if update_panel.is_open() or update_panel.state == "downloading":
+            update_panel.show_error(message)
+        else:
+            _toast(message)
+
+
+func _on_update_quit_requested() -> void:
+    get_tree().quit()
+
+
+func _installed_label() -> String:
+    var build := 0
+    if update_service != null:
+        build = update_service.current_build()
+    return "Build installé : %d" % build

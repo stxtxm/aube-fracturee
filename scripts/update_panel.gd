@@ -1,0 +1,384 @@
+extends Control
+
+signal check_requested
+signal download_requested
+signal quit_requested
+signal panel_closed
+
+var overlay: ColorRect
+var panel: PanelContainer
+var eyebrow: Label
+var title: Label
+var info_label: Label
+var notes_label: Label
+var status_label: Label
+var progress: ProgressBar
+var primary_button: Button
+var check_button: Button
+var close_button: Button
+var toast: PanelContainer
+var toast_label: Label
+var toast_timer: Timer
+
+var state := "idle"
+var manifest: Dictionary = {}
+var _toast_tween: Tween = null
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_overlay()
+	_build_toast()
+
+
+func is_open() -> bool:
+	return overlay != null and overlay.visible
+
+
+func blocks_gameplay() -> bool:
+	return is_open()
+
+
+func _build_overlay() -> void:
+	overlay = ColorRect.new()
+	overlay.color = Color(0.012, 0.016, 0.03, 0.84)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.visible = false
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(overlay)
+
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+
+	panel = PanelContainer.new()
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.02, 0.028, 0.05, 0.98)
+	ps.border_color = Color(0.81, 0.64, 0.30, 1.0)
+	ps.set_border_width_all(1)
+	ps.set_corner_radius_all(12)
+	ps.content_margin_left = 28
+	ps.content_margin_right = 28
+	ps.content_margin_top = 22
+	ps.content_margin_bottom = 20
+	panel.add_theme_stylebox_override("panel", ps)
+	center.add_child(panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	column.custom_minimum_size.x = 560
+	panel.add_child(column)
+
+	eyebrow = _label("MISE À JOUR", 12, Color(0.94, 0.78, 0.37))
+	column.add_child(eyebrow)
+
+	title = _label("RECHERCHE…", 22, Color.WHITE)
+	column.add_child(title)
+
+	info_label = _label("", 10, Color(0.66, 0.71, 0.83))
+	column.add_child(info_label)
+
+	notes_label = _label("", 12, Color(0.97, 0.96, 0.91))
+	notes_label.custom_minimum_size = Vector2(560, 38)
+	column.add_child(notes_label)
+
+	status_label = _label("", 10, Color(0.94, 0.78, 0.37))
+	status_label.custom_minimum_size = Vector2(560, 18)
+	column.add_child(status_label)
+
+	progress = ProgressBar.new()
+	progress.min_value = 0
+	progress.max_value = 100
+	progress.show_percentage = false
+	progress.custom_minimum_size = Vector2(0, 12)
+	progress.visible = false
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.1, 0.13, 0.22)
+	bg.set_corner_radius_all(4)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.94, 0.78, 0.37)
+	fill.set_corner_radius_all(4)
+	progress.add_theme_stylebox_override("background", bg)
+	progress.add_theme_stylebox_override("fill", fill)
+	column.add_child(progress)
+
+	primary_button = _button("TÉLÉCHARGER")
+	primary_button.custom_minimum_size = Vector2(0, 44)
+	primary_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	primary_button.visible = false
+	primary_button.pressed.connect(_on_primary)
+	column.add_child(primary_button)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 8)
+	column.add_child(row)
+
+	check_button = _button("VÉRIFIER")
+	check_button.pressed.connect(func() -> void: check_requested.emit())
+	row.add_child(check_button)
+
+	close_button = _button("FERMER")
+	close_button.pressed.connect(close_panel)
+	row.add_child(close_button)
+
+
+func _label(text: String, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _button(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(120, 40)
+	button.focus_mode = Control.FOCUS_ALL
+	return button
+
+
+func _build_toast() -> void:
+	toast = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.03, 0.04, 0.065, 0.97)
+	style.border_color = Color(0.81, 0.64, 0.30, 0.8)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	toast.add_theme_stylebox_override("panel", style)
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.visible = false
+	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	toast.offset_left = -320
+	toast.offset_right = 320
+	toast.offset_top = 78
+	toast.offset_bottom = 126
+	add_child(toast)
+
+	toast_label = _label("", 12, Color.WHITE)
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast.add_child(toast_label)
+
+	toast_timer = Timer.new()
+	toast_timer.one_shot = true
+	toast_timer.timeout.connect(_hide_toast)
+	add_child(toast_timer)
+
+
+func show_toast(text: String, seconds: float = 6.0) -> void:
+	if toast == null:
+		return
+	toast_label.text = text
+	toast.modulate.a = 1.0
+	toast.visible = true
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	toast_timer.start(maxf(seconds, 1.0))
+
+
+func _hide_toast() -> void:
+	if toast == null or not toast.visible:
+		return
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(toast, "modulate:a", 0.0, 0.35)
+	_toast_tween.tween_callback(func() -> void: toast.visible = false)
+
+
+# ---------------------------------------------------------------- states
+
+func show_checking(installed: String) -> void:
+	state = "checking"
+	manifest = {}
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "RECHERCHE…"
+	info_label.text = installed
+	notes_label.text = "Connexion à la publication GitHub…"
+	status_label.text = ""
+	progress.visible = false
+	primary_button.visible = false
+	check_button.visible = true
+	check_button.text = "VÉRIFIER"
+	check_button.disabled = true
+	close_button.text = "FERMER"
+
+
+func show_error(message: String) -> void:
+	state = "error"
+	manifest = {}
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "VÉRIFICATION IMPOSSIBLE"
+	notes_label.text = message
+	status_label.text = "Vérifie la connexion puis réessaie."
+	progress.visible = false
+	primary_button.visible = false
+	check_button.visible = true
+	check_button.text = "RÉESSAYER"
+	check_button.disabled = false
+	close_button.text = "FERMER"
+
+
+func show_latest(remote: Dictionary, installed: String) -> void:
+	state = "latest"
+	manifest = remote
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "TU ES À JOUR"
+	info_label.text = installed + "\n" + _remote_line(remote)
+	notes_label.text = _remote_message(remote)
+	status_label.text = "Aucune mise à jour disponible."
+	progress.visible = false
+	primary_button.visible = false
+	check_button.visible = true
+	check_button.text = "VÉRIFIER"
+	check_button.disabled = false
+	close_button.text = "FERMER"
+
+
+func show_available(remote: Dictionary, installed: String, compatible: bool) -> void:
+	manifest = remote.duplicate(true)
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "BUILD %d DISPONIBLE" % int(remote.get("build", 0))
+	info_label.text = installed + "\n" + _remote_line(remote)
+	progress.visible = false
+	check_button.visible = true
+	check_button.text = "VÉRIFIER"
+	check_button.disabled = false
+	close_button.text = "FERMER"
+	if compatible:
+		state = "available"
+		notes_label.text = _remote_message(remote)
+		var size_mb := float(int(remote.get("pck_size", 0))) / 1048576.0
+		var label := "TÉLÉCHARGER LA MISE À JOUR"
+		if size_mb >= 0.1:
+			label += " (%.1f Mo)" % size_mb
+		primary_button.text = label
+		primary_button.visible = true
+		primary_button.disabled = false
+	else:
+		state = "incompatible"
+		notes_label.text = "Cette mise à jour nécessite l'APK complet."
+		status_label.text = "Télécharge le nouvel APK depuis la publication."
+		primary_button.visible = false
+
+
+func show_downloading(remote: Dictionary) -> void:
+	state = "downloading"
+	manifest = remote.duplicate(true)
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "TÉLÉCHARGEMENT…"
+	notes_label.text = "Le pack se télécharge en arrière-plan."
+	status_label.text = "0 %"
+	progress.visible = true
+	progress.value = 0
+	primary_button.visible = false
+	check_button.visible = false
+	close_button.text = "MASQUER"
+
+
+func set_download_progress(received: int, total: int) -> void:
+	if state != "downloading":
+		return
+	var percent := 0
+	if total > 0:
+		percent = clampi(int(float(received) * 100.0 / float(total)), 0, 100)
+	progress.value = percent
+	status_label.text = "%d %%  ·  %.1f / %.1f Mo" % [percent, float(received) / 1048576.0, float(total) / 1048576.0]
+
+
+func show_downloaded(remote: Dictionary) -> void:
+	state = "downloaded"
+	manifest = remote.duplicate(true)
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "MISE À JOUR PRÊTE"
+	notes_label.text = "La mise à jour sera appliquée au prochain lancement."
+	status_label.text = "Relance le jeu quand tu veux."
+	progress.visible = true
+	progress.value = 100
+	primary_button.text = "RELANCER MAINTENANT"
+	primary_button.visible = true
+	primary_button.disabled = false
+	check_button.visible = false
+	close_button.text = "PLUS TARD"
+
+
+func show_pending(remote: Dictionary, installed: String) -> void:
+	state = "downloaded"
+	manifest = remote.duplicate(true)
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "MISE À JOUR PRÊTE"
+	info_label.text = installed
+	notes_label.text = "Un pack build %d est prêt à être appliqué." % int(remote.get("build", 0))
+	status_label.text = "Relance le jeu pour l'appliquer."
+	progress.visible = true
+	progress.value = 100
+	primary_button.text = "RELANCER MAINTENANT"
+	primary_button.visible = true
+	primary_button.disabled = false
+	check_button.visible = false
+	close_button.text = "PLUS TARD"
+
+
+# ---------------------------------------------------------------- helpers
+
+func _remote_line(remote: Dictionary) -> String:
+	var ver := str(remote.get("version", ""))
+	var build := int(remote.get("build", 0))
+	if ver.is_empty():
+		return "Build %d" % build
+	return "Version %s (build %d)" % [ver, build]
+
+
+func _remote_message(remote: Dictionary) -> String:
+	var lines: Array[String] = []
+	var ver := str(remote.get("version", ""))
+	if not ver.is_empty():
+		lines.append("Version : %s" % ver)
+	var build := int(remote.get("build", 0))
+	if build > 0:
+		lines.append("Build : %d" % build)
+	var sha := str(remote.get("sha", ""))
+	if not sha.is_empty():
+		lines.append("Commit : %s" % sha.substr(0, 7))
+	var msg := str(remote.get("message", "")).strip_edges()
+	if not msg.is_empty():
+		lines.append(msg)
+	return "\n".join(lines)
+
+
+func _on_primary() -> void:
+	match state:
+		"available":
+			download_requested.emit()
+		"downloaded":
+			quit_requested.emit()
+		_:
+			check_requested.emit()
+
+
+func close_panel() -> void:
+	overlay.visible = false
+	if state == "downloading":
+		panel_closed.emit()
+		return
+	state = "idle"
+	manifest = {}
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	toast.visible = false
+	panel_closed.emit()
