@@ -70,6 +70,15 @@ jobs:
           EOF
           cat "$HOME/.config/godot/editor_settings-4.7.tres"
 
+      - name: Lire la version du jeu
+        id: game_version
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version\/name="\([^"+]*\).*$/\1/p' export_presets.cfg)"
+          test -n "$VERSION"
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version du jeu : $VERSION"
+
       - name: Injecter la version du build
         run: |
           set -euo pipefail
@@ -89,8 +98,13 @@ jobs:
           preset = "export_presets.cfg"
           with open(preset, encoding="utf-8") as handle:
               text = handle.read()
+          match = re.search(r'(?m)^version/name="([^"+]+)"', text)
+          if match is None:
+              raise SystemExit("version/name introuvable")
+          game_version = match.group(1)
           text = re.sub(r"(?m)^version/code=.*$", f"version/code={build}", text)
-          text = re.sub(r"(?m)^version/name=.*$", f'version/name="0.3.0+{build}"', text)
+          text = re.sub(r"(?m)^version/name=.*$", f'version/name="{game_version}+{build}"', text)
+          print(f"versionName={game_version}+{build}")
           with open(preset, "w", encoding="utf-8") as handle:
               handle.write(text)
           print(open("build_info.json", encoding="utf-8").read())
@@ -155,13 +169,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: "Aube Fracturée — build ${{ github.run_number }}"
+          name: "Aube Fracturée — v${{ steps.game_version.outputs.name }} (build ${{ github.run_number }})"
           body: |
             # Aube Fracturée
 
-            Build ${{ github.run_number }} (${{ github.sha }})
+            Version ${{ steps.game_version.outputs.name }} — build ${{ github.run_number }} (${{ github.sha }})
 
-            Version simplifiée : carte vue du dessus, un héros, combats Attaque / Soin / Fuite.
+            Version simplifiée : carte vue du dessus, 6 créatures à vaincre, combats Attaque / Soin / Fuite.
 
             ## Installation
 
