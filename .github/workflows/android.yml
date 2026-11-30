@@ -128,6 +128,8 @@ jobs:
           test -s build/aube-fracturee.apk
 
       - name: Vérifier l'APK (paquet, signature, compatibilité)
+        env:
+          GAME_VERSION: ${{ steps.game_version.outputs.name }}
         run: |
           set -euo pipefail
           SDK_BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -155,7 +157,7 @@ jobs:
 
           grep -q "package: name='com.stxtxm.aubefracturee'" /tmp/badging.txt
           grep -q "versionCode='${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
-          grep -q "versionName='0.3.0+${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
+          grep -q "versionName='${GAME_VERSION}+${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
           grep -q "android.intent.category.LAUNCHER" /tmp/manifest.txt
           grep -q "native-code: 'arm64-v8a'" /tmp/badging.txt
           unzip -l build/aube-fracturee.apk | grep -q "build_info.json"
