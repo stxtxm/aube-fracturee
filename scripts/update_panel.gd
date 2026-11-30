@@ -349,6 +349,10 @@ func is_open() -> bool:
     return overlay != null and overlay.visible
 
 
+func blocks_gameplay() -> bool:
+    return is_open() and state in ["checking", "downloading"]
+
+
 func _on_primary() -> void:
     match state:
         "available":

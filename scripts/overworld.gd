@@ -98,9 +98,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if moving or battle_active:
 		return
-	if intro_overlay != null and intro_overlay.visible:
+	if intro_overlay != null and intro_overlay.visible and intro_overlay.modulate.a > 0.5:
 		return
-	if update_panel != null and update_panel.is_open():
+	if update_panel != null and ((update_panel.has_method("blocks_gameplay") and update_panel.blocks_gameplay()) or (not update_panel.has_method("blocks_gameplay") and update_panel.is_open())):
 		return
 	if ending_overlay != null and ending_overlay.visible:
 		return
@@ -128,9 +128,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if battle_active:
 		return
-	if intro_overlay != null and intro_overlay.visible:
+	if intro_overlay != null and intro_overlay.visible and intro_overlay.modulate.a > 0.5:
 		return
-	if update_panel != null and update_panel.is_open():
+	if update_panel != null and ((update_panel.has_method("blocks_gameplay") and update_panel.blocks_gameplay()) or (not update_panel.has_method("blocks_gameplay") and update_panel.is_open())):
 		return
 	if ending_overlay != null and ending_overlay.visible:
 		return
@@ -505,9 +505,9 @@ func _cell_center(cell: Vector2i) -> Vector2:
 func try_step(dir: Vector2i) -> void:
 	if dir == Vector2i.ZERO or moving or battle_active:
 		return
-	if intro_overlay != null and intro_overlay.visible:
+	if intro_overlay != null and intro_overlay.visible and intro_overlay.modulate.a > 0.5:
 		return
-	if update_panel != null and update_panel.is_open():
+	if update_panel != null and ((update_panel.has_method("blocks_gameplay") and update_panel.blocks_gameplay()) or (not update_panel.has_method("blocks_gameplay") and update_panel.is_open())):
 		return
 	if ending_overlay != null and ending_overlay.visible:
 		return
@@ -747,20 +747,20 @@ func _build_hud() -> void:
 
 
 func _build_dpad() -> void:
-	if not (DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")):
+	if not (DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("web")):
 		return
 
 	dpad = Control.new()
 	dpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(dpad)
 	dpad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	dpad.position = Vector2(26, -200)
-	dpad.size = Vector2(174, 174)
+	dpad.position = Vector2(24, -320)
+	dpad.size = Vector2(228, 228)
 
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dpad.add_child(grid)
 	grid.position = Vector2.ZERO
@@ -780,16 +780,16 @@ func _build_dpad() -> void:
 		var dir: Vector2i = dirs[i]
 		if dir == Vector2i.ZERO:
 			var spacer := Control.new()
-			spacer.custom_minimum_size = Vector2(54, 54)
+			spacer.custom_minimum_size = Vector2(70, 70)
 			spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			grid.add_child(spacer)
 			continue
 		var button := Button.new()
 		button.text = slots[i]
-		button.custom_minimum_size = Vector2(54, 54)
+		button.custom_minimum_size = Vector2(70, 70)
 		button.theme = app_theme
 		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", 20)
+		button.add_theme_font_size_override("font_size", 26)
 		button.modulate = Color(1, 1, 1, 0.8)
 		button.button_down.connect(_on_dpad_down.bind(dir))
 		button.button_up.connect(_on_dpad_up.bind(dir))
