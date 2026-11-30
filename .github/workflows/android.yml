@@ -170,6 +170,7 @@ jobs:
             3. Installe par-dessus l'ancienne version (même signature de debug stable).
           files: build/aube-fracturee.apk
           fail_on_unmatched_files: true
+          make_latest: true
 
       - name: Conserver l'APK en artifact
         uses: actions/upload-artifact@v4
