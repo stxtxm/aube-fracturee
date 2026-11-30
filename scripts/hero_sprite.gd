@@ -1,116 +1,137 @@
 extends Node2D
 
-# Petit héros dessiné en formes simples (aucune texture à importer).
+# Héros Kael en vue du dessus façon Pokémon : sprite sheet 4x4 animé, ombre et bulle d'alerte.
 
-const SKIN := Color("#f2c49b")
-const SKIN_DARK := Color("#d9a97f")
-const HAIR := Color("#5b3a24")
-const CAP := Color("#d9574f")
-const CAP_DARK := Color("#ac3f3a")
-const TUNIC := Color("#4f7fc0")
-const TUNIC_DARK := Color("#3a5f95")
-const PANTS := Color("#3b3547")
-const BOOT := Color("#4a3524")
-const OUTLINE := Color("#2c2018")
-const SHADOW := Color(0, 0, 0, 0.22)
-const GOLD_BUCKLE := Color("#e8c65a")
+const SHEET_PATH := "res://assets/hero_overworld.png"
+const FRAME_W := 32
+const FRAME_H := 44
+const WALK_ORDER := [1, 2, 3, 0]
 
 var facing := Vector2i.DOWN
 var walking := false
-var _t := 0.0
+var _walk_time := 0.0
+var _idle_time := 0.0
+var _sprite: Sprite2D
+var _shadow_scale := 1.0
+var _alert_visible := false
+var _alert_pop := 0.0
+var _bump_tween: Tween
 
 
 func _ready() -> void:
-    z_index = 2
+    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    _sprite = Sprite2D.new()
+    _sprite.name = "Sprite"
+    _sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    var tex := load(SHEET_PATH) as Texture2D
+    if tex != null:
+        _sprite.texture = tex
+    _sprite.hframes = 4
+    _sprite.vframes = 4
+    _sprite.offset = Vector2(0, -13)
+    add_child(_sprite)
+    _apply_frame()
 
 
 func set_facing(dir: Vector2i) -> void:
+    if dir == Vector2i.ZERO:
+        return
     facing = dir
-    queue_redraw()
+    _apply_frame()
 
 
 func set_walking(value: bool) -> void:
     if walking == value:
         return
     walking = value
-    _t = 0.0
+    if not walking:
+        _walk_time = 0.0
+        _shadow_scale = 1.0
+    _apply_frame()
+    queue_redraw()
+
+
+func show_alert(active: bool) -> void:
+    _alert_visible = active
+    _alert_pop = 1.0 if active else 0.0
+    if active:
+        var tw := create_tween()
+        tw.tween_property(self, "_alert_pop", 1.22, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+        tw.tween_property(self, "_alert_pop", 1.0, 0.09)
     queue_redraw()
 
 
 func bump(dir: Vector2i) -> void:
+    if _bump_tween != null and _bump_tween.is_valid():
+        _bump_tween.kill()
     var base := position
-    var tw := create_tween()
-    tw.tween_property(self, "position", base + Vector2(dir) * 5.0, 0.05)
-    tw.tween_property(self, "position", base, 0.07)
+    _bump_tween = create_tween()
+    _bump_tween.tween_property(self, "position", base + Vector2(dir) * 5.0, 0.05)
+    _bump_tween.tween_property(self, "position", base, 0.08)
 
 
 func _process(delta: float) -> void:
     if walking:
-        _t += delta
+        _walk_time += delta
+        _shadow_scale = 0.88 + 0.12 * absf(cos(_walk_time * 12.0))
+        _apply_frame()
         queue_redraw()
+    else:
+        _idle_time += delta
+        if _sprite != null:
+            var breathe := sin(_idle_time * 3.2) * 0.6
+            _sprite.offset = Vector2(0, -13.0 + breathe)
+        if _alert_visible:
+            queue_redraw()
+
+
+func _row_for_facing() -> int:
+    if facing == Vector2i.UP:
+        return 1
+    if facing == Vector2i.LEFT:
+        return 2
+    if facing == Vector2i.RIGHT:
+        return 3
+    return 0
+
+
+func _apply_frame() -> void:
+    if _sprite == null:
+        return
+    var row := _row_for_facing()
+    var col := 0
+    if walking:
+        var idx := int(floor(_walk_time * 11.5)) % WALK_ORDER.size()
+        col = WALK_ORDER[idx]
+        var step_bounce := -1.4 if (col == 1 or col == 3) else 0.0
+        _sprite.offset = Vector2(0, -13.0 + step_bounce)
+    _sprite.frame = row * 4 + col
 
 
 func _draw() -> void:
-    var step := 0.0
-    if walking:
-        step = sin(_t * 22.0)
-    var lift := absf(step) * 1.2
-    draw_colored_polygon(_ellipse(Vector2(0, 13), 11.0, 4.0), SHADOW)
+    draw_colored_polygon(_ellipse(Vector2(0, 9.5), 10.5 * _shadow_scale, 4.0 * _shadow_scale), Color(0.05, 0.1, 0.06, 0.34))
+    if _alert_visible:
+        _draw_alert_bubble(Vector2(0, -43.0), _alert_pop)
 
-    # Jambes et bottes
-    var left_y := 8.0 - step * 2.0
-    var right_y := 8.0 + step * 2.0
-    draw_rect(Rect2(-7, 2, 5, 8), PANTS)
-    draw_rect(Rect2(2, 2, 5, 8), PANTS)
-    draw_rect(Rect2(-7, left_y + 2, 5, 4), BOOT)
-    draw_rect(Rect2(2, right_y + 2, 5, 4), BOOT)
 
-    # Torse
-    draw_rect(Rect2(-8, -6, 16, 12), OUTLINE)
-    draw_rect(Rect2(-7, -5, 14, 10), TUNIC)
-    draw_rect(Rect2(-2, -5, 4, 10), TUNIC_DARK)
-    draw_rect(Rect2(-8, 3, 16, 3), Color("#7a5232"))
-    draw_rect(Rect2(-1, 3, 4, 3), GOLD_BUCKLE)
-
-    # Bras
-    var arm_swing := step * 1.5
-    draw_rect(Rect2(-11, -4 + arm_swing, 4, 8), TUNIC_DARK)
-    draw_rect(Rect2(7, -4 - arm_swing, 4, 8), TUNIC_DARK)
-    draw_rect(Rect2(-11, 3 + arm_swing, 4, 3), SKIN)
-    draw_rect(Rect2(7, 3 - arm_swing, 4, 3), SKIN)
-
-    # Tête
-    var head_y := -14.0 - lift * 0.4
-    draw_circle(Vector2(0, head_y), 8.0, OUTLINE)
-    draw_circle(Vector2(0, head_y), 7.0, SKIN)
-    draw_rect(Rect2(-7, head_y + 3, 14, 3), SKIN_DARK)
-
-    if facing == Vector2i.UP:
-        draw_circle(Vector2(0, head_y - 1), 7.0, HAIR)
-    else:
-        draw_rect(Rect2(-5, head_y + 1, 2, 3), OUTLINE)
-        draw_rect(Rect2(3, head_y + 1, 2, 3), OUTLINE)
-        draw_rect(Rect2(-2, head_y + 5, 4, 1.5), Color("#8a5a4a"))
-        if facing == Vector2i.LEFT:
-            draw_rect(Rect2(-7, head_y - 2, 2, 4), HAIR)
-        elif facing == Vector2i.RIGHT:
-            draw_rect(Rect2(5, head_y - 2, 2, 4), HAIR)
-
-    # Casquette
-    draw_circle(Vector2(0, head_y - 4), 7.0, CAP_DARK)
-    draw_circle(Vector2(0, head_y - 5), 6.0, CAP)
-    draw_rect(Rect2(-2, head_y - 10, 4, 3), CAP_DARK)
-    if facing == Vector2i.DOWN:
-        draw_rect(Rect2(-7, head_y - 3, 14, 2), CAP_DARK)
-    elif facing == Vector2i.LEFT:
-        draw_rect(Rect2(-9, head_y - 4, 5, 2), CAP_DARK)
-    elif facing == Vector2i.RIGHT:
-        draw_rect(Rect2(4, head_y - 4, 5, 2), CAP_DARK)
+func _draw_alert_bubble(center: Vector2, s: float) -> void:
+    var pts := _ellipse(center, 10.0 * s, 9.5 * s)
+    draw_colored_polygon(pts, Color("#241914"))
+    draw_colored_polygon(_ellipse(center, 8.5 * s, 8.0 * s), Color("#fff8e7"))
+    # Pointe vers le bas
+    draw_colored_polygon(PackedVector2Array([
+        center + Vector2(-3.0 * s, 7.0 * s),
+        center + Vector2(3.0 * s, 7.0 * s),
+        center + Vector2(0.0, 12.5 * s),
+    ]), Color("#fff8e7"))
+    # Point d'exclamation rouge vif
+    draw_rect(Rect2(center + Vector2(-1.6 * s, -5.5 * s), Vector2(3.2 * s, 6.8 * s)), Color("#d9423a"))
+    draw_rect(Rect2(center + Vector2(-1.6 * s, 2.5 * s), Vector2(3.2 * s, 2.5 * s)), Color("#d9423a"))
 
 
 func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
     var pts := PackedVector2Array()
-    for i in 20:
-        var a := TAU * float(i) / 20.0
+    for i in 18:
+        var a := TAU * float(i) / 18.0
         pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
     return pts

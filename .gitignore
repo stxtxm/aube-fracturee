@@ -3,6 +3,7 @@ tools/godot
 tools/godot.exe
 *.tmp
 *.log
+__pycache__/
 
 # Export Android / CI
 build/
