@@ -645,7 +645,6 @@ func _on_battle_closed(status: String, enemy_index: int) -> void:
 			_set_hint("Kael a pris la fuite. Les hautes herbes restent dangereuses.")
 		else:
 			_set_hint("Kael reprend sa route.")
-	_maybe_auto_download()
 
 
 # ---------------------------------------------------------------- HUD
