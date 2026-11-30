@@ -56,7 +56,7 @@ func _build_ui() -> void:
     theme = UI.build()
 
     _foe_panel = PanelContainer.new()
-    _place(_foe_panel, 0.0, 0.0, 0.0, 0.0, 18.0, 18.0, 404.0, 122.0)
+    _place(_foe_panel, 0.0, 0.0, 0.0, 0.0, 24.0, 24.0, 410.0, 128.0)
     add_child(_foe_panel)
     var foe_box := VBoxContainer.new()
     foe_box.add_theme_constant_override("separation", 4)
@@ -75,7 +75,7 @@ func _build_ui() -> void:
     foe_box.add_child(_foe_hp_text)
 
     _hero_panel = PanelContainer.new()
-    _place(_hero_panel, 0.0, 1.0, 0.0, 1.0, 18.0, -252.0, 386.0, -146.0)
+    _place(_hero_panel, 0.0, 1.0, 0.0, 1.0, 24.0, -276.0, 392.0, -170.0)
     add_child(_hero_panel)
     var hero_box := VBoxContainer.new()
     hero_box.add_theme_constant_override("separation", 4)
@@ -89,7 +89,7 @@ func _build_ui() -> void:
     hero_box.add_child(_hero_hp_text)
 
     var message_panel := PanelContainer.new()
-    _place(message_panel, 0.0, 1.0, 1.0, 1.0, 18.0, -136.0, -476.0, -18.0)
+    _place(message_panel, 0.0, 1.0, 1.0, 1.0, 24.0, -160.0, -476.0, -56.0)
     add_child(message_panel)
     _message = _label("", 20, UI.INK)
     _message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -98,7 +98,7 @@ func _build_ui() -> void:
     message_panel.add_child(_message)
 
     var commands := PanelContainer.new()
-    _place(commands, 1.0, 1.0, 1.0, 1.0, -458.0, -136.0, -18.0, -18.0)
+    _place(commands, 1.0, 1.0, 1.0, 1.0, -458.0, -160.0, -24.0, -56.0)
     add_child(commands)
     var center := CenterContainer.new()
     commands.add_child(center)

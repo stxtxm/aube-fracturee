@@ -145,6 +145,10 @@ jobs:
           grep -q "android.intent.category.LAUNCHER" /tmp/manifest.txt
           grep -q "native-code: 'arm64-v8a'" /tmp/badging.txt
           unzip -l build/aube-fracturee.apk | grep -q "build_info.json"
+          if grep -q "android.permission.INTERNET" /tmp/manifest.txt; then
+            echo "ERREUR: permission INTERNET inattendue" >&2
+            exit 1
+          fi
           echo "VERIF_APK=OK"
 
       - name: Publier l'APK

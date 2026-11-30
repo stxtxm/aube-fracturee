@@ -339,7 +339,7 @@ func _build_hud() -> void:
     hud_layer.add_child(root)
 
     var panel := PanelContainer.new()
-    _place(panel, 0, 0, 0, 0, 16, 16, 356, 128)
+    _place(panel, 0, 0, 0, 0, 24, 24, 364, 136)
     root.add_child(panel)
     var box := VBoxContainer.new()
     box.add_theme_constant_override("separation", 4)
@@ -364,7 +364,7 @@ func _build_hud() -> void:
     box.add_child(wins_label)
 
     var hint := PanelContainer.new()
-    _place(hint, 1, 0, 1, 0, -300, 16, -16, 84)
+    _place(hint, 1, 0, 1, 0, -308, 24, -24, 92)
     root.add_child(hint)
     var hint_label := Label.new()
     if _touch_device():
@@ -430,7 +430,7 @@ func _build_touch_controls(force: bool = false) -> void:
     dpad = Control.new()
     dpad.name = "Dpad"
     dpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _place(dpad, 0, 1, 0, 1, 18, -248, 234, -22)
+    _place(dpad, 0, 1, 0, 1, 24, -282, 240, -56)
     touch_layer.add_child(dpad)
 
     var grid := GridContainer.new()
