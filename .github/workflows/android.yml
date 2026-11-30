@@ -3,6 +3,7 @@ name: Build APK Android
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -167,7 +168,8 @@ jobs:
           fi
           echo "VERIF_APK=OK"
 
-      - name: Publier l'APK
+      - name: Publier l'APK (latest)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
@@ -187,6 +189,26 @@ jobs:
           files: build/aube-fracturee.apk
           fail_on_unmatched_files: true
           make_latest: true
+
+      - name: Publier l'APK (release versionnée)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "Aube Fracturée — ${{ github.ref_name }}"
+          body: |
+            # Aube Fracturée ${{ github.ref_name }}
+
+            Build ${{ github.run_number }} (${{ github.sha }})
+
+            ## Installation
+
+            1. Télécharge `aube-fracturee.apk`.
+            2. Ouvre le fichier depuis Fichiers/Chrome et autorise l'installation depuis cette source si Android le demande.
+            3. Installe par-dessus l'ancienne version (même signature de debug stable).
+          files: build/aube-fracturee.apk
+          fail_on_unmatched_files: true
+          make_latest: false
 
       - name: Conserver l'APK en artifact
         uses: actions/upload-artifact@v4
