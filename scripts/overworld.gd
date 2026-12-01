@@ -5,7 +5,7 @@ extends Node2D
 const MapView = preload("res://scripts/map_view.gd")
 const HeroSprite = preload("res://scripts/hero_sprite.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")
-const VirtualJoystick = preload("res://scripts/virtual_joystick.gd")
+const VirtualJoystickScript = preload("res://scripts/virtual_joystick.gd")
 const BattleScene = preload("res://scenes/Battle.tscn")
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
@@ -199,7 +199,7 @@ func _is_walkable(cell: Vector2i) -> bool:
 
 func _process(delta: float) -> void:
     _enforce_camera_zoom()
-    var gameplay_blocked := update_panel != null and update_panel.blocks_gameplay()
+    var gameplay_blocked: bool = update_panel != null and update_panel.blocks_gameplay()
     if touch_layer != null:
         touch_layer.visible = not gameplay_blocked and state == State.EXPLORE
     if gameplay_blocked:
@@ -537,10 +537,10 @@ func _build_touch_controls(force: bool = false) -> void:
     touch_layer.layer = 1
     add_child(touch_layer)
 
-    joystick = VirtualJoystick.new()
-    var visual_side := joystick.base_radius * 2.0
+    joystick = VirtualJoystickScript.new()
+    var visual_side: float = float(joystick.get("base_radius")) * 2.0
     var hit_padding := 18.0
-    var side := visual_side + hit_padding * 2.0
+    var side: float = visual_side + hit_padding * 2.0
     var margin := 18.0
     joystick.anchor_left = 0.0
     joystick.anchor_top = 1.0
@@ -550,7 +550,7 @@ func _build_touch_controls(force: bool = false) -> void:
     joystick.offset_top = -(side + margin)
     joystick.offset_right = margin + side
     joystick.offset_bottom = -margin
-    joystick.direction_changed.connect(_on_joystick_direction_changed)
+    joystick.connect("direction_changed", _on_joystick_direction_changed)
     touch_layer.add_child(joystick)
 
 
