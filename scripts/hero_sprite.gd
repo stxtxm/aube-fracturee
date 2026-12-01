@@ -1,12 +1,12 @@
 extends Node2D
 
-# Affiche le héros avec animation de marche/idle et petits effets de vie.
+# Affiche le héros avec animation 8 frames (idle respirant, clignement d'yeux, cycle de marche fluide).
 
 signal footstep(pos: Vector2)
 
 const SPRITE_SHEET := preload("res://assets/hero_overworld.png")
 
-const COLUMNS := 4
+const COLUMNS := 8
 const ROWS := 4
 const DIRECTIONS := {
 	Vector2.DOWN: 0,
@@ -14,18 +14,17 @@ const DIRECTIONS := {
 	Vector2.LEFT: 2,
 	Vector2.RIGHT: 3,
 }
-const WALK_FRAMES := [1, 2, 3, 2]
+const WALK_FRAMES := [3, 4, 5, 6]
 
-const WALK_FRAME_TIME := 0.055
-const IDLE_BOB_SPEED := 1.8
-const IDLE_BOB_AMOUNT := 0.35
-const WALK_BOB_SPEED := 26.2
-const WALK_BOB_AMOUNT := 1.15
-const WALK_SWAY_AMOUNT := 0.035
-const LEAN_AMOUNT := 0.055
+const WALK_FRAME_TIME := 0.082
+const IDLE_BREATH_SPEED := 2.4
+const WALK_BOB_AMOUNT := 1.25
+const WALK_SWAY_AMOUNT := 0.045
+const LEAN_AMOUNT := 0.065
 
 var _direction: Vector2 = Vector2.DOWN
 var _moving := false
+var _speed_scale := 1.0
 var _walk_time := 0.0
 var _idle_time := 0.0
 var _blink_timer := 2.5
@@ -34,24 +33,20 @@ var _bump_tween: Tween
 var _squash_tween: Tween
 var _spawn_tween: Tween
 var _bump_offset := Vector2.ZERO
-var _last_footstep_frame := -1
+var _impulse_scale := Vector2.ONE
+var _last_footstep_idx := -1
+var _in_tall_grass := false
 
 var sprite: Sprite2D
 var shadow: Polygon2D
-var dust: CPUParticles2D
 
 
 func _ready() -> void:
-	# Ombre au sol
+	z_index = 1
 	shadow = Polygon2D.new()
-	shadow.polygon = PackedVector2Array([
-		Vector2(-8, 0),
-		Vector2(8, 0),
-		Vector2(10, 3),
-		Vector2(-10, 3),
-	])
-	shadow.color = Color(0, 0, 0, 0.22)
-	shadow.position = Vector2(0, 13)
+	shadow.polygon = _ellipse_pts(8.5, 3.2)
+	shadow.color = Color(0.05, 0.09, 0.04, 0.28)
+	shadow.position = Vector2(0, 10)
 	add_child(shadow)
 
 	sprite = Sprite2D.new()
@@ -60,24 +55,8 @@ func _ready() -> void:
 	sprite.vframes = ROWS
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = true
+	sprite.offset = Vector2(0, -8)
 	add_child(sprite)
-
-	dust = CPUParticles2D.new()
-	dust.emitting = false
-	dust.one_shot = true
-	dust.explosiveness = 0.9
-	dust.amount = 4
-	dust.lifetime = 0.35
-	dust.direction = Vector2(0, -1)
-	dust.spread = 60.0
-	dust.gravity = Vector2(0, 30)
-	dust.initial_velocity_min = 8.0
-	dust.initial_velocity_max = 18.0
-	dust.scale_amount_min = 1.5
-	dust.scale_amount_max = 3.0
-	dust.color = Color(0.75, 0.68, 0.52, 0.55)
-	dust.position = Vector2(0, 12)
-	add_child(dust)
 
 	_apply_frame()
 	_blink_timer = randf_range(2.0, 4.5)
@@ -85,8 +64,18 @@ func _ready() -> void:
 
 func set_facing(direction: Vector2) -> void:
 	if direction != Vector2.ZERO:
-		_direction = _cardinal(direction)
-		_apply_frame()
+		var next := _cardinal(direction)
+		if next != _direction:
+			_direction = next
+			_apply_frame()
+
+
+func set_move_speed_scale(scale_val: float) -> void:
+	_speed_scale = clampf(scale_val, 0.45, 1.35)
+
+
+func set_in_tall_grass(inside: bool) -> void:
+	_in_tall_grass = inside
 
 
 func set_walking(walking: bool, direction: Vector2 = Vector2.ZERO) -> void:
@@ -100,75 +89,80 @@ func set_moving(moving: bool, direction: Vector2 = Vector2.ZERO) -> void:
 	_moving = moving
 	if not _moving:
 		_walk_time = 0.0
-		_last_footstep_frame = -1
+		_last_footstep_idx = -1
 		_apply_frame()
-		# petit "posé" quand on s'arrête
 		if was_moving:
-			_squash(0.94, 1.06, 0.08)
+			_squash(1.06, 0.94, 0.11)
 	else:
 		if not was_moving:
-			_squash(1.08, 0.92, 0.06)
+			_squash(0.93, 1.07, 0.09)
 
 
 func bump(direction: Vector2 = Vector2.ZERO) -> void:
-	# Petit rebond quand on heurte un mur / bord.
 	if _bump_tween != null and _bump_tween.is_valid():
 		_bump_tween.kill()
 	var bump_dir := direction if direction != Vector2.ZERO else -_direction
-	var dir := bump_dir * 1.5
+	var dir := bump_dir * 2.2
 	_bump_offset = Vector2.ZERO
 	_bump_tween = create_tween()
-	_bump_tween.tween_property(self, "_bump_offset", dir, 0.04).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_bump_tween.tween_property(self, "_bump_offset", Vector2.ZERO, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_squash(0.9, 1.1, 0.06)
+	_bump_tween.tween_property(self, "_bump_offset", dir, 0.045).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_bump_tween.tween_property(self, "_bump_offset", Vector2.ZERO, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_squash(1.1, 0.9, 0.1)
 
 
 func play_spawn() -> void:
 	if _spawn_tween != null and _spawn_tween.is_valid():
 		_spawn_tween.kill()
-	sprite.scale = Vector2(0.7, 1.3)
+	_impulse_scale = Vector2(0.7, 1.3)
 	sprite.modulate.a = 0.0
 	_spawn_tween = create_tween()
 	_spawn_tween.set_parallel(true)
-	_spawn_tween.tween_property(sprite, "scale", Vector2(1.08, 0.92), 0.12).set_ease(Tween.EASE_OUT)
+	_spawn_tween.tween_property(self, "_impulse_scale", Vector2(1.08, 0.92), 0.12).set_ease(Tween.EASE_OUT)
 	_spawn_tween.tween_property(sprite, "modulate:a", 1.0, 0.1)
-	_spawn_tween.chain().tween_property(sprite, "scale", Vector2.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+	_spawn_tween.chain().tween_property(self, "_impulse_scale", Vector2.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
 
 
 func _process(delta: float) -> void:
 	_idle_time += delta
 	_update_blink(delta)
 
+	var anim_scale := Vector2.ONE
 	if _moving:
-		_walk_time += delta
+		_walk_time += delta * _speed_scale
 		_apply_frame()
-		# Bob léger vers le haut uniquement, pour garder les pieds ancrés.
-		var step_wave := absf(sin(_walk_time * WALK_BOB_SPEED))
-		var bob := -step_wave * WALK_BOB_AMOUNT
-		var sway := sin(_walk_time * WALK_BOB_SPEED * 0.5) * WALK_SWAY_AMOUNT
+		var cycle_pos := _walk_time / WALK_FRAME_TIME
+		# Onde synchronisée sur les 2 contacts de pied (frames 0 et 2 de WALK_FRAMES)
+		var step_phase := cycle_pos * PI * 0.5
+		var lift := absf(sin(step_phase))
+		var bob := -lift * WALK_BOB_AMOUNT
+		var sway := sin(step_phase) * WALK_SWAY_AMOUNT
 		var lean := _direction.x * LEAN_AMOUNT
-		sprite.position = Vector2(_bump_offset.x, bob + _bump_offset.y)
-		sprite.rotation = sway + lean * 0.15
-		sprite.skew = lean * 0.05
-		# Micro squash/stretch au contact du sol.
-		var stretch := 1.0 + (1.0 - step_wave) * 0.025
-		sprite.scale = Vector2(1.0 / stretch, stretch)
-		# Ombre stable, légèrement plus petite quand le pied se lève.
-		var shadow_scale: float = 1.0 - step_wave * 0.03
-		shadow.scale = Vector2(shadow_scale, shadow_scale)
-		shadow.modulate.a = 0.2 - step_wave * 0.03
+		var grass_dip := 1.2 if _in_tall_grass else 0.0
+
+		sprite.position = Vector2(_bump_offset.x, bob + grass_dip + _bump_offset.y)
+		sprite.rotation = lerpf(sprite.rotation, sway + lean * 0.25, clampf(delta * 18.0, 0.0, 1.0))
+		sprite.skew = lerpf(sprite.skew, lean * 0.08, clampf(delta * 18.0, 0.0, 1.0))
+
+		var stretch := 1.0 + lift * 0.032
+		anim_scale = Vector2(1.0 / stretch, stretch)
+
+		var shadow_s := 1.0 - lift * 0.1
+		shadow.scale = Vector2(shadow_s, shadow_s)
+		shadow.modulate.a = 0.92 - lift * 0.18
 	else:
 		_apply_frame()
-		var bob := -absf(sin(_idle_time * IDLE_BOB_SPEED)) * IDLE_BOB_AMOUNT
-		var breathe := 1.0 + sin(_idle_time * 1.4) * 0.008
-		sprite.position = Vector2(_bump_offset.x, bob + _bump_offset.y)
-		sprite.rotation = move_toward(sprite.rotation, 0.0, delta * 4.0)
-		sprite.skew = move_toward(sprite.skew, 0.0, delta * 4.0)
-		sprite.scale = Vector2(breathe, 1.0 / breathe)
-		shadow.scale = Vector2(1.0, 1.0)
-		shadow.modulate.a = 0.2
+		var breath := sin(_idle_time * IDLE_BREATH_SPEED)
+		var bob := -maxf(0.0, breath) * 0.35
+		var grass_dip := 1.0 if _in_tall_grass else 0.0
+		sprite.position = Vector2(_bump_offset.x, bob + grass_dip + _bump_offset.y)
+		sprite.rotation = lerpf(sprite.rotation, 0.0, clampf(delta * 14.0, 0.0, 1.0))
+		sprite.skew = lerpf(sprite.skew, 0.0, clampf(delta * 14.0, 0.0, 1.0))
+		var scale_b := 1.0 + breath * 0.012
+		anim_scale = Vector2(scale_b, 1.0 / scale_b)
+		shadow.scale = Vector2.ONE
+		shadow.modulate.a = 1.0
 
-	_apply_blink_modulate()
+	sprite.scale = anim_scale * _impulse_scale
 
 
 func _update_blink(delta: float) -> void:
@@ -177,18 +171,8 @@ func _update_blink(delta: float) -> void:
 		return
 	_blink_timer -= delta
 	if _blink_timer <= 0.0:
-		_blink_time = 0.12
-		_blink_timer = randf_range(2.2, 5.0)
-
-
-func _apply_blink_modulate() -> void:
-	# Clignement subtil via un léger aplatissement vertical du haut du sprite
-	# (impossible de modifier les yeux du spritesheet, on simule un "blink" global discret).
-	if _blink_time > 0.0:
-		var t := _blink_time / 0.12
-		var blink := sin(t * PI)
-		sprite.scale.y *= 1.0 - blink * 0.04
-		sprite.scale.x *= 1.0 + blink * 0.02
+		_blink_time = 0.13
+		_blink_timer = randf_range(2.4, 5.2)
 
 
 func _cardinal(v: Vector2) -> Vector2:
@@ -198,12 +182,21 @@ func _cardinal(v: Vector2) -> Vector2:
 
 
 func _apply_frame() -> void:
+	if sprite == null:
+		return
 	var row: int = DIRECTIONS.get(_direction, 0)
-	var column := 1
+	var column := 0
 	if _moving:
 		var idx := int(floor(_walk_time / WALK_FRAME_TIME)) % WALK_FRAMES.size()
 		column = WALK_FRAMES[idx]
-		_maybe_emit_footstep(column)
+		_maybe_emit_footstep(idx)
+	else:
+		if _blink_time > 0.0 and _direction != Vector2.UP:
+			column = 2
+		elif sin(_idle_time * IDLE_BREATH_SPEED) > 0.35:
+			column = 1
+		else:
+			column = 0
 	sprite.frame = row * COLUMNS + column
 
 
@@ -211,24 +204,22 @@ func _squash(x: float, y: float, duration: float) -> void:
 	if _squash_tween != null and _squash_tween.is_valid():
 		_squash_tween.kill()
 	_squash_tween = create_tween()
-	_squash_tween.tween_property(sprite, "scale", Vector2(x, y), duration * 0.5).set_ease(Tween.EASE_OUT)
-	_squash_tween.tween_property(sprite, "scale", Vector2.ONE, duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	_squash_tween.tween_property(self, "_impulse_scale", Vector2(x, y), duration * 0.45).set_ease(Tween.EASE_OUT)
+	_squash_tween.tween_property(self, "_impulse_scale", Vector2.ONE, duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 
 
-func _maybe_emit_footstep(frame: int) -> void:
-	if frame == _last_footstep_frame:
+func _maybe_emit_footstep(walk_idx: int) -> void:
+	if walk_idx == _last_footstep_idx:
 		return
-	# Émettre sur les pas "bas" (frame de contact)
-	if frame == 1 or frame == 3:
-		_last_footstep_frame = frame
-		_spawn_dust()
-		footstep.emit(global_position + Vector2(0, 10))
-	else:
-		_last_footstep_frame = frame
+	_last_footstep_idx = walk_idx
+	# Émission sur les deux poses de contact au sol (index 0 = pied G, index 2 = pied D)
+	if walk_idx == 0 or walk_idx == 2:
+		footstep.emit(global_position + Vector2(0, 9))
 
 
-func _spawn_dust() -> void:
-	if dust == null:
-		return
-	dust.restart()
-	dust.emitting = true
+func _ellipse_pts(rx: float, ry: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
+	return pts

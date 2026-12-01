@@ -1,6 +1,6 @@
 extends Node2D
 
-# Carte fixe, un héros, des herbes hautes : boucle simple façon Pokémon.
+# Carte fixe, un héros, des herbes hautes : boucle d'aventure vue du dessus.
 
 const MapView = preload("res://scripts/map_view.gd")
 const HeroSprite = preload("res://scripts/hero_sprite.gd")
@@ -9,16 +9,18 @@ const VirtualJoystickScript = preload("res://scripts/virtual_joystick.gd")
 const BattleScene = preload("res://scenes/Battle.tscn")
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
+const HERO_TEX := preload("res://assets/hero_overworld.png")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
-# Zoom caméra : plus éloigné pour voir plus de la carte.
-const CAMERA_ZOOM := 2.75
+# Zoom entier 3x : pixel-art parfaitement net sur mobile et desktop sans scintillement.
+const CAMERA_ZOOM := 3.0
 const ENCOUNTER_CHANCE := 0.24
 const GOAL_WINS := 6
 const XP_BASE := 10
-const STEP_DURATION := 0.105
+const STEP_DURATION := 0.118
 const STEP_SPEED := float(TILE) / STEP_DURATION
+const INPUT_BUFFER_DURATION := 0.12
 
 enum State { EXPLORE, BATTLE, ENDING }
 
@@ -71,6 +73,10 @@ var moving := false
 var held_dir := Vector2i.ZERO
 var step_cooldown := 0.0
 var _move_target_pos := Vector2.ZERO
+var _buffered_dir := Vector2i.ZERO
+var _buffer_timer := 0.0
+var _key_stack: Array[Vector2i] = []
+var _last_sign_toast_ms := -10000
 var state := State.EXPLORE
 
 var level := 1
@@ -85,6 +91,7 @@ var game_theme: Theme
 var map_view
 var hero
 var camera: Camera2D
+var atmosphere_layer: CanvasLayer
 var hud_layer: CanvasLayer
 var touch_layer: CanvasLayer
 var joystick: Control
@@ -92,12 +99,18 @@ var battle_layer: CanvasLayer
 var battle
 
 var hp_bar: ProgressBar
+var xp_bar: ProgressBar
 var name_label: Label
 var hp_text: Label
 var wins_label: Label
+var toast_panel: PanelContainer
 var toast: Label
 var toast_tween: Tween
+var _hp_tween: Tween
 var ending: Control
+
+var _dust_pool: Array[CPUParticles2D] = []
+var _dust_index := 0
 
 var update_service
 var update_panel
@@ -115,6 +128,8 @@ func _ready() -> void:
     add_child(map_view)
     map_view.setup(tiles, map_width, map_height)
 
+    _build_dust_pool()
+
     hero = HeroSprite.new()
     hero.name = "Hero"
     hero.position = _cell_center(START_CELL)
@@ -126,8 +141,9 @@ func _ready() -> void:
     camera = Camera2D.new()
     camera.name = "Camera"
     camera.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
+    camera.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
     camera.position_smoothing_enabled = true
-    camera.position_smoothing_speed = 10.0
+    camera.position_smoothing_speed = 12.0
     camera.limit_left = 0
     camera.limit_top = 0
     camera.limit_right = map_width * TILE
@@ -136,10 +152,11 @@ func _ready() -> void:
     hero.add_child(camera)
     camera.make_current()
 
+    _build_atmosphere()
     _build_hud()
     _build_touch_controls()
     _build_updater()
-    _update_hud()
+    _update_hud(false)
     _toast("Herbes hautes : des créatures rôdent...")
     _confirm_boot()
     call_deferred("_startup_update_check")
@@ -149,7 +166,7 @@ func _draw() -> void:
     var margin := 320.0
     var width := maxf(1.0, float(map_width) * float(TILE))
     var height := maxf(1.0, float(map_height) * float(TILE))
-    draw_rect(Rect2(-margin, -margin, width + margin * 2.0, height + margin * 2.0), Color("#3f7a35"))
+    draw_rect(Rect2(-margin, -margin, width + margin * 2.0, height + margin * 2.0), Color("#3b733b"))
 
 
 func _parse_map() -> void:
@@ -194,10 +211,44 @@ func tile_at(cell: Vector2i) -> int:
     return map_view.tile_at(cell)
 
 
+func _is_tall_grass(cell: Vector2i) -> bool:
+    return tile_at(cell) == MapView.Tile.TALL
+
+
 func _is_walkable(cell: Vector2i) -> bool:
     if cell.x < 0 or cell.y < 0 or cell.x >= map_width or cell.y >= map_height:
         return false
     return not MapView.solid(tile_at(cell))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventKey and not event.echo:
+        var dir := _dir_from_keycode(event.keycode)
+        if dir != Vector2i.ZERO:
+            if event.pressed:
+                _key_stack.erase(dir)
+                _key_stack.append(dir)
+                if moving:
+                    _buffered_dir = dir
+                    _buffer_timer = INPUT_BUFFER_DURATION
+                elif dir != facing and step_cooldown > 0.0:
+                    step_cooldown = 0.0
+            else:
+                _key_stack.erase(dir)
+
+
+func _dir_from_keycode(keycode: int) -> Vector2i:
+    match keycode:
+        KEY_UP, KEY_W, KEY_Z:
+            return Vector2i.UP
+        KEY_DOWN, KEY_S:
+            return Vector2i.DOWN
+        KEY_LEFT, KEY_A, KEY_Q:
+            return Vector2i.LEFT
+        KEY_RIGHT, KEY_D:
+            return Vector2i.RIGHT
+        _:
+            return Vector2i.ZERO
 
 
 func _process(delta: float) -> void:
@@ -205,9 +256,20 @@ func _process(delta: float) -> void:
     var gameplay_blocked: bool = update_panel != null and update_panel.blocks_gameplay()
     if touch_layer != null:
         touch_layer.visible = not gameplay_blocked and state == State.EXPLORE
+    if gameplay_blocked:
+        held_dir = Vector2i.ZERO
+        _buffered_dir = Vector2i.ZERO
+        _buffer_timer = 0.0
+        if not moving and hero != null:
+            hero.set_walking(false)
+        return
     if state != State.EXPLORE:
         return
-    step_cooldown -= delta
+    if _buffer_timer > 0.0:
+        _buffer_timer = maxf(0.0, _buffer_timer - delta)
+        if _buffer_timer == 0.0:
+            _buffered_dir = Vector2i.ZERO
+    step_cooldown = maxf(0.0, step_cooldown - delta)
     if moving:
         _advance_move(delta)
         return
@@ -215,9 +277,7 @@ func _process(delta: float) -> void:
         if hero != null:
             hero.set_walking(false)
         return
-    var dir := held_dir
-    if dir == Vector2i.ZERO:
-        dir = _keyboard_dir()
+    var dir := _desired_dir()
     if dir != Vector2i.ZERO:
         _try_step(dir)
     else:
@@ -225,10 +285,35 @@ func _process(delta: float) -> void:
             hero.set_walking(false)
 
 
+func _desired_dir() -> Vector2i:
+    if held_dir != Vector2i.ZERO:
+        return held_dir
+    var k := _keyboard_dir()
+    if k != Vector2i.ZERO:
+        return k
+    if _buffer_timer > 0.0 and _buffered_dir != Vector2i.ZERO:
+        var b := _buffered_dir
+        _buffered_dir = Vector2i.ZERO
+        _buffer_timer = 0.0
+        return b
+    return Vector2i.ZERO
+
+
+func _current_speed_factor() -> float:
+    if held_dir != Vector2i.ZERO and joystick != null and is_instance_valid(joystick):
+        var s: float = float(joystick.get("strength"))
+        if s > 0.0:
+            return lerpf(0.72, 1.0, s)
+    return 1.0
+
+
 func _advance_move(delta: float) -> void:
     if hero == null or not is_instance_valid(hero):
         moving = false
         return
+    var speed_factor := _current_speed_factor()
+    hero.set_move_speed_scale(speed_factor)
+    var speed := STEP_SPEED * speed_factor
     var remaining := delta
     for _i in range(4):
         if not moving or state != State.EXPLORE:
@@ -241,16 +326,16 @@ func _advance_move(delta: float) -> void:
             if not moving or remaining <= 0.0:
                 return
             continue
-        var step_dist := STEP_SPEED * remaining
+        var step_dist := speed * remaining
         if dist <= step_dist:
-            var used := dist / STEP_SPEED
+            var used := dist / speed
             hero.position = _move_target_pos
             remaining -= used
             _on_step_finished()
             if not moving or remaining <= 0.0:
                 return
             continue
-        hero.position += to_target / dist * step_dist
+        hero.position += (to_target / dist) * step_dist
         return
 
 
@@ -263,6 +348,11 @@ func _enforce_camera_zoom() -> void:
 
 
 func _keyboard_dir() -> Vector2i:
+    for i in range(_key_stack.size() - 1, -1, -1):
+        var d := _key_stack[i]
+        if _is_dir_key_pressed(d):
+            return d
+        _key_stack.remove_at(i)
     if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_Z):
         return Vector2i.UP
     if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
@@ -274,40 +364,69 @@ func _keyboard_dir() -> Vector2i:
     return Vector2i.ZERO
 
 
+func _is_dir_key_pressed(dir: Vector2i) -> bool:
+    match dir:
+        Vector2i.UP:
+            return Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_Z)
+        Vector2i.DOWN:
+            return Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
+        Vector2i.LEFT:
+            return Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_Q)
+        Vector2i.RIGHT:
+            return Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
+        _:
+            return false
+
+
 func _try_step(dir: Vector2i) -> void:
     if state != State.EXPLORE or dir == Vector2i.ZERO:
         return
-    facing = dir
-    hero.set_facing(dir)
-    var target := hero_cell + dir
+    var actual_dir := dir
+    var target := hero_cell + actual_dir
     if not _is_walkable(target):
-        hero.bump(dir)
-        step_cooldown = 0.12
+        # Assistance de virage : si l'axe secondaire du joystick est engagé et libre, glisser proprement.
+        if joystick != null and is_instance_valid(joystick) and held_dir == dir:
+            var sec: Vector2i = joystick.get("secondary_direction")
+            if sec != Vector2i.ZERO and _is_walkable(hero_cell + sec):
+                actual_dir = sec
+                target = hero_cell + actual_dir
+    facing = actual_dir
+    hero.set_facing(actual_dir)
+    if not _is_walkable(target):
+        if tile_at(target) == MapView.Tile.SIGN:
+            var now := Time.get_ticks_msec()
+            if now - _last_sign_toast_ms > 2500:
+                _last_sign_toast_ms = now
+                _toast("Prairie de l'Aube · Herbes hautes au sud et à l'est.")
+        hero.bump(actual_dir)
+        step_cooldown = 0.11
         return
     hero_cell = target
     moving = true
     step_cooldown = 0.0
     _move_target_pos = _cell_center(target)
-    hero.set_walking(true)
+    hero.set_in_tall_grass(_is_tall_grass(target))
+    hero.set_walking(true, actual_dir)
 
 
 func _on_step_finished() -> void:
     moving = false
     if hero != null:
-        hero.position = _cell_center(hero_cell)
+        hero.position = _move_target_pos
     if state != State.EXPLORE:
         if hero != null:
             hero.set_walking(false)
         return
-    if _is_tall_grass(hero_cell) and randf() < ENCOUNTER_CHANCE:
-        _start_battle()
-        return
+    if _is_tall_grass(hero_cell):
+        if map_view != null:
+            map_view.trigger_grass_rustle(hero_cell)
+        if rng.randf() < ENCOUNTER_CHANCE:
+            _start_battle()
+            return
     if wins >= GOAL_WINS:
         _show_ending()
         return
-    var dir := held_dir
-    if dir == Vector2i.ZERO:
-        dir = _keyboard_dir()
+    var dir := _desired_dir()
     if dir != Vector2i.ZERO:
         _try_step(dir)
         if moving:
@@ -315,28 +434,40 @@ func _on_step_finished() -> void:
     if hero != null:
         hero.set_walking(false)
 
+
+func _build_dust_pool() -> void:
+    for i in 6:
+        var dust := CPUParticles2D.new()
+        dust.emitting = false
+        dust.one_shot = true
+        dust.explosiveness = 0.92
+        dust.amount = 4
+        dust.lifetime = 0.30
+        dust.direction = Vector2(0, -1)
+        dust.spread = 65.0
+        dust.gravity = Vector2(0, 26)
+        dust.initial_velocity_min = 7.0
+        dust.initial_velocity_max = 16.0
+        dust.scale_amount_min = 1.4
+        dust.scale_amount_max = 2.6
+        dust.color = Color(0.86, 0.80, 0.65, 0.50)
+        dust.z_index = 1
+        add_child(dust)
+        _dust_pool.append(dust)
+
+
 func _spawn_dust(pos: Vector2) -> void:
-    if state != State.EXPLORE:
+    if state != State.EXPLORE or _dust_pool.is_empty():
         return
-    var dust := CPUParticles2D.new()
+    var dust := _dust_pool[_dust_index]
+    _dust_index = (_dust_index + 1) % _dust_pool.size()
     dust.position = pos
+    if _is_tall_grass(hero_cell):
+        dust.color = Color(0.54, 0.84, 0.42, 0.62)
+    else:
+        dust.color = Color(0.86, 0.80, 0.65, 0.48)
+    dust.restart()
     dust.emitting = true
-    dust.one_shot = true
-    dust.explosiveness = 0.95
-    dust.amount = 5
-    dust.lifetime = 0.35
-    dust.direction = Vector2(0, -1)
-    dust.spread = 70.0
-    dust.gravity = Vector2(0, 30)
-    dust.initial_velocity_min = 8.0
-    dust.initial_velocity_max = 18.0
-    dust.scale_amount_min = 1.5
-    dust.scale_amount_max = 3.0
-    dust.color = Color(0.82, 0.76, 0.62, 0.55)
-    dust.z_index = 1
-    add_child(dust)
-    var timer := get_tree().create_timer(0.6)
-    timer.timeout.connect(dust.queue_free)
 
 
 func _tier_for_wins() -> int:
@@ -348,13 +479,31 @@ func _tier_for_wins() -> int:
 
 
 func _foe_for_tier(tier: int) -> Dictionary:
+    var pick := rng.randi() % 2
     match tier:
         2:
-            return {"name": "Loup cendré", "kind": "loup"}
+            if pick == 0:
+                return {"name": "Loup cendré", "kind": "loup"}
+            return {"name": "Corbeau crépusculaire", "kind": "corbeau"}
         3:
-            return {"name": "Spectre d'aube", "kind": "spectre"}
+            if pick == 0:
+                return {"name": "Spectre d'aube", "kind": "spectre"}
+            return {"name": "Golem sylvestre", "kind": "golem"}
         _:
-            return {"name": "Gobelin mousse", "kind": "gobelin"}
+            if pick == 0:
+                return {"name": "Gobelin mousse", "kind": "gobelin"}
+            return {"name": "Slime d'ambre", "kind": "slime"}
+
+
+func _biome_at(cell: Vector2i) -> String:
+    for dy in range(-3, 4):
+        for dx in range(-4, 5):
+            var t := tile_at(cell + Vector2i(dx, dy))
+            if t == MapView.Tile.WATER or t == MapView.Tile.SAND:
+                return "shore"
+    if cell.y >= 25 or cell.x >= 30:
+        return "forest"
+    return "meadow"
 
 
 func _start_battle() -> void:
@@ -362,26 +511,28 @@ func _start_battle() -> void:
         return
     state = State.BATTLE
     held_dir = Vector2i.ZERO
+    _buffered_dir = Vector2i.ZERO
+    _buffer_timer = 0.0
     moving = false
     hero.set_walking(false)
     var tier := _tier_for_wins()
     var foe := _foe_for_tier(tier)
+    var biome := _biome_at(hero_cell)
     # En headless (tests CI), on saute la transition visuelle.
     if DisplayServer.get_name() == "headless":
-        _spawn_battle_layer(tier, foe)
+        _spawn_battle_layer(tier, foe, biome)
         return
-    # Petite transition avant le combat
     var flash_layer := CanvasLayer.new()
     flash_layer.layer = 5
     add_child(flash_layer)
     var flash := ColorRect.new()
-    flash.color = Color(1, 1, 1, 0.0)
+    flash.color = Color(1.0, 0.96, 0.85, 0.0)
     flash.set_anchors_preset(Control.PRESET_FULL_RECT)
     flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
     flash_layer.add_child(flash)
     var ft := create_tween()
-    ft.tween_property(flash, "color:a", 0.55, 0.12)
-    ft.tween_property(flash, "color:a", 0.0, 0.18)
+    ft.tween_property(flash, "color:a", 0.65, 0.11)
+    ft.tween_property(flash, "color:a", 0.0, 0.17)
     ft.finished.connect(func():
         if not is_instance_valid(flash_layer) or not is_inside_tree():
             if is_instance_valid(flash_layer):
@@ -390,11 +541,11 @@ func _start_battle() -> void:
         flash_layer.queue_free()
         if state != State.BATTLE:
             return
-        _spawn_battle_layer(tier, foe)
+        _spawn_battle_layer(tier, foe, biome)
     )
 
 
-func _spawn_battle_layer(tier: int, foe: Dictionary) -> void:
+func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow") -> void:
     if state != State.BATTLE:
         return
     battle_layer = CanvasLayer.new()
@@ -414,6 +565,7 @@ func _spawn_battle_layer(tier: int, foe: Dictionary) -> void:
         "tier": tier,
         "foe_name": foe["name"],
         "foe_kind": foe["kind"],
+        "biome": biome,
         "seed": rng.randi(),
     })
 
@@ -426,7 +578,7 @@ func _on_battle_finished(result: Dictionary) -> void:
     if state != State.BATTLE:
         return
     state = State.EXPLORE
-    step_cooldown = 0.2
+    step_cooldown = 0.18
     hp = clampi(int(result.get("hp", hp)), 0, _max_hp())
     if bool(result.get("won", false)):
         wins += 1
@@ -450,6 +602,7 @@ func _on_battle_finished(result: Dictionary) -> void:
         hp = _max_hp()
         hero_cell = START_CELL
         hero.position = _cell_center(START_CELL)
+        hero.set_in_tall_grass(false)
         if camera != null:
             camera.reset_smoothing()
         _toast("Kael se réveille au village.")
@@ -457,6 +610,30 @@ func _on_battle_finished(result: Dictionary) -> void:
     else:
         _toast("Kael s'échappe.")
         _update_hud()
+
+
+func _build_atmosphere() -> void:
+    atmosphere_layer = CanvasLayer.new()
+    atmosphere_layer.name = "Atmosphere"
+    atmosphere_layer.layer = 0
+    add_child(atmosphere_layer)
+
+    var grad := Gradient.new()
+    grad.colors = PackedColorArray([Color(1.0, 0.89, 0.62, 0.12), Color(0.16, 0.22, 0.38, 0.08)])
+    var tex := GradientTexture2D.new()
+    tex.gradient = grad
+    tex.fill_from = Vector2(0.0, 0.0)
+    tex.fill_to = Vector2(0.85, 0.95)
+    tex.width = 64
+    tex.height = 64
+
+    var wash := TextureRect.new()
+    wash.texture = tex
+    wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    wash.stretch_mode = TextureRect.STRETCH_SCALE
+    wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    atmosphere_layer.add_child(wash)
 
 
 func _build_hud() -> void:
@@ -471,17 +648,42 @@ func _build_hud() -> void:
     root.theme = game_theme
     hud_layer.add_child(root)
 
+    # Fiche héros haut-gauche avec portrait pixel-art
     var panel := PanelContainer.new()
-    _place(panel, 0, 0, 0, 0, 24, 24, 364, 136)
+    panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.CREAM, UiTheme.BORDER, 14, 3))
+    _place(panel, 0, 0, 0, 0, 20, 20, 412, 138)
     root.add_child(panel)
+
+    var hbox := HBoxContainer.new()
+    hbox.add_theme_constant_override("separation", 12)
+    panel.add_child(hbox)
+
+    var portrait_frame := PanelContainer.new()
+    portrait_frame.custom_minimum_size = Vector2(72, 72)
+    portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    portrait_frame.add_theme_stylebox_override("panel", UiTheme.panel_style(Color("#2a3759"), UiTheme.GOLD, 10, 2))
+    hbox.add_child(portrait_frame)
+
+    var atlas := AtlasTexture.new()
+    atlas.atlas = HERO_TEX
+    atlas.region = Rect2(0, 0, 32, 30)
+    var portrait := TextureRect.new()
+    portrait.texture = atlas
+    portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    portrait_frame.add_child(portrait)
+
     var box := VBoxContainer.new()
+    box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 4)
-    panel.add_child(box)
+    hbox.add_child(box)
+
     var row := HBoxContainer.new()
     box.add_child(row)
     name_label = Label.new()
-    name_label.text = "Kael"
-    name_label.add_theme_font_size_override("font_size", 21)
+    name_label.text = "Kael  ·  Nv. 1"
+    name_label.add_theme_font_size_override("font_size", 20)
     name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(name_label)
     hp_text = Label.new()
@@ -489,67 +691,93 @@ func _build_hud() -> void:
     hp_text.add_theme_font_size_override("font_size", 15)
     hp_text.add_theme_color_override("font_color", UiTheme.INK_SOFT)
     row.add_child(hp_text)
+
     hp_bar = UiTheme.hp_bar(UiTheme.GREEN, 16)
     box.add_child(hp_bar)
+
+    xp_bar = UiTheme.hp_bar(UiTheme.BLUE, 7)
+    box.add_child(xp_bar)
+
     wins_label = Label.new()
-    wins_label.add_theme_font_size_override("font_size", 15)
+    wins_label.add_theme_font_size_override("font_size", 14)
     wins_label.add_theme_color_override("font_color", UiTheme.INK_SOFT)
     box.add_child(wins_label)
 
+    # Barre haut-droite : aide contrôles + bouton MAJ alignés proprement
+    var top_right := HBoxContainer.new()
+    top_right.alignment = BoxContainer.ALIGNMENT_END
+    top_right.add_theme_constant_override("separation", 10)
+    _place(top_right, 1, 0, 1, 0, -400, 20, -20, 80)
+    root.add_child(top_right)
+
     var hint := PanelContainer.new()
-    _place(hint, 1, 0, 1, 0, -308, 24, -24, 92)
-    root.add_child(hint)
+    hint.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.99, 0.96, 0.89, 0.92), UiTheme.BORDER, 12, 2))
+    top_right.add_child(hint)
     var hint_label := Label.new()
     if _touch_device():
-        hint_label.text = "Joystick tactile\nen bas à gauche"
+        hint_label.text = "Joystick en bas à gauche"
     else:
-        hint_label.text = "Flèches / ZQSD\npour se déplacer"
-    hint_label.add_theme_font_size_override("font_size", 15)
+        hint_label.text = "Flèches / ZQSD"
+    hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    hint_label.add_theme_font_size_override("font_size", 14)
     hint_label.add_theme_color_override("font_color", UiTheme.INK_SOFT)
     hint.add_child(hint_label)
 
     update_button = Button.new()
     update_button.text = "MAJ"
-    update_button.custom_minimum_size = Vector2(84, 40)
+    update_button.custom_minimum_size = Vector2(92, 52)
     update_button.focus_mode = Control.FOCUS_ALL
     update_button.pressed.connect(_on_update_button_pressed)
-    _place(update_button, 1, 0, 1, 0, -108, 100, -24, 140)
-    root.add_child(update_button)
+    top_right.add_child(update_button)
+
+    # Bannière toast centrée
+    toast_panel = PanelContainer.new()
+    toast_panel.add_theme_stylebox_override("panel", UiTheme.ff_panel_style(Color(0.08, 0.11, 0.22, 0.88), UiTheme.FF_BORDER_GOLD, 14, 2))
+    _place(toast_panel, 0.5, 0, 0.5, 0, -320, 148, 320, 198)
+    toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    toast_panel.modulate.a = 0.0
+    root.add_child(toast_panel)
 
     toast = Label.new()
-    _place(toast, 0.5, 0, 0.5, 0, -340, 142, 340, 192)
     toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    toast.add_theme_font_size_override("font_size", 24)
+    toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    toast.add_theme_font_size_override("font_size", 19)
     toast.add_theme_color_override("font_color", Color("#fff8e7"))
-    toast.add_theme_color_override("font_outline_color", Color("#3a2a1a"))
-    toast.add_theme_constant_override("outline_size", 6)
-    toast.modulate.a = 0.0
-    root.add_child(toast)
+    toast_panel.add_child(toast)
 
 
-func _update_hud() -> void:
+func _update_hud(animate: bool = true) -> void:
     if hp_bar == null:
         return
     var max_hp := _max_hp()
     hp = clampi(hp, 0, max_hp)
     hp_bar.max_value = max_hp
-    hp_bar.value = hp
+    if animate and is_inside_tree():
+        if _hp_tween != null and _hp_tween.is_valid():
+            _hp_tween.kill()
+        _hp_tween = create_tween()
+        _hp_tween.tween_property(hp_bar, "value", float(hp), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+    else:
+        hp_bar.value = hp
     UiTheme.tint_hp(hp_bar, float(hp) / float(max_hp))
+    if xp_bar != null:
+        xp_bar.max_value = xp_needed
+        xp_bar.value = xp
     name_label.text = "Kael  ·  Nv. %d" % level
     hp_text.text = "%d / %d PV" % [hp, max_hp]
     wins_label.text = "Créatures : %d / %d   ·   XP %d/%d" % [wins, GOAL_WINS, xp, xp_needed]
 
 
 func _toast(text: String) -> void:
-    if toast == null:
+    if toast == null or toast_panel == null:
         return
     toast.text = text
-    toast.modulate.a = 1.0
+    toast_panel.modulate.a = 1.0
     if toast_tween != null and toast_tween.is_valid():
         toast_tween.kill()
     toast_tween = create_tween()
-    toast_tween.tween_interval(1.8)
-    toast_tween.tween_property(toast, "modulate:a", 0.0, 0.6)
+    toast_tween.tween_interval(1.9)
+    toast_tween.tween_property(toast_panel, "modulate:a", 0.0, 0.55)
 
 
 func _touch_device() -> bool:
@@ -570,9 +798,9 @@ func _build_touch_controls(force: bool = false) -> void:
 
     joystick = VirtualJoystickScript.new()
     var visual_side: float = float(joystick.get("base_radius")) * 2.0
-    var hit_padding := 18.0
+    var hit_padding := 20.0
     var side: float = visual_side + hit_padding * 2.0
-    var margin := 18.0
+    var margin := 16.0
     joystick.anchor_left = 0.0
     joystick.anchor_top = 1.0
     joystick.anchor_right = 0.0
@@ -592,14 +820,21 @@ func _on_joystick_direction_changed(dir: Vector2i) -> void:
         return
     held_dir = dir
     if dir != Vector2i.ZERO:
-        step_cooldown = 0.0
+        if moving:
+            _buffered_dir = dir
+            _buffer_timer = INPUT_BUFFER_DURATION
+        elif dir != facing:
+            step_cooldown = 0.0
         if hero != null and is_instance_valid(hero):
             facing = dir
             hero.set_facing(dir)
 
+
 func _show_ending() -> void:
     state = State.ENDING
     held_dir = Vector2i.ZERO
+    _buffered_dir = Vector2i.ZERO
+    _buffer_timer = 0.0
     if touch_layer != null:
         touch_layer.visible = false
 
@@ -611,7 +846,7 @@ func _show_ending() -> void:
     hud_layer.add_child(ending)
 
     var dim := ColorRect.new()
-    dim.color = Color(0.04, 0.05, 0.09, 0.72)
+    dim.color = Color(0.04, 0.05, 0.09, 0.76)
     dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
     ending.add_child(dim)
@@ -622,6 +857,7 @@ func _show_ending() -> void:
     ending.add_child(center)
 
     var panel := PanelContainer.new()
+    panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.CREAM, UiTheme.GOLD, 16, 4))
     panel.custom_minimum_size = Vector2(620, 350)
     center.add_child(panel)
 
@@ -663,6 +899,7 @@ func _restart() -> void:
     hp = _max_hp()
     hero_cell = START_CELL
     hero.position = _cell_center(START_CELL)
+    hero.set_in_tall_grass(false)
     if camera != null:
         camera.reset_smoothing()
     facing = Vector2i.DOWN
@@ -671,7 +908,7 @@ func _restart() -> void:
     if touch_layer != null:
         touch_layer.visible = true
     state = State.EXPLORE
-    _update_hud()
+    _update_hud(false)
     _toast("Une nouvelle aube se lève.")
 
 
@@ -689,6 +926,10 @@ func _place(control: Control, al: float, at: float, ar: float, ab: float, ol: fl
 func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
         held_dir = Vector2i.ZERO
+        _buffered_dir = Vector2i.ZERO
+        _buffer_timer = 0.0
+        _key_stack.clear()
+
 
 func _build_updater() -> void:
     update_service = UpdateService.new()
@@ -769,7 +1010,6 @@ func _on_update_check_finished(result: Dictionary) -> void:
             update_panel.show_latest(remote, _installed_label())
         return
 
-    # Update available
     if update_service.has_pending_restart():
         if update_panel.is_open():
             update_panel.show_pending(update_service.pending_info(), _installed_label())
@@ -813,8 +1053,6 @@ func _on_update_quit_requested() -> void:
         var boot := get_node_or_null("/root/UpdateBootstrap")
         if boot != null and boot.has_method("clear_attempts"):
             boot.clear_attempts()
-        # Laisser UpdateBootstrap charger le PCK au prochain démarrage à froid.
-        # Un reload en mémoire ne remplace pas les scripts GDScript déjà en cache.
         _quit_for_restart()
         return
     _quit_for_restart()
@@ -822,8 +1060,6 @@ func _on_update_quit_requested() -> void:
 
 func _quit_for_restart() -> void:
     if OS.has_feature("android") or OS.has_feature("web"):
-        # Tuer le processus pour garantir un redémarrage à froid
-        # (le chargement du PCK pending se fait au prochain démarrage).
         OS.kill(OS.get_process_id())
         get_tree().quit()
         return

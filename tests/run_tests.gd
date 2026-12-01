@@ -142,6 +142,30 @@ func _test_world() -> void:
     world._on_joystick_direction_changed(Vector2i.ZERO)
     check(world.held_dir == Vector2i.ZERO, "relâchement joystick réinitialisé")
 
+    # Précision du joystick : deadzone, hystérésis angulaire et axe secondaire
+    world.joystick.size = Vector2(176, 176)
+    var jcenter: Vector2 = world.joystick._center()
+    world.joystick._update_from_local(jcenter + Vector2(6, 0))
+    check(world.joystick.direction == Vector2i.ZERO and world.joystick.strength == 0.0, "zone morte joystick respectée")
+    world.joystick._update_from_local(jcenter + Vector2(45, 0))
+    check(world.joystick.direction == Vector2i.RIGHT and world.joystick.strength > 0.5, "joystick pousse à droite")
+    world.joystick._update_from_local(jcenter + Vector2(40, 42))
+    check(world.joystick.direction == Vector2i.RIGHT, "hystérésis angulaire évite le zig-zag diagonal")
+    world.joystick._update_from_local(jcenter + Vector2(18, 52))
+    check(world.joystick.direction == Vector2i.DOWN, "virage net quand l'axe perpendiculaire domine")
+    world.joystick._update_from_local(jcenter + Vector2(44, 24))
+    world.joystick._update_from_local(jcenter + Vector2(44, 24))
+    check(world.joystick.secondary_direction == Vector2i.DOWN or world.joystick.direction == Vector2i.DOWN, "axe secondaire détecté pour assistance de virage")
+    world.joystick._release()
+
+    # Couches TileMapLayer et sprite héros 8 frames
+    check(world.map_view.get_node_or_null("GroundLayer") is TileMapLayer, "GroundLayer TileMapLayer présent")
+    check(world.map_view.get_node_or_null("WaterLayer") is TileMapLayer, "WaterLayer TileMapLayer présent")
+    check(world.map_view.get_node_or_null("TreeTopLayer") is TileMapLayer, "TreeTopLayer TileMapLayer présent")
+    check(world.hero.sprite.hframes == 8 and world.hero.sprite.vframes == 4, "spritesheet héros 8x4 chargée")
+    check(world._biome_at(Vector2i(38, 8)) == "shore", "biome rivage détecté près de l'eau")
+    check(world._biome_at(Vector2i(9, 9)) == "meadow", "biome prairie détecté au départ")
+
     world.queue_free()
     await process_frame
 
@@ -168,5 +192,9 @@ func _test_battle_scene() -> void:
     check(battle._hero_bar.value == 40.0, "barre de PV du héros configurée")
     check(not battle._attack_button.disabled, "boutons actifs au départ")
     check(battle._message.text.length() > 0, "message d'introduction")
+    check(battle._hero_sprite != null and battle._hero_sprite.texture != null, "sprite combat héros chargé")
+    check(battle._foe_sprite != null and battle._foe_sprite.texture != null, "sprite combat ennemi chargé")
+    battle.setup({"biome": "shore", "foe_kind": "golem", "foe_name": "Golem sylvestre", "tier": 3, "seed": 5})
+    check(battle._bg_rect.texture != null and battle._foe_sprite.texture != null, "décor rivage et sprite golem chargés")
     battle.queue_free()
     await process_frame

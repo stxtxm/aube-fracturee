@@ -116,8 +116,8 @@ def _edge_distance(x: int, y: int, has_n: bool, has_e: bool, has_s: bool, has_w:
         dy = min(dy, float(y))
     if has_s:
         dy = min(dy, float(TILE - 1 - y))
-    if dx < 90 and dy < 90:
-        return max(0.0, 5.0 - math.hypot(max(0.0, 5.0 - dx), max(0.0, 5.0 - dy)))
+    if dx < 5.0 and dy < 5.0:
+        return max(0.0, 5.0 - math.hypot(5.0 - dx, 5.0 - dy))
     return min(dx, dy)
 
 
@@ -347,8 +347,28 @@ def _draw_building_tiles(img: Image.Image, row: int) -> None:
     draw_line_px(img, ox + 9, oy + 14, ox + 18, oy + 14, C_WOOD_DARK)
 
 
+def _draw_sand_autotile(img: Image.Image, ox: int, oy: int, mask: int) -> None:
+    _draw_sand_tile(img, ox, oy, mask % 2)
+    has_n = bool(mask & 1)
+    has_e = bool(mask & 2)
+    has_s = bool(mask & 4)
+    has_w = bool(mask & 8)
+
+    for y in range(TILE):
+        for x in range(TILE):
+            d = _edge_distance(x, y, has_n, has_e, has_s, has_w)
+            wob = 0.65 if (hash2d(x, y, 131) % 3 == 0) else -0.45
+            dw = d + wob
+            if dw <= 1.4:
+                put_px(img, ox + x, oy + y, C_GRASS_BASE)
+            elif dw <= 2.6:
+                put_px(img, ox + x, oy + y, C_GRASS_DARK)
+            elif dw <= 3.6:
+                put_px(img, ox + x, oy + y, C_SAND_DARK)
+
+
 def build_tileset(out_path: str) -> None:
-    img = Image.new("RGBA", (TILE * 16, TILE * 8), (0, 0, 0, 0))
+    img = Image.new("RGBA", (TILE * 16, TILE * 9), (0, 0, 0, 0))
     for v in range(4):
         _draw_grass_tile(img, v * TILE, 0, v)
     _draw_sand_tile(img, 4 * TILE, 0, 0)
@@ -367,7 +387,65 @@ def build_tileset(out_path: str) -> None:
     _draw_tall_grass_overlay(img, 0, 5 * TILE, 0)
     _draw_tall_grass_overlay(img, TILE, 5 * TILE, 1)
     _draw_building_tiles(img, 6)
+    _draw_building_upper_tiles(img, 7)
+    for m in range(16):
+        _draw_sand_autotile(img, m * TILE, 8 * TILE, m)
     img.save(out_path)
+
+
+def _draw_building_upper_tiles(img: Image.Image, row: int) -> None:
+    """Tuiles complémentaires de toit (faîtage) et d'étage avec ombre d'avant-toit."""
+    oy = row * TILE
+    for col in range(4):
+        ox = col * TILE
+        for y in range(TILE):
+            for x in range(TILE):
+                shingle_row = y // 6
+                shift = (shingle_row % 2) * 4
+                sx = (x + shift) % 8
+                sy = y % 6
+                if y < 5:
+                    c = C_ROOF_HI if y >= 2 else C_ROOF_MID
+                elif y == 5:
+                    c = C_ROOF_DARK
+                elif sy == 5 or (sy == 4 and (sx == 0 or sx == 7)):
+                    c = C_ROOF_DARK
+                elif sy == 0:
+                    c = C_ROOF_HI if shingle_row < 2 else C_ROOF_LIGHT
+                elif sx == 0:
+                    c = C_ROOF_DARK
+                elif sx <= 3 and sy <= 2:
+                    c = C_ROOF_LIGHT
+                else:
+                    c = C_ROOF_MID
+                put_px(img, ox + x, oy + y, c)
+        if col == 0:
+            fill_rect(img, ox, oy, 3, TILE, C_ROOF_DARK)
+            fill_rect(img, ox, oy, 1, TILE, C_OUTLINE)
+        elif col == 2:
+            fill_rect(img, ox + TILE - 3, oy, 3, TILE, C_ROOF_DARK)
+            fill_rect(img, ox + TILE - 1, oy, 1, TILE, C_OUTLINE)
+        elif col == 3:
+            fill_rect(img, ox + 10, oy + 4, 14, 18, C_STONE_DARK)
+            fill_rect(img, ox + 11, oy + 5, 12, 16, C_STONE_MID)
+            fill_rect(img, ox + 9, oy + 3, 16, 4, C_STONE_LIGHT)
+            fill_rect(img, ox + 11, oy + 3, 12, 2, C_STONE_DARK)
+
+    # Murs d'étage sous l'avant-toit (avec poutres et fenêtre haute)
+    for col in [4, 5]:
+        ox = col * TILE
+        fill_rect(img, ox, oy, TILE, TILE, C_WALL_BASE)
+        fill_rect(img, ox, oy, TILE, 6, C_WALL_SHADE)
+        fill_rect(img, ox, oy, TILE, 2, rgba("#543521", 150))
+        fill_rect(img, ox, oy, 3, TILE, C_WOOD_MID)
+        fill_rect(img, ox + 29, oy, 3, TILE, C_WOOD_MID)
+        fill_rect(img, ox, oy + 30, TILE, 2, C_WOOD_DARK)
+        if col == 5:
+            fill_rect(img, ox + 8, oy + 9, 16, 14, C_WOOD_DARK)
+            fill_rect(img, ox + 10, oy + 11, 12, 10, rgba("#ffd778"))
+            fill_rect(img, ox + 11, oy + 12, 4, 4, rgba("#fff7cc"))
+            fill_rect(img, ox + 15, oy + 11, 2, 10, C_WOOD_DARK)
+            fill_rect(img, ox + 10, oy + 15, 12, 2, C_WOOD_DARK)
 
 
 def _draw_oak_tree(img: Image.Image, ox: int, oy: int) -> None:
@@ -429,14 +507,55 @@ def _draw_pine_tree(img: Image.Image, ox: int, oy: int) -> None:
     img.alpha_composite(outlined, (ox, oy))
 
 
+def _draw_dawn_tree(img: Image.Image, ox: int, oy: int) -> None:
+    """Chêne aux reflets dorés d'aube pour varier les lisières."""
+    fill_ellipse(img, ox + 24, oy + 49, 17, 5, rgba("#1b3d20", 120))
+    tree_body = Image.new("RGBA", (48, 56), (0, 0, 0, 0))
+    fill_rect(tree_body, 19, 31, 10, 18, C_WOOD_DARK)
+    fill_rect(tree_body, 20, 31, 7, 18, C_WOOD_MID)
+    fill_rect(tree_body, 21, 32, 3, 16, C_WOOD_LIGHT)
+    fill_rect(tree_body, 17, 45, 4, 4, C_WOOD_MID)
+    fill_rect(tree_body, 27, 45, 4, 4, C_WOOD_DARK)
+
+    for cx, cy, rx, ry in [(24, 24, 18, 15), (14, 27, 11, 10), (34, 27, 11, 10), (24, 15, 14, 12)]:
+        fill_ellipse(tree_body, cx, cy, rx, ry, rgba("#2e5f36"))
+    for cx, cy, rx, ry in [(24, 22, 16, 13), (14, 25, 10, 8), (33, 25, 10, 8), (24, 13, 13, 10)]:
+        fill_ellipse(tree_body, cx, cy, rx, ry, rgba("#4f994a"))
+    for cx, cy, rx, ry in [(22, 18, 13, 9), (14, 22, 7, 6), (31, 21, 7, 5), (23, 11, 10, 7)]:
+        fill_ellipse(tree_body, cx, cy, rx, ry, rgba("#7ec258"))
+    for cx, cy, rx, ry in [(20, 12, 7, 5), (13, 19, 4, 3), (27, 14, 4, 3)]:
+        fill_ellipse(tree_body, cx, cy, rx, ry, rgba("#c8df6e"))
+
+    for y in range(6, 36):
+        for x in range(6, 42):
+            c = tree_body.getpixel((x, y))
+            if c[3] > 200 and c != C_WOOD_MID and c != C_WOOD_DARK:
+                n = hash2d(x, y, 311)
+                if n % 12 == 0 and y < 24:
+                    put_px(tree_body, x, y, rgba("#f2e585"))
+                elif n % 9 == 0 and y > 22:
+                    put_px(tree_body, x, y, rgba("#2e5f36"))
+
+    outlined = add_outline(tree_body, rgba("#1b2e1b"))
+    img.alpha_composite(outlined, (ox, oy))
+
+
 def build_trees(out_path: str) -> None:
-    img = Image.new("RGBA", (96, 56), (0, 0, 0, 0))
+    img = Image.new("RGBA", (144, 56), (0, 0, 0, 0))
     _draw_oak_tree(img, 0, 0)
     _draw_pine_tree(img, 48, 0)
+    _draw_dawn_tree(img, 96, 0)
     img.save(out_path)
 
 
 def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
+    """Dessine une frame 32x44 du héros.
+    Colonnes (0..7) :
+      0: Idle A, 1: Idle B (respiration), 2: Idle Clignement,
+      3: Marche Contact G, 4: Marche Passage G,
+      5: Marche Contact D, 6: Marche Passage D,
+      7: Élan / Fente légère.
+    """
     w, h = 32, 44
     sprite = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
@@ -445,9 +564,9 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
     CHEEK = rgba("#f2a488")
     HAIR = rgba("#633722")
     HAIR_L = rgba("#935736")
-    SCARF = rgba("#d94b43")
+    SCARF = rgba("#de4b43")
     SCARF_D = rgba("#9c2b27")
-    SCARF_L = rgba("#f2796b")
+    SCARF_L = rgba("#f57c6e")
     TUNIC = rgba("#3c72bd")
     TUNIC_D = rgba("#264d88")
     TUNIC_L = rgba("#6199de")
@@ -460,10 +579,58 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
     HILT = rgba("#c99d43")
     EYE = rgba("#1f1614")
 
-    bob = -1 if frame in (1, 3) else (1 if frame == 2 else 0)
-    step_l = -2 if frame == 1 else (2 if frame == 3 else 0)
-    step_r = 2 if frame == 1 else (-2 if frame == 3 else 0)
-    scarf_wave = 1 if frame in (1, 2) else 0
+    # Cycle de marche et respiration
+    is_blink = (frame == 2)
+    if frame == 0 or is_blink:
+        bob = 0
+        head_bob = 0
+        step_l = 0
+        step_r = 0
+        scarf_wave = 0
+        scarf_out = 0
+    elif frame == 1:
+        bob = 0
+        head_bob = 1
+        step_l = 0
+        step_r = 0
+        scarf_wave = 1
+        scarf_out = 1
+    elif frame == 3:  # Contact G
+        bob = 1
+        head_bob = 1
+        step_l = -2
+        step_r = 2
+        scarf_wave = 1
+        scarf_out = 1
+    elif frame == 4:  # Passage G (sommet du pas)
+        bob = -1
+        head_bob = -1
+        step_l = -1
+        step_r = 0
+        scarf_wave = -1
+        scarf_out = 2
+    elif frame == 5:  # Contact D
+        bob = 1
+        head_bob = 1
+        step_l = 2
+        step_r = -2
+        scarf_wave = 1
+        scarf_out = 1
+    elif frame == 6:  # Passage D (sommet du pas)
+        bob = -1
+        head_bob = -1
+        step_l = 0
+        step_r = -1
+        scarf_wave = -1
+        scarf_out = 2
+    else:  # Frame 7 : brise / demi-pas
+        bob = 0
+        head_bob = 0
+        step_l = 1
+        step_r = -1
+        scarf_wave = 0
+        scarf_out = 2
+
     cx = 16
 
     if direction == 0:
@@ -495,18 +662,22 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
 
         fill_rect(sprite, cx - 7, 19 + bob, 14, 4, SCARF)
         fill_rect(sprite, cx - 5, 19 + bob, 10, 2, SCARF_L)
-        fill_rect(sprite, cx + 3, 22 + bob + scarf_wave, 4, 6, SCARF)
-        fill_rect(sprite, cx + 4, 26 + bob + scarf_wave, 3, 3, SCARF_D)
+        fill_rect(sprite, cx + 3 + (1 if scarf_out > 1 else 0), 22 + bob + scarf_wave, 4, 6, SCARF)
+        fill_rect(sprite, cx + 4 + (1 if scarf_out > 1 else 0), 26 + bob + scarf_wave, 3, 3, SCARF_D)
 
-        hy = 11 + bob
+        hy = 11 + head_bob
         fill_ellipse(sprite, cx, hy, 7, 7, SKIN)
         fill_rect(sprite, cx - 4, hy + 6, 8, 1, SKIN_D)
         put_px(sprite, cx - 5, hy + 3, CHEEK)
         put_px(sprite, cx + 4, hy + 3, CHEEK)
-        fill_rect(sprite, cx - 4, hy, 2, 3, EYE)
-        fill_rect(sprite, cx + 2, hy, 2, 3, EYE)
-        put_px(sprite, cx - 4, hy, rgba("#ffffff"))
-        put_px(sprite, cx + 2, hy, rgba("#ffffff"))
+        if is_blink:
+            fill_rect(sprite, cx - 4, hy + 1, 2, 1, EYE)
+            fill_rect(sprite, cx + 2, hy + 1, 2, 1, EYE)
+        else:
+            fill_rect(sprite, cx - 4, hy, 2, 3, EYE)
+            fill_rect(sprite, cx + 2, hy, 2, 3, EYE)
+            put_px(sprite, cx - 4, hy, rgba("#ffffff"))
+            put_px(sprite, cx + 2, hy, rgba("#ffffff"))
         fill_ellipse(sprite, cx, hy - 4, 8, 4, HAIR)
         fill_rect(sprite, cx - 7, hy - 5, 3, 5, HAIR)
         fill_rect(sprite, cx + 4, hy - 5, 3, 5, HAIR)
@@ -539,22 +710,46 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
         put_px(sprite, cx + 9, 13 + bob, GOLD)
 
         fill_rect(sprite, cx - 7, 19 + bob, 14, 4, SCARF)
-        fill_rect(sprite, cx - 4 + scarf_wave, 22 + bob, 7, 8, SCARF)
+        fill_rect(sprite, cx - 4 + scarf_wave, 22 + bob, 7, 8 + (1 if scarf_out > 1 else 0), SCARF)
         fill_rect(sprite, cx - 3 + scarf_wave, 27 + bob, 5, 4, SCARF_D)
 
-        hy = 11 + bob
+        hy = 11 + head_bob
         fill_ellipse(sprite, cx, hy - 1, 7, 7, HAIR)
         fill_ellipse(sprite, cx - 1, hy - 4, 5, 3, HAIR_L)
         fill_rect(sprite, cx - 6, hy + 3, 12, 3, HAIR)
 
     else:
-        stride_f = -4 if frame == 1 else (4 if frame == 3 else 0)
+        if frame == 3:
+            stride_f = -4
+            foot_lift_f = -1
+            foot_lift_b = 0
+        elif frame == 4:
+            stride_f = -2
+            foot_lift_f = -2
+            foot_lift_b = 0
+        elif frame == 5:
+            stride_f = 4
+            foot_lift_f = 0
+            foot_lift_b = -1
+        elif frame == 6:
+            stride_f = 2
+            foot_lift_f = 0
+            foot_lift_b = -2
+        elif frame == 7:
+            stride_f = 1
+            foot_lift_f = 0
+            foot_lift_b = 0
+        else:
+            stride_f = 0
+            foot_lift_f = 0
+            foot_lift_b = 0
         stride_b = -stride_f
+
         draw_line_px(sprite, cx, 31, cx + stride_b, 37, PANTS, 3)
-        fill_rect(sprite, cx - 2 + stride_b, 36 + (-1 if frame == 3 else 0), 5, 5, BOOT)
+        fill_rect(sprite, cx - 2 + stride_b, 36 + foot_lift_b, 5, 5, BOOT)
         draw_line_px(sprite, cx, 31, cx + stride_f, 37, PANTS, 3)
-        fill_rect(sprite, cx - 2 + stride_f, 36 + (-1 if frame == 1 else 0), 5, 5, BOOT_L)
-        fill_rect(sprite, cx - 2 + stride_f, 38 + (-1 if frame == 1 else 0), 5, 3, BOOT)
+        fill_rect(sprite, cx - 2 + stride_f, 36 + foot_lift_f, 5, 5, BOOT_L)
+        fill_rect(sprite, cx - 2 + stride_f, 38 + foot_lift_f, 5, 3, BOOT)
 
         draw_line_px(sprite, cx + 3, 21 + bob, cx + 9, 28 + bob, STEEL, 2)
         draw_line_px(sprite, cx + 1, 17 + bob, cx + 5, 20 + bob, HILT, 2)
@@ -566,19 +761,22 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
 
         fill_rect(sprite, cx - 5, 19 + bob, 10, 4, SCARF)
         tail_x = cx + 4
-        fill_rect(sprite, tail_x, 20 + bob, 6 + scarf_wave, 4, SCARF)
-        fill_rect(sprite, tail_x + 3, 23 + bob + scarf_wave, 5, 4, SCARF_D)
+        fill_rect(sprite, tail_x, 20 + bob, 6 + scarf_out, 4, SCARF)
+        fill_rect(sprite, tail_x + 3 + (1 if scarf_out > 1 else 0), 23 + bob + scarf_wave, 5, 4, SCARF_D)
 
         arm_swing = stride_b // 2
         fill_rect(sprite, cx - 2 + arm_swing, 21 + bob, 4, 7, TUNIC_D)
         fill_rect(sprite, cx - 2 + arm_swing, 27 + bob, 4, 3, SKIN)
 
-        hy = 11 + bob
+        hy = 11 + head_bob
         fill_ellipse(sprite, cx, hy, 7, 7, SKIN)
         fill_rect(sprite, cx - 4, hy + 6, 5, 1, SKIN_D)
         put_px(sprite, cx - 4, hy + 3, CHEEK)
-        fill_rect(sprite, cx - 5, hy, 2, 3, EYE)
-        put_px(sprite, cx - 5, hy, rgba("#ffffff"))
+        if is_blink:
+            fill_rect(sprite, cx - 5, hy + 1, 2, 1, EYE)
+        else:
+            fill_rect(sprite, cx - 5, hy, 2, 3, EYE)
+            put_px(sprite, cx - 5, hy, rgba("#ffffff"))
         fill_ellipse(sprite, cx + 2, hy - 3, 6, 5, HAIR)
         fill_rect(sprite, cx - 6, hy - 6, 11, 4, HAIR)
         fill_rect(sprite, cx - 4, hy - 7, 7, 3, HAIR_L)
@@ -593,8 +791,9 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
 
 def build_hero_overworld(out_path: str) -> None:
     w, h = 32, 44
-    sheet = Image.new("RGBA", (w * 4, h * 4), (0, 0, 0, 0))
+    cols = 8
+    sheet = Image.new("RGBA", (w * cols, h * 4), (0, 0, 0, 0))
     for d in range(4):
-        for f in range(4):
+        for f in range(cols):
             sheet.alpha_composite(_draw_hero_frame(d, f), (f * w, d * h))
     sheet.save(out_path)
