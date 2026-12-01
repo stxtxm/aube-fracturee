@@ -1,14 +1,14 @@
 extends Control
 
-## Joystick virtuel 4 directions haute précision, adapté au tactile mobile et à la souris.
+## Joystick virtuel 4 directions, adapté au tactile mobile et à la souris.
 ## Émet `direction_changed` à chaque changement de direction cardinale.
 
 signal direction_changed(dir: Vector2i)
 
-@export var base_radius: float = 88.0
-@export var knob_radius: float = 34.0
-@export var deadzone: float = 0.19
-@export var max_offset: float = 60.0
+@export var base_radius: float = 96.0
+@export var knob_radius: float = 38.0
+@export var deadzone: float = 0.20
+@export var max_offset: float = 64.0
 
 var direction: Vector2i = Vector2i.ZERO
 var secondary_direction: Vector2i = Vector2i.ZERO
@@ -20,19 +20,17 @@ var _mouse_dragging: bool = false
 var _knob_pos: Vector2 = Vector2.ZERO
 var _return_tween: Tween
 
-const BASE_BG := Color(0.08, 0.09, 0.16, 0.48)
-const BASE_INNER := Color(0.14, 0.16, 0.25, 0.35)
-const BASE_RING := Color(1.0, 0.94, 0.78, 0.32)
-const BASE_RING_ACTIVE := Color(0.95, 0.78, 0.36, 0.72)
-const SECTOR_GLOW := Color(0.96, 0.80, 0.38, 0.20)
-const CROSS_COLOR := Color(1.0, 0.95, 0.82, 0.16)
-const CROSS_ACTIVE := Color(1.0, 0.90, 0.56, 0.82)
-const KNOB_SHADOW := Color(0.02, 0.02, 0.05, 0.40)
-const KNOB_BG := Color(0.16, 0.19, 0.29, 0.94)
-const KNOB_BG_ACTIVE := Color(0.24, 0.27, 0.40, 0.98)
-const KNOB_RING := Color(1.0, 0.95, 0.82, 0.58)
-const KNOB_RING_ACTIVE := Color(0.98, 0.82, 0.42, 0.98)
-const KNOB_GLOSS := Color(1.0, 1.0, 1.0, 0.14)
+# Palette alignée sur UiTheme (parchemin/fantasy sombre)
+const BASE_BG := Color(0.10, 0.11, 0.18, 0.42)
+const BASE_RING := Color(1.0, 0.94, 0.78, 0.28)
+const BASE_RING_ACTIVE := Color(0.94, 0.77, 0.36, 0.55)
+const CROSS_COLOR := Color(1.0, 0.95, 0.82, 0.14)
+const CROSS_ACTIVE := Color(1.0, 0.93, 0.72, 0.42)
+const KNOB_BG := Color(0.16, 0.18, 0.28, 0.92)
+const KNOB_BG_ACTIVE := Color(0.22, 0.24, 0.36, 0.96)
+const KNOB_RING := Color(1.0, 0.95, 0.82, 0.55)
+const KNOB_RING_ACTIVE := Color(0.96, 0.80, 0.40, 0.95)
+const KNOB_GLOSS := Color(1.0, 1.0, 1.0, 0.10)
 
 
 func _ready() -> void:
@@ -41,6 +39,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_process_unhandled_input(false)
 	resized.connect(_on_resized)
+	# _knob_pos sera centré quand la taille est connue.
 	call_deferred("_sync_knob_to_center")
 
 
@@ -97,6 +96,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	# Capture les drags/releases hors du Control tant que le joystick est actif.
+	# En _input, event.position est en coordonnées viewport (pas local au Control).
 	if _touch_index != -1:
 		if event is InputEventScreenDrag and event.index == _touch_index:
 			_move_touch(event.index, get_global_transform_with_canvas().affine_inverse() * event.position)
@@ -115,8 +115,6 @@ func _input(event: InputEvent) -> void:
 
 func _begin_touch(index: int, local_pos: Vector2) -> bool:
 	if _touch_index != -1:
-		return false
-	if local_pos.distance_to(_center()) > base_radius + 32.0:
 		return false
 	_touch_index = index
 	_kill_return_tween()
@@ -139,7 +137,7 @@ func _end_touch(index: int) -> void:
 
 
 func _begin_mouse(local_pos: Vector2) -> bool:
-	if local_pos.distance_to(_center()) > base_radius + 32.0:
+	if local_pos.distance_to(_center()) > base_radius + 26.0:
 		return false
 	_mouse_dragging = true
 	_kill_return_tween()
@@ -181,7 +179,7 @@ func _animate_knob_to_center() -> void:
 	_return_tween = create_tween()
 	_return_tween.set_ease(Tween.EASE_OUT)
 	_return_tween.set_trans(Tween.TRANS_BACK)
-	_return_tween.tween_method(_set_knob_pos, _knob_pos, _center(), 0.14)
+	_return_tween.tween_method(_set_knob_pos, _knob_pos, _center(), 0.16)
 
 
 func _set_knob_pos(pos: Vector2) -> void:
@@ -216,36 +214,72 @@ func _update_from_local(local_pos: Vector2) -> void:
 	queue_redraw()
 
 
-func _direction_from_offset(offset: Vector2) -> Vector2i:
+func _secondary_from_offset(offset: Vector2, primary: Vector2i) -> Vector2i:
+	if primary == Vector2i.ZERO:
+		return Vector2i.ZERO
 	var ax := absf(offset.x)
 	var ay := absf(offset.y)
-	var min_switch := max_offset * 0.24
-	# Hystérésis angulaire (~51°): évite les zig-zags près des diagonales tout en gardant des virages nets.
-	var bias := 1.24 if direction != Vector2i.ZERO else 1.0
-	var horizontal := direction.x != 0
-	var vertical := direction.y != 0
-	if horizontal and not vertical:
-		if ay > ax * bias and ay >= min_switch:
-			return Vector2i.DOWN if offset.y > 0.0 else Vector2i.UP
-		return Vector2i.RIGHT if offset.x > 0.0 else Vector2i.LEFT
-	if vertical and not horizontal:
-		if ax > ay * bias and ax >= min_switch:
-			return Vector2i.RIGHT if offset.x > 0.0 else Vector2i.LEFT
-		return Vector2i.DOWN if offset.y > 0.0 else Vector2i.UP
-	if ax >= ay:
-		return Vector2i.RIGHT if offset.x > 0.0 else Vector2i.LEFT
-	return Vector2i.DOWN if offset.y > 0.0 else Vector2i.UP
-
-
-func _secondary_from_offset(offset: Vector2, primary: Vector2i) -> Vector2i:
-	var assist_threshold := max_offset * 0.30
+	# Axe secondaire proposé seulement si le joystick est suffisamment incliné et
+	# proche d'une diagonale : permet l'assistance de virage d'overworld.gd.
+	var min_ratio := 0.55
 	if primary.x != 0:
-		if absf(offset.y) >= assist_threshold:
-			return Vector2i.DOWN if offset.y > 0.0 else Vector2i.UP
-	elif primary.y != 0:
-		if absf(offset.x) >= assist_threshold:
-			return Vector2i.RIGHT if offset.x > 0.0 else Vector2i.LEFT
-	return Vector2i.ZERO
+		if ay < ax * min_ratio:
+			return Vector2i.ZERO
+		return Vector2i.DOWN if offset.y > 0.0 else Vector2i.UP
+	if ax < ay * min_ratio:
+		return Vector2i.ZERO
+	return Vector2i.RIGHT if offset.x > 0.0 else Vector2i.LEFT
+
+
+func _direction_from_offset(offset: Vector2) -> Vector2i:
+	var threshold := max_offset * deadzone
+	if offset.length() < threshold:
+		return Vector2i.ZERO
+
+	# Détection par secteur angulaire avec hystérésis forte.
+	# 4 secteurs de 90° centrés sur les axes cardinaux.
+	# Pour changer de direction, il faut dépasser la frontière du secteur
+	# courant de HYSTERESIS_DEG degrés, ce qui évite les bascules près des diagonales.
+	const HYSTERESIS_DEG := 28.0
+	var angle := rad_to_deg(offset.angle()) # -180..180, 0 = droite
+	# Normaliser en 0..360
+	if angle < 0.0:
+		angle += 360.0
+
+	var candidates := [
+		{"dir": Vector2i.RIGHT, "center": 0.0},
+		{"dir": Vector2i.DOWN, "center": 90.0},
+		{"dir": Vector2i.LEFT, "center": 180.0},
+		{"dir": Vector2i.UP, "center": 270.0},
+	]
+
+	# Si une direction est déjà active, la garder tant qu'on reste dans
+	# son secteur élargi (90° + 2*hysteresis).
+	if direction != Vector2i.ZERO:
+		var current_center := 0.0
+		for c in candidates:
+			if c["dir"] == direction:
+				current_center = float(c["center"])
+				break
+		var diff := _angle_diff_deg(angle, current_center)
+		if absf(diff) <= 45.0 + HYSTERESIS_DEG:
+			return direction
+
+	# Pas de direction active ou sortie du secteur élargi : choisir le secteur le plus proche.
+	var best_dir := Vector2i.RIGHT
+	var best_dist := 999.0
+	for c in candidates:
+		var d: float = absf(_angle_diff_deg(angle, float(c["center"])))
+		if d < best_dist:
+			best_dist = d
+			best_dir = c["dir"]
+	return best_dir
+
+
+func _angle_diff_deg(a: float, b: float) -> float:
+	# Différence signée a-b dans [-180, 180]
+	var d := fmod(a - b + 540.0, 360.0) - 180.0
+	return d
 
 
 func _set_direction(next: Vector2i) -> void:
@@ -256,12 +290,6 @@ func _set_direction(next: Vector2i) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if _is_active():
-			_touch_index = -1
-			_mouse_dragging = false
-			_release()
-		return
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
 		if _is_active():
 			_touch_index = -1
@@ -275,24 +303,14 @@ func _draw() -> void:
 		_knob_pos = center
 	var active := _is_active()
 
-	# Ombre douce de la base
-	draw_circle(center + Vector2(0, 3), base_radius, Color(0, 0, 0, 0.22))
-	# Disque principal et anneau intérieur
+	# Base
 	draw_circle(center, base_radius - 2.0, BASE_BG)
-	draw_circle(center, max_offset * deadzone, BASE_INNER)
 	draw_arc(center, base_radius - 2.0, 0.0, TAU, 64, BASE_RING_ACTIVE if active else BASE_RING, 2.5, true)
-	draw_arc(center, base_radius * 0.58, 0.0, TAU, 48, Color(1, 1, 1, 0.07), 1.5, true)
+	draw_arc(center, base_radius * 0.58, 0.0, TAU, 48, Color(1, 1, 1, 0.06), 1.5, true)
 
-	# Secteur lumineux dans la direction active
+	# Secteur actif : surbrillance visuelle pour confirmer la direction détectée.
 	if direction != Vector2i.ZERO:
-		var ang := Vector2(direction).angle()
-		draw_arc(center, base_radius - 7.0, ang - PI * 0.22, ang + PI * 0.22, 24, SECTOR_GLOW, 12.0, true)
-
-	# Repères diagonaux discrets (lisibilité de la zone d'axe)
-	for i in 4:
-		var diag_ang := PI * 0.25 + float(i) * PI * 0.5
-		var dv := Vector2(cos(diag_ang), sin(diag_ang))
-		draw_line(center + dv * (base_radius * 0.34), center + dv * (base_radius - 10.0), Color(1, 1, 1, 0.06), 1.2)
+		_draw_active_sector(center, direction)
 
 	# Indicateurs directionnels
 	_draw_direction_hint(center, Vector2.UP, Vector2i.UP, active)
@@ -300,22 +318,46 @@ func _draw() -> void:
 	_draw_direction_hint(center, Vector2.LEFT, Vector2i.LEFT, active)
 	_draw_direction_hint(center, Vector2.RIGHT, Vector2i.RIGHT, active)
 
-	# Ombre et bouton du stick
-	draw_circle(_knob_pos + Vector2(0, 3), knob_radius, KNOB_SHADOW)
+	# Knob
 	var knob_col := KNOB_BG_ACTIVE if active else KNOB_BG
 	var knob_ring := KNOB_RING_ACTIVE if active else KNOB_RING
 	draw_circle(_knob_pos, knob_radius, knob_col)
 	draw_arc(_knob_pos, knob_radius, 0.0, TAU, 48, knob_ring, 2.5, true)
-	draw_arc(_knob_pos, knob_radius - 5.0, 0.0, TAU, 36, Color(1, 1, 1, 0.07), 1.2, true)
-	draw_circle(_knob_pos + Vector2(-knob_radius * 0.22, -knob_radius * 0.28), knob_radius * 0.36, KNOB_GLOSS)
+	draw_circle(_knob_pos + Vector2(-knob_radius * 0.22, -knob_radius * 0.28), knob_radius * 0.38, KNOB_GLOSS)
+
+
+func _draw_active_sector(center: Vector2, dir: Vector2i) -> void:
+	var center_angle := Vector2(dir.x, dir.y).angle()
+	var half_span := deg_to_rad(42.0)
+	var inner_r := base_radius * 0.30
+	var outer_r := base_radius - 6.0
+	var steps := 16
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	for i in range(steps + 1):
+		var t := float(i) / float(steps)
+		var a := center_angle - half_span + t * half_span * 2.0
+		points.append(center + Vector2(cos(a), sin(a)) * outer_r)
+		colors.append(Color(0.96, 0.80, 0.40, 0.12))
+	for i in range(steps, -1, -1):
+		var t := float(i) / float(steps)
+		var a := center_angle - half_span + t * half_span * 2.0
+		points.append(center + Vector2(cos(a), sin(a)) * inner_r)
+		colors.append(Color(0.96, 0.80, 0.40, 0.03))
+	draw_polygon(points, colors)
 
 
 func _draw_direction_hint(center: Vector2, dir_vec: Vector2, dir_id: Vector2i, active: bool) -> void:
 	var is_current := direction == dir_id
-	var push := 2.5 * strength if is_current else 0.0
-	var tip := center + dir_vec * (base_radius - 14.0 + push)
-	var base := center + dir_vec * (base_radius - 31.0 + push * 0.5)
-	var side := Vector2(-dir_vec.y, dir_vec.x) * (8.0 if is_current else 6.5)
+	var tip_r := base_radius - 14.0
+	var base_r := base_radius - 36.0
+	var half_w := 9.0 if is_current else 7.0
+	var tip := center + dir_vec * tip_r
+	var base_pt := center + dir_vec * base_r
+	var side := Vector2(-dir_vec.y, dir_vec.x) * half_w
 	var col := CROSS_ACTIVE if is_current else (CROSS_COLOR if not active else Color(1, 1, 1, 0.22))
-	var points := PackedVector2Array([tip, base + side, base - side])
+	var points := PackedVector2Array([tip, base_pt + side, base_pt - side])
 	draw_colored_polygon(points, col)
+	if is_current:
+		# Petit contour lumineux pour renforcer la lisibilité.
+		draw_polyline(PackedVector2Array([base_pt + side, tip, base_pt - side, base_pt + side]), Color(1.0, 0.95, 0.75, 0.35), 1.5, true)
