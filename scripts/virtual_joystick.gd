@@ -7,7 +7,7 @@ signal direction_changed(dir: Vector2i)
 
 @export var base_radius: float = 88.0
 @export var knob_radius: float = 34.0
-@export var deadzone: float = 0.22
+@export var deadzone: float = 0.15
 @export var max_offset: float = 58.0
 
 var direction: Vector2i = Vector2i.ZERO
@@ -204,7 +204,7 @@ func _direction_from_offset(offset: Vector2) -> Vector2i:
 	# pour éviter les bascules rapides près des diagonales.
 	var ax := absf(offset.x)
 	var ay := absf(offset.y)
-	var bias := 1.35 if direction != Vector2i.ZERO else 1.0
+	var bias := 1.1 if direction != Vector2i.ZERO else 1.0
 	var horizontal := direction.x != 0
 	var vertical := direction.y != 0
 	if horizontal and not vertical:

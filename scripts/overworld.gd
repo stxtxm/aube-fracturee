@@ -17,6 +17,8 @@ const CAMERA_ZOOM := 2.75
 const ENCOUNTER_CHANCE := 0.24
 const GOAL_WINS := 6
 const XP_BASE := 10
+const STEP_DURATION := 0.105
+const STEP_SPEED := float(TILE) / STEP_DURATION
 
 enum State { EXPLORE, BATTLE, ENDING }
 
@@ -68,6 +70,7 @@ var facing := Vector2i.DOWN
 var moving := false
 var held_dir := Vector2i.ZERO
 var step_cooldown := 0.0
+var _move_target_pos := Vector2.ZERO
 var state := State.EXPLORE
 
 var level := 1
@@ -202,30 +205,61 @@ func _process(delta: float) -> void:
     var gameplay_blocked: bool = update_panel != null and update_panel.blocks_gameplay()
     if touch_layer != null:
         touch_layer.visible = not gameplay_blocked and state == State.EXPLORE
-    if gameplay_blocked:
-        return
     if state != State.EXPLORE:
         return
-    step_cooldown = maxf(0.0, step_cooldown - delta)
-    if moving or step_cooldown > 0.0:
+    step_cooldown -= delta
+    if moving:
+        _advance_move(delta)
+        return
+    if step_cooldown > 0.0:
+        if hero != null:
+            hero.set_walking(false)
         return
     var dir := held_dir
     if dir == Vector2i.ZERO:
         dir = _keyboard_dir()
     if dir != Vector2i.ZERO:
         _try_step(dir)
+    else:
+        if hero != null:
+            hero.set_walking(false)
+
+
+func _advance_move(delta: float) -> void:
+    if hero == null or not is_instance_valid(hero):
+        moving = false
+        return
+    var remaining := delta
+    for _i in range(4):
+        if not moving or state != State.EXPLORE:
+            return
+        var to_target: Vector2 = _move_target_pos - hero.position
+        var dist := to_target.length()
+        if dist < 0.001:
+            hero.position = _move_target_pos
+            _on_step_finished()
+            if not moving or remaining <= 0.0:
+                return
+            continue
+        var step_dist := STEP_SPEED * remaining
+        if dist <= step_dist:
+            var used := dist / STEP_SPEED
+            hero.position = _move_target_pos
+            remaining -= used
+            _on_step_finished()
+            if not moving or remaining <= 0.0:
+                return
+            continue
+        hero.position += to_target / dist * step_dist
+        return
 
 
 func _enforce_camera_zoom() -> void:
     if camera == null or not is_instance_valid(camera):
         return
-    if not camera.enabled:
-        camera.enabled = true
-    var target := Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
-    if camera.zoom != target:
-        camera.zoom = target
-    if not camera.is_current():
-        camera.make_current()
+    var target_zoom := Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
+    if camera.zoom != target_zoom:
+        camera.zoom = target_zoom
 
 
 func _keyboard_dir() -> Vector2i:
@@ -253,10 +287,8 @@ func _try_step(dir: Vector2i) -> void:
     hero_cell = target
     moving = true
     step_cooldown = 0.0
+    _move_target_pos = _cell_center(target)
     hero.set_walking(true)
-    var tween := create_tween()
-    tween.tween_property(hero, "position", _cell_center(target), 0.12).set_trans(Tween.TRANS_LINEAR)
-    tween.finished.connect(_on_step_finished)
 
 
 func _on_step_finished() -> void:
@@ -267,12 +299,12 @@ func _on_step_finished() -> void:
         if hero != null:
             hero.set_walking(false)
         return
-    if tile_at(hero_cell) == MapView.Tile.TALL and rng.randf() < ENCOUNTER_CHANCE:
+    if _is_tall_grass(hero_cell) and randf() < ENCOUNTER_CHANCE:
         _start_battle()
-        if state != State.EXPLORE:
-            if hero != null:
-                hero.set_walking(false)
-            return
+        return
+    if wins >= GOAL_WINS:
+        _show_ending()
+        return
     var dir := held_dir
     if dir == Vector2i.ZERO:
         dir = _keyboard_dir()
@@ -282,7 +314,6 @@ func _on_step_finished() -> void:
             return
     if hero != null:
         hero.set_walking(false)
-
 
 func _spawn_dust(pos: Vector2) -> void:
     if state != State.EXPLORE:
