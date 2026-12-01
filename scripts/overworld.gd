@@ -5,6 +5,7 @@ extends Node2D
 const MapView = preload("res://scripts/map_view.gd")
 const HeroSprite = preload("res://scripts/hero_sprite.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")
+const VirtualJoystick = preload("res://scripts/virtual_joystick.gd")
 const BattleScene = preload("res://scenes/Battle.tscn")
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
@@ -12,7 +13,7 @@ const UpdatePanel = preload("res://scripts/update_panel.gd")
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
 # Zoom caméra : plus éloigné pour voir plus de la carte.
-const CAMERA_ZOOM := 3.5
+const CAMERA_ZOOM := 2.75
 const ENCOUNTER_CHANCE := 0.24
 const GOAL_WINS := 6
 const XP_BASE := 10
@@ -83,7 +84,7 @@ var hero
 var camera: Camera2D
 var hud_layer: CanvasLayer
 var touch_layer: CanvasLayer
-var dpad: Control
+var joystick: Control
 var battle_layer: CanvasLayer
 var battle
 
@@ -198,7 +199,10 @@ func _is_walkable(cell: Vector2i) -> bool:
 
 func _process(delta: float) -> void:
     _enforce_camera_zoom()
-    if update_panel != null and update_panel.blocks_gameplay():
+    var gameplay_blocked := update_panel != null and update_panel.blocks_gameplay()
+    if touch_layer != null:
+        touch_layer.visible = not gameplay_blocked and state == State.EXPLORE
+    if gameplay_blocked:
         return
     if state != State.EXPLORE:
         return
@@ -244,7 +248,7 @@ func _try_step(dir: Vector2i) -> void:
     var target := hero_cell + dir
     if not _is_walkable(target):
         hero.bump(dir)
-        step_cooldown = 0.16
+        step_cooldown = 0.12
         return
     hero_cell = target
     moving = true
@@ -391,7 +395,7 @@ func _on_battle_finished(result: Dictionary) -> void:
     if state != State.BATTLE:
         return
     state = State.EXPLORE
-    step_cooldown = 0.35
+    step_cooldown = 0.2
     hp = clampi(int(result.get("hp", hp)), 0, _max_hp())
     if bool(result.get("won", false)):
         wins += 1
@@ -466,7 +470,7 @@ func _build_hud() -> void:
     root.add_child(hint)
     var hint_label := Label.new()
     if _touch_device():
-        hint_label.text = "Boutons tactiles\nen bas à gauche"
+        hint_label.text = "Joystick tactile\nen bas à gauche"
     else:
         hint_label.text = "Flèches / ZQSD\npour se déplacer"
     hint_label.add_theme_font_size_override("font_size", 15)
@@ -525,77 +529,42 @@ func _build_touch_controls(force: bool = false) -> void:
     if touch_layer != null:
         touch_layer.queue_free()
         touch_layer = null
-        dpad = null
+        joystick = null
     if not force and not _touch_device():
         return
     touch_layer = CanvasLayer.new()
     touch_layer.name = "TouchControls"
-    touch_layer.layer = 3
+    touch_layer.layer = 1
     add_child(touch_layer)
 
-    dpad = Control.new()
-    dpad.name = "Dpad"
-    dpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _place(dpad, 0, 1, 0, 1, 24, -282, 240, -56)
-    touch_layer.add_child(dpad)
-
-    var grid := GridContainer.new()
-    grid.name = "Grid"
-    grid.columns = 3
-    grid.add_theme_constant_override("h_separation", 8)
-    grid.add_theme_constant_override("v_separation", 8)
-    grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    dpad.add_child(grid)
-
-    var names := {"up": "Haut", "down": "Bas", "left": "Gauche", "right": "Droite"}
-    var slots := [
-        ["", "", Vector2i.ZERO], ["▲", "up", Vector2i.UP], ["", "", Vector2i.ZERO],
-        ["◀", "left", Vector2i.LEFT], ["", "", Vector2i.ZERO], ["▶", "right", Vector2i.RIGHT],
-        ["", "", Vector2i.ZERO], ["▼", "down", Vector2i.DOWN], ["", "", Vector2i.ZERO],
-    ]
-    for entry in slots:
-        var glyph: String = entry[0]
-        var key: String = entry[1]
-        var dir: Vector2i = entry[2]
-        if dir == Vector2i.ZERO:
-            var spacer := Control.new()
-            spacer.custom_minimum_size = Vector2(64, 64)
-            spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-            grid.add_child(spacer)
-            continue
-        var button := Button.new()
-        button.name = "Dir%s" % names[key]
-        button.text = glyph
-        button.custom_minimum_size = Vector2(64, 64)
-        button.focus_mode = Control.FOCUS_NONE
-        button.mouse_filter = Control.MOUSE_FILTER_STOP
-        button.add_theme_font_size_override("font_size", 26)
-        button.add_theme_color_override("font_color", Color("#fff8e7"))
-        button.add_theme_color_override("font_hover_color", Color("#fff8e7"))
-        button.add_theme_color_override("font_pressed_color", Color("#fff8e7"))
-        button.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
-        button.add_theme_constant_override("outline_size", 3)
-        button.add_theme_stylebox_override("normal", UiTheme.touch_button_style(0.28))
-        button.add_theme_stylebox_override("hover", UiTheme.touch_button_style(0.34))
-        button.add_theme_stylebox_override("pressed", UiTheme.touch_button_style(0.5))
-        button.add_theme_stylebox_override("disabled", UiTheme.touch_button_style(0.2))
-        button.button_down.connect(_on_dir_pressed.bind(dir))
-        button.button_up.connect(_on_dir_released.bind(dir))
-        grid.add_child(button)
+    joystick = VirtualJoystick.new()
+    var visual_side := joystick.base_radius * 2.0
+    var hit_padding := 18.0
+    var side := visual_side + hit_padding * 2.0
+    var margin := 18.0
+    joystick.anchor_left = 0.0
+    joystick.anchor_top = 1.0
+    joystick.anchor_right = 0.0
+    joystick.anchor_bottom = 1.0
+    joystick.offset_left = margin
+    joystick.offset_top = -(side + margin)
+    joystick.offset_right = margin + side
+    joystick.offset_bottom = -margin
+    joystick.direction_changed.connect(_on_joystick_direction_changed)
+    touch_layer.add_child(joystick)
 
 
-func _on_dir_pressed(dir: Vector2i) -> void:
+func _on_joystick_direction_changed(dir: Vector2i) -> void:
     if state != State.EXPLORE:
+        if dir == Vector2i.ZERO:
+            held_dir = Vector2i.ZERO
         return
     held_dir = dir
-    step_cooldown = 0.0
-
-
-func _on_dir_released(dir: Vector2i) -> void:
-    if held_dir == dir:
-        held_dir = Vector2i.ZERO
-
+    if dir != Vector2i.ZERO:
+        step_cooldown = 0.0
+        if hero != null and is_instance_valid(hero):
+            facing = dir
+            hero.set_facing(dir)
 
 func _show_ending() -> void:
     state = State.ENDING
@@ -810,20 +779,21 @@ func _on_update_download_finished(ok: bool, message: String) -> void:
 
 func _on_update_quit_requested() -> void:
     if update_service != null and update_service.has_pending_restart():
-        var pack_path := ProjectSettings.globalize_path(update_service.PENDING_PACK)
-        if not ProjectSettings.load_resource_pack(pack_path, true):
-            _toast("Impossible de charger la mise à jour. Relance l'application.")
-            return
         var boot := get_node_or_null("/root/UpdateBootstrap")
         if boot != null and boot.has_method("clear_attempts"):
             boot.clear_attempts()
-        # Le pack est chargé en mémoire : recharger la scène suffit pour appliquer
-        # les nouvelles ressources sans fermer l'application (important sur Android).
-        get_tree().call_deferred("reload_current_scene")
+        # Laisser UpdateBootstrap charger le PCK au prochain démarrage à froid.
+        # Un reload en mémoire ne remplace pas les scripts GDScript déjà en cache.
+        _quit_for_restart()
         return
-    # Pas de pack en attente : vraie relance/fermeture.
-    if not OS.has_feature("android") and not OS.has_feature("web"):
-        OS.set_restart_on_exit(true, OS.get_cmdline_user_args())
+    _quit_for_restart()
+
+
+func _quit_for_restart() -> void:
+    if OS.has_feature("android") or OS.has_feature("web"):
+        get_tree().quit()
+        return
+    OS.set_restart_on_exit(true, OS.get_cmdline_user_args())
     get_tree().quit()
 
 

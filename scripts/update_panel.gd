@@ -306,10 +306,11 @@ func show_downloaded(remote: Dictionary) -> void:
 	eyebrow.text = "MISE À JOUR"
 	title.text = "MISE À JOUR PRÊTE"
 	notes_label.text = "La mise à jour sera appliquée au prochain lancement."
-	status_label.text = "Relance le jeu quand tu veux."
 	progress.visible = true
 	progress.value = 100
-	primary_button.text = "RELANCER MAINTENANT"
+	var restart_label := _restart_action_label()
+	status_label.text = "Ferme puis rouvre le jeu pour appliquer la mise à jour." if OS.has_feature("android") else "Relance le jeu quand tu veux."
+	primary_button.text = restart_label
 	primary_button.visible = true
 	primary_button.disabled = false
 	check_button.visible = false
@@ -324,10 +325,10 @@ func show_pending(remote: Dictionary, installed: String) -> void:
 	title.text = "MISE À JOUR PRÊTE"
 	info_label.text = installed
 	notes_label.text = "Un pack build %d est prêt à être appliqué." % int(remote.get("build", 0))
-	status_label.text = "Relance le jeu pour l'appliquer."
 	progress.visible = true
 	progress.value = 100
-	primary_button.text = "RELANCER MAINTENANT"
+	status_label.text = "Ferme puis rouvre le jeu pour appliquer la mise à jour." if OS.has_feature("android") else "Relance le jeu pour l'appliquer."
+	primary_button.text = _restart_action_label()
 	primary_button.visible = true
 	primary_button.disabled = false
 	check_button.visible = false
@@ -335,6 +336,12 @@ func show_pending(remote: Dictionary, installed: String) -> void:
 
 
 # ---------------------------------------------------------------- helpers
+
+func _restart_action_label() -> String:
+	if OS.has_feature("android"):
+		return "FERMER POUR APPLIQUER"
+	return "RELANCER MAINTENANT"
+
 
 func _remote_line(remote: Dictionary) -> String:
 	var ver := str(remote.get("version", ""))

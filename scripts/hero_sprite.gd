@@ -16,13 +16,13 @@ const DIRECTIONS := {
 }
 const WALK_FRAMES := [1, 2, 3, 2]
 
-const WALK_FRAME_TIME := 0.06
+const WALK_FRAME_TIME := 0.055
 const IDLE_BOB_SPEED := 1.8
 const IDLE_BOB_AMOUNT := 0.35
 const WALK_BOB_SPEED := 26.2
-const WALK_BOB_AMOUNT := 0.9
-const WALK_SWAY_AMOUNT := 0.02
-const LEAN_AMOUNT := 0.04
+const WALK_BOB_AMOUNT := 1.15
+const WALK_SWAY_AMOUNT := 0.035
+const LEAN_AMOUNT := 0.055
 
 var _direction: Vector2 = Vector2.DOWN
 var _moving := false
