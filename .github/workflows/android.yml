@@ -91,11 +91,6 @@ jobs:
           sha = os.environ["GITHUB_SHA"][:7]
           message = subprocess.check_output(["git", "log", "-1", "--pretty=%s"], text=True).strip()
           built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-          info = {"build": build, "sha": sha, "built_at": built_at, "message": message}
-          with open("build_info.json", "w", encoding="utf-8") as handle:
-              json.dump(info, handle, ensure_ascii=False, indent=2)
-              handle.write("\n")
-
           preset = "export_presets.cfg"
           with open(preset, encoding="utf-8") as handle:
               text = handle.read()
@@ -103,6 +98,10 @@ jobs:
           if match is None:
               raise SystemExit("version/name introuvable")
           game_version = match.group(1)
+          info = {"version": game_version, "build": build, "sha": sha, "built_at": built_at, "message": message}
+          with open("build_info.json", "w", encoding="utf-8") as handle:
+              json.dump(info, handle, ensure_ascii=False, indent=2)
+              handle.write("\n")
           text = re.sub(r"(?m)^version/code=.*$", f"version/code={build}", text)
           text = re.sub(r"(?m)^version/name=.*$", f'version/name="{game_version}+{build}"', text)
           print(f"versionName={game_version}+{build}")

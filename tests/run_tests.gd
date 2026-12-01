@@ -4,7 +4,10 @@ extends SceneTree
 
 const Model = preload("res://scripts/battle_model.gd")
 const MapView = preload("res://scripts/map_view.gd")
+const UpdateService = preload("res://scripts/update_service.gd")
+const UpdatePanel = preload("res://scripts/update_panel.gd")
 const MainScene = preload("res://scenes/Main.tscn")
+const BootScene = preload("res://scenes/Boot.tscn")
 const BattleScene = preload("res://scenes/Battle.tscn")
 
 var failures := 0
@@ -17,6 +20,7 @@ func _initialize() -> void:
 
 func _run() -> void:
     _test_battle_model()
+    _test_updater()
     await _test_world()
     await _test_battle_scene()
     if failures == 0:
@@ -165,12 +169,30 @@ func _test_world() -> void:
     check(world.map_view.get_node_or_null("GroundLayer") is TileMapLayer, "GroundLayer TileMapLayer présent")
     check(world.map_view.get_node_or_null("WaterLayer") is TileMapLayer, "WaterLayer TileMapLayer présent")
     check(world.map_view.get_node_or_null("TreeTopLayer") is TileMapLayer, "TreeTopLayer TileMapLayer présent")
+    check(not world.map_view.get_node("GroundLayer").collision_enabled, "collision TileMapLayer désactivée pour perf")
     check(world.hero.sprite.hframes == 8 and world.hero.sprite.vframes == 4, "spritesheet héros 8x4 chargée")
     check(world._biome_at(Vector2i(38, 8)) == "shore", "biome rivage détecté près de l'eau")
     check(world._biome_at(Vector2i(9, 9)) == "meadow", "biome prairie détecté au départ")
+    check(world.update_service != null and world.update_service.http.use_threads, "HTTPRequest updater multithreadé")
+    check(world.version_label != null, "badge de version présent dans le HUD")
 
     world.queue_free()
     await process_frame
+
+
+func _test_updater() -> void:
+    check(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/Boot.tscn", "Boot.tscn défini comme scène principale")
+    check(BootScene != null, "Boot.tscn préchargeable sans erreur")
+    var boot := root.get_node_or_null("UpdateBootstrap")
+    check(boot != null and boot.has_method("ensure_pack_applied"), "autoload UpdateBootstrap prêt")
+    var parsed := UpdateService.parse_manifest('{"build": 42, "version": "0.8.1", "engine": "4.7.2", "pck_url": "https://example.com/a.pck", "pck_size": 100}')
+    check(int(parsed.get("build", 0)) == 42 and str(parsed.get("version", "")) == "0.8.1", "manifeste MAJ parsé")
+    check(UpdateService.is_newer(42, 41) and not UpdateService.is_newer(42, 42), "comparaison build MAJ")
+    var panel := UpdatePanel.new()
+    root.add_child(panel)
+    panel.show_available(parsed, "Build 41", false)
+    check(panel.primary_button.visible and panel.primary_button.text == "TÉLÉCHARGER L'APK", "bouton APK affiché si PCK incompatible")
+    panel.queue_free()
 
 
 func _test_battle_scene() -> void:

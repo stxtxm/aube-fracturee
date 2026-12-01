@@ -2,6 +2,7 @@ extends Control
 
 signal check_requested
 signal download_requested
+signal apk_download_requested
 signal quit_requested
 signal panel_closed
 
@@ -260,6 +261,7 @@ func show_available(remote: Dictionary, installed: String, compatible: bool) -> 
 	if compatible:
 		state = "available"
 		notes_label.text = _remote_message(remote)
+		status_label.text = "Mise à jour prête à être téléchargée."
 		var size_mb := float(int(remote.get("pck_size", 0))) / 1048576.0
 		var label := "TÉLÉCHARGER LA MISE À JOUR"
 		if size_mb >= 0.1:
@@ -269,9 +271,11 @@ func show_available(remote: Dictionary, installed: String, compatible: bool) -> 
 		primary_button.disabled = false
 	else:
 		state = "incompatible"
-		notes_label.text = "Cette mise à jour nécessite l'APK complet."
-		status_label.text = "Télécharge le nouvel APK depuis la publication."
-		primary_button.visible = false
+		notes_label.text = "Cette mise à jour nécessite l'APK complet.\n" + _remote_message(remote)
+		status_label.text = "Moteur différent : télécharge et installe le nouvel APK."
+		primary_button.text = "TÉLÉCHARGER L'APK"
+		primary_button.visible = true
+		primary_button.disabled = false
 
 
 func show_downloading(remote: Dictionary) -> void:
@@ -372,6 +376,8 @@ func _on_primary() -> void:
 	match state:
 		"available":
 			download_requested.emit()
+		"incompatible":
+			apk_download_requested.emit()
 		"downloaded":
 			quit_requested.emit()
 		_:

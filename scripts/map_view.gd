@@ -61,6 +61,11 @@ var _glow_nodes: Array[Sprite2D] = []
 var _glow_time := 0.0
 var _glow_tex: GradientTexture2D
 var _glow_mat: CanvasItemMaterial
+var _butterflies: Array[Dictionary] = []
+var _butterfly_canvas: Node2D
+
+static var _water_shader: Shader
+static var _sway_shader: Shader
 
 
 static func tile_from_char(ch: String) -> int:
@@ -121,16 +126,20 @@ func trigger_grass_rustle(cell: Vector2i) -> void:
 	p.emitting = true
 
 
+func set_motes_center(world_pos: Vector2) -> void:
+	if _motes != null and is_instance_valid(_motes):
+		_motes.position = world_pos
+
+
 func _process(delta: float) -> void:
-	if _glow_nodes.is_empty():
-		set_process(false)
-		return
 	_glow_time += delta
 	var pulse := 0.86 + 0.14 * sin(_glow_time * 2.6)
 	for g: Sprite2D in _glow_nodes:
 		if is_instance_valid(g):
 			g.modulate.a = 0.34 * pulse
 			g.scale = Vector2.ONE * (0.95 + 0.08 * pulse)
+	if _butterfly_canvas != null and not _butterflies.is_empty():
+		_butterfly_canvas.queue_redraw()
 
 
 func _clear_layers() -> void:
@@ -138,72 +147,63 @@ func _clear_layers() -> void:
 		child.queue_free()
 	_rustle_pool.clear()
 	_glow_nodes.clear()
+	_butterflies.clear()
+	_butterfly_canvas = null
 	_motes = null
+
+
+func _configure_layer(layer: TileMapLayer, layer_name: String, ts: TileSet, z: int) -> void:
+	layer.name = layer_name
+	layer.tile_set = ts
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	layer.collision_enabled = false
+	layer.navigation_enabled = false
+	layer.z_index = z
+	add_child(layer)
 
 
 func _build_layers() -> void:
 	var world_ts := _create_world_tileset()
 	var tree_ts := _create_tree_tileset()
 
+	if _water_shader == null:
+		_water_shader = Shader.new()
+		_water_shader.code = WATER_FRAG_SHADER
+	if _sway_shader == null:
+		_sway_shader = Shader.new()
+		_sway_shader.code = SWAY_SHADER_CODE
+
 	_ground_layer = TileMapLayer.new()
-	_ground_layer.name = "GroundLayer"
-	_ground_layer.tile_set = world_ts
-	_ground_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_ground_layer.z_index = -2
-	add_child(_ground_layer)
+	_configure_layer(_ground_layer, "GroundLayer", world_ts, -2)
 
 	_water_layer = TileMapLayer.new()
-	_water_layer.name = "WaterLayer"
-	_water_layer.tile_set = world_ts
-	_water_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_water_layer.z_index = -1
+	_configure_layer(_water_layer, "WaterLayer", world_ts, -1)
 	var water_mat := ShaderMaterial.new()
-	var water_shader := Shader.new()
-	water_shader.code = WATER_FRAG_SHADER
-	water_mat.shader = water_shader
+	water_mat.shader = _water_shader
 	water_mat.set_shader_parameter("frame_step_v", float(TILE) / float(TILESET_TEX.get_height()))
 	_water_layer.material = water_mat
-	add_child(_water_layer)
 
 	_tall_grass_layer = TileMapLayer.new()
-	_tall_grass_layer.name = "TallGrassLayer"
-	_tall_grass_layer.tile_set = world_ts
-	_tall_grass_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tall_grass_layer.z_index = 0
+	_configure_layer(_tall_grass_layer, "TallGrassLayer", world_ts, 0)
 	var sway_mat := ShaderMaterial.new()
-	var sway_shader := Shader.new()
-	sway_shader.code = SWAY_SHADER_CODE
-	sway_mat.shader = sway_shader
+	sway_mat.shader = _sway_shader
 	sway_mat.set_shader_parameter("amplitude", 1.1)
 	sway_mat.set_shader_parameter("speed", 2.2)
 	_tall_grass_layer.material = sway_mat
-	add_child(_tall_grass_layer)
 
 	_tree_base_layer = TileMapLayer.new()
-	_tree_base_layer.name = "TreeBaseLayer"
-	_tree_base_layer.tile_set = tree_ts
-	_tree_base_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tree_base_layer.z_index = 0
-	add_child(_tree_base_layer)
+	_configure_layer(_tree_base_layer, "TreeBaseLayer", tree_ts, 0)
 
 	_tree_top_layer = TileMapLayer.new()
-	_tree_top_layer.name = "TreeTopLayer"
-	_tree_top_layer.tile_set = tree_ts
-	_tree_top_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tree_top_layer.z_index = 3
+	_configure_layer(_tree_top_layer, "TreeTopLayer", tree_ts, 3)
 	var tree_sway_mat := ShaderMaterial.new()
-	tree_sway_mat.shader = sway_shader
+	tree_sway_mat.shader = _sway_shader
 	tree_sway_mat.set_shader_parameter("amplitude", 0.75)
 	tree_sway_mat.set_shader_parameter("speed", 1.4)
 	_tree_top_layer.material = tree_sway_mat
-	add_child(_tree_top_layer)
 
 	_building_top_layer = TileMapLayer.new()
-	_building_top_layer.name = "BuildingTopLayer"
-	_building_top_layer.tile_set = world_ts
-	_building_top_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_building_top_layer.z_index = 3
-	add_child(_building_top_layer)
+	_configure_layer(_building_top_layer, "BuildingTopLayer", world_ts, 3)
 
 
 func _create_world_tileset() -> TileSet:
@@ -426,26 +426,59 @@ func _build_ambient_fx() -> void:
 				smoke.z_index = 4
 				add_child(smoke)
 
-	# Lucioles / pollens d'aube flottants sur la carte
-	var mw := float(map_width * TILE)
-	var mh := float(map_height * TILE)
+	# Lucioles / pollens d'aube focalisés autour du champ de vision
 	_motes = CPUParticles2D.new()
-	_motes.position = Vector2(mw * 0.5, mh * 0.5)
+	_motes.position = Vector2(float(map_width) * 0.25 * float(TILE), float(map_height) * 0.25 * float(TILE))
 	_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_motes.emission_rect_extents = Vector2(mw * 0.45, mh * 0.45)
-	_motes.amount = 36
-	_motes.lifetime = 4.5
-	_motes.preprocess = 2.0
+	_motes.emission_rect_extents = Vector2(240.0, 145.0)
+	_motes.amount = 22
+	_motes.lifetime = 3.6
+	_motes.preprocess = 1.5
 	_motes.direction = Vector2(0.6, -0.35)
 	_motes.spread = 65.0
 	_motes.gravity = Vector2(0, -1.5)
 	_motes.initial_velocity_min = 4.0
 	_motes.initial_velocity_max = 11.0
-	_motes.scale_amount_min = 1.4
-	_motes.scale_amount_max = 2.6
-	_motes.color = Color(1.0, 0.94, 0.68, 0.45)
+	_motes.scale_amount_min = 1.3
+	_motes.scale_amount_max = 2.4
+	_motes.color = Color(1.0, 0.94, 0.68, 0.48)
 	_motes.z_index = 4
 	add_child(_motes)
+
+	# Petits papillons sur les massifs de fleurs
+	var flower_colors := [Color("#fff3a8"), Color("#ffa8c8"), Color("#9cd8ff")]
+	for y in map_height:
+		for x in map_width:
+			if tile_at(Vector2i(x, y)) == Tile.FLOWER and _hash(x, y) % 4 == 0 and _butterflies.size() < 7:
+				var idx := _butterflies.size()
+				_butterflies.append({
+					"anchor": Vector2(float(x) + 0.5, float(y) + 0.4) * float(TILE),
+					"phase": float(idx) * 1.37,
+					"speed": 1.1 + float(idx % 3) * 0.25,
+					"color": flower_colors[idx % flower_colors.size()],
+				})
+	if not _butterflies.is_empty():
+		_butterfly_canvas = Node2D.new()
+		_butterfly_canvas.name = "Butterflies"
+		_butterfly_canvas.z_index = 4
+		_butterfly_canvas.draw.connect(_draw_butterflies)
+		add_child(_butterfly_canvas)
+
+
+func _draw_butterflies() -> void:
+	if _butterfly_canvas == null:
+		return
+	for b: Dictionary in _butterflies:
+		var anchor: Vector2 = b["anchor"]
+		var ph: float = float(b["phase"])
+		var sp: float = float(b["speed"])
+		var col: Color = b["color"]
+		var t := _glow_time * sp + ph
+		var pos := anchor + Vector2(sin(t * 1.7) * 18.0, cos(t * 2.3) * 10.0 - 4.0)
+		var wing := 1.2 + absf(sin(_glow_time * 13.0 + ph)) * 2.3
+		_butterfly_canvas.draw_rect(Rect2(pos + Vector2(-wing, -1.2), Vector2(wing, 2.4)), col)
+		_butterfly_canvas.draw_rect(Rect2(pos + Vector2(0.5, -1.2), Vector2(wing, 2.4)), col)
+		_butterfly_canvas.draw_rect(Rect2(pos + Vector2(-0.5, -1.5), Vector2(1.0, 3.0)), Color("#3a281c"))
 
 
 func _hash(x: int, y: int) -> int:

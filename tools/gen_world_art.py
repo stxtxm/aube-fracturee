@@ -80,9 +80,14 @@ def _draw_grass_tile(img: Image.Image, ox: int, oy: int, variant: int) -> None:
             put_px(img, ox + hx, oy + hy - 2, C_GRASS_LIGHT)
             put_px(img, ox + hx + 2, oy + hy - 1, C_GRASS_LIGHT)
     if variant == 2:
-        for dx, dy in [(-1, 0), (1, 0), (0, -1)]:
+        for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             put_px(img, ox + 10 + dx, oy + 14 + dy, C_GRASS_LIGHT)
         put_px(img, ox + 10, oy + 14, C_GRASS_DARK)
+    elif variant == 3:
+        # Petite pousse dorée / trèfle discret
+        for dx, dy in [(-1, 0), (1, 0), (0, -1)]:
+            put_px(img, ox + 21 + dx, oy + 18 + dy, rgba("#a6e374"))
+        put_px(img, ox + 21, oy + 18, C_GRASS_DARK)
 
 
 def _draw_path_base(img: Image.Image, ox: int, oy: int, variant: int) -> None:
@@ -96,13 +101,15 @@ def _draw_path_base(img: Image.Image, ox: int, oy: int, variant: int) -> None:
             else:
                 c = C_PATH_BASE
             put_px(img, ox + x, oy + y, c)
-    for i in range(4):
+    for i in range(5):
         n = hash2d(i + variant * 7, variant, 45)
         px = 5 + (n % 21)
         py = 5 + ((n >> 5) % 21)
         put_px(img, ox + px, oy + py, C_PATH_PEBBLE)
         put_px(img, ox + px + 1, oy + py, C_PATH_DARK)
         put_px(img, ox + px, oy + py - 1, C_PATH_LIGHT)
+        if i % 2 == 0:
+            put_px(img, ox + px + 1, oy + py + 1, C_PATH_RIM)
 
 
 def _edge_distance(x: int, y: int, has_n: bool, has_e: bool, has_s: bool, has_w: bool) -> float:

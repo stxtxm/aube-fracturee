@@ -79,6 +79,7 @@ var _dust_index := 0
 var update_service
 var update_panel
 var update_button: Button
+var version_label: Label
 var _startup_check_done := false
 var _intro_pending := false
 
@@ -269,6 +270,11 @@ func _process(delta: float) -> void:
         return
     if state != State.EXPLORE:
         return
+    if map_view != null and hero != null and is_instance_valid(hero):
+        map_view.set_motes_center(hero.position)
+    if camera != null and is_instance_valid(camera):
+        var look_target := Vector2(facing) * 7.0
+        camera.offset = camera.offset.lerp(look_target, clampf(delta * 5.0, 0.0, 1.0))
     if _buffer_timer > 0.0:
         _buffer_timer = maxf(0.0, _buffer_timer - delta)
         if _buffer_timer == 0.0:
@@ -633,7 +639,7 @@ func _build_atmosphere() -> void:
     add_child(atmosphere_layer)
 
     var grad := Gradient.new()
-    grad.colors = PackedColorArray([Color(1.0, 0.89, 0.62, 0.12), Color(0.16, 0.22, 0.38, 0.08)])
+    grad.colors = PackedColorArray([Color(1.0, 0.89, 0.62, 0.14), Color(0.14, 0.20, 0.36, 0.09)])
     var tex := GradientTexture2D.new()
     tex.gradient = grad
     tex.fill_from = Vector2(0.0, 0.0)
@@ -648,6 +654,26 @@ func _build_atmosphere() -> void:
     wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
     atmosphere_layer.add_child(wash)
+
+    # Rayons d'aube légers en diagonale (1 quad GPU)
+    var rays := ColorRect.new()
+    rays.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var ray_shader := Shader.new()
+    ray_shader.code = """
+shader_type canvas_item;
+void fragment() {
+	float diag = UV.x * 0.72 + UV.y * 0.42;
+	float beam = 0.5 + 0.5 * sin(diag * 18.0 - TIME * 0.35);
+	float fade = clamp(1.0 - (UV.x * 0.65 + UV.y * 0.85), 0.0, 1.0);
+	float a = pow(beam, 3.0) * fade * 0.055;
+	COLOR = vec4(1.0, 0.92, 0.68, a);
+}
+"""
+    var ray_mat := ShaderMaterial.new()
+    ray_mat.shader = ray_shader
+    rays.material = ray_mat
+    atmosphere_layer.add_child(rays)
 
 
 func _build_hud() -> void:
@@ -743,6 +769,15 @@ func _build_hud() -> void:
     update_button.focus_mode = Control.FOCUS_ALL
     update_button.pressed.connect(_on_update_button_pressed)
     top_right.add_child(update_button)
+
+    version_label = Label.new()
+    version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    version_label.add_theme_font_size_override("font_size", 12)
+    version_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.86, 0.75))
+    version_label.add_theme_color_override("font_outline_color", Color(0.08, 0.08, 0.14, 0.85))
+    version_label.add_theme_constant_override("outline_size", 3)
+    _place(version_label, 1, 0, 1, 0, -240, 82, -22, 102)
+    root.add_child(version_label)
 
     # Bannière toast centrée
     toast_panel = PanelContainer.new()
@@ -960,17 +995,37 @@ func _build_updater() -> void:
 
     update_panel.check_requested.connect(_on_update_check_requested)
     update_panel.download_requested.connect(_on_update_download_requested)
+    update_panel.apk_download_requested.connect(_on_update_apk_download_requested)
     update_panel.quit_requested.connect(_on_update_quit_requested)
+    _refresh_version_badge()
+
+
+func _refresh_version_badge() -> void:
+    if version_label == null or update_service == null:
+        return
+    var ver: String = str(update_service.current_version())
+    var build: int = int(update_service.current_build())
+    if not ver.is_empty() and build > 0:
+        version_label.text = "v%s · b%d" % [ver, build]
+    elif not ver.is_empty():
+        version_label.text = "v%s" % ver
+    elif build > 0:
+        version_label.text = "build %d" % build
+    else:
+        version_label.text = ""
 
 
 func _confirm_boot() -> void:
     var boot := get_node_or_null("/root/UpdateBootstrap")
-    if boot != null and boot.has_method("consume_failure_message"):
-        var msg := str(boot.consume_failure_message())
-        if not msg.is_empty():
-            _toast(msg)
-            if update_panel != null:
-                update_panel.show_error(msg)
+    if boot != null:
+        if boot.has_method("confirm_boot_success"):
+            boot.confirm_boot_success()
+        if boot.has_method("consume_failure_message"):
+            var msg := str(boot.consume_failure_message())
+            if not msg.is_empty():
+                _toast(msg)
+                if update_panel != null:
+                    update_panel.show_error(msg)
     if update_service != null and update_service.has_pending_restart():
         if update_panel != null:
             update_panel.show_pending(update_service.pending_info(), _installed_label())
@@ -984,7 +1039,7 @@ func _startup_update_check() -> void:
         return
     if update_service.has_pending_restart():
         return
-    update_service.check()
+    update_service.check(true)
 
 
 func _on_update_button_pressed() -> void:
@@ -997,14 +1052,14 @@ func _on_update_button_pressed() -> void:
         update_panel.show_pending(update_service.pending_info(), _installed_label())
         return
     update_panel.show_checking(_installed_label())
-    update_service.check()
+    update_service.check(false)
 
 
 func _on_update_check_requested() -> void:
     if update_service == null or update_panel == null:
         return
     update_panel.show_checking(_installed_label())
-    update_service.check()
+    update_service.check(false)
 
 
 func _on_update_check_finished(result: Dictionary) -> void:
@@ -1013,7 +1068,7 @@ func _on_update_check_finished(result: Dictionary) -> void:
     if not bool(result.get("ok", false)):
         if update_panel.is_open():
             update_panel.show_error(str(result.get("error", "Erreur inconnue.")))
-        else:
+        elif not bool(result.get("silent", false)):
             _toast(str(result.get("error", "Vérification impossible.")))
         return
 
@@ -1048,6 +1103,13 @@ func _on_update_download_requested() -> void:
     update_service.download(remote)
 
 
+func _on_update_apk_download_requested() -> void:
+    if update_service == null or update_panel == null:
+        return
+    update_service.open_apk_download(update_panel.manifest)
+    _toast("Ouverture du téléchargement APK...")
+
+
 func _on_update_download_finished(ok: bool, message: String) -> void:
     if update_panel == null or update_service == null:
         return
@@ -1073,8 +1135,8 @@ func _on_update_quit_requested() -> void:
 
 func _quit_for_restart() -> void:
     if OS.has_feature("android") or OS.has_feature("web"):
+        await get_tree().process_frame
         OS.kill(OS.get_process_id())
-        get_tree().quit()
         return
     OS.set_restart_on_exit(true, OS.get_cmdline_user_args())
     get_tree().quit()
@@ -1082,6 +1144,14 @@ func _quit_for_restart() -> void:
 
 func _installed_label() -> String:
     var build := 0
+    var ver := ""
     if update_service != null:
         build = update_service.current_build()
-    return "Build installé : %d" % build
+        ver = update_service.current_version()
+    var boot := get_node_or_null("/root/UpdateBootstrap")
+    var patch_note := ""
+    if boot != null and bool(boot.get("active_pack_applied")):
+        patch_note = " · patch actif"
+    if not ver.is_empty():
+        return "Version %s (build %d%s)" % [ver, build, patch_note]
+    return "Build installé : %d%s" % [build, patch_note]

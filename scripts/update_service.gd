@@ -25,6 +25,7 @@ var expected_sha256 := ""
 var local_info := {}
 var download_manifest: Dictionary = {}
 var _last_percent := -1
+var _silent_check := false
 
 
 func _ready() -> void:
@@ -32,6 +33,7 @@ func _ready() -> void:
 	local_info = read_build_info()
 	_ensure_dir()
 	http = HTTPRequest.new()
+	http.use_threads = true
 	http.timeout = 20.0
 	http.request_completed.connect(_on_request_completed)
 	add_child(http)
@@ -41,9 +43,14 @@ func current_build() -> int:
 	return int(local_info.get("build", 0))
 
 
-func check() -> void:
+func current_version() -> String:
+	return str(local_info.get("version", ""))
+
+
+func check(silent: bool = false) -> void:
 	if downloading or mode != "":
 		return
+	_silent_check = silent
 	mode = "check"
 	http.timeout = 20.0
 	http.download_file = ""
@@ -51,7 +58,9 @@ func check() -> void:
 	var err := http.request(url, PackedStringArray(REQUEST_HEADERS))
 	if err != OK:
 		mode = ""
-		check_finished.emit(_failure("Vérification impossible (%s)." % error_string(err)))
+		var was_silent := _silent_check
+		_silent_check = false
+		check_finished.emit(_failure("Vérification impossible (%s)." % error_string(err), was_silent))
 
 
 func download(remote: Dictionary) -> void:
@@ -108,18 +117,21 @@ func _on_request_completed(
 ) -> void:
 	if mode == "check":
 		mode = ""
+		var was_silent := _silent_check
+		_silent_check = false
 		if result != HTTPRequest.RESULT_SUCCESS:
-			check_finished.emit(_failure("Vérification impossible (%s)." % _http_result_text(result)))
+			check_finished.emit(_failure("Vérification impossible (%s)." % _http_result_text(result), was_silent))
 			return
 		if response_code != 200:
-			check_finished.emit(_failure("Publication injoignable (HTTP %d)." % response_code))
+			check_finished.emit(_failure("Publication injoignable (HTTP %d)." % response_code, was_silent))
 			return
 		var remote := parse_manifest(body.get_string_from_utf8())
 		if remote.is_empty():
-			check_finished.emit(_failure("Fichier de version illisible."))
+			check_finished.emit(_failure("Fichier de version illisible.", was_silent))
 			return
 		check_finished.emit({
 			"ok": true,
+			"silent": was_silent,
 			"available": is_newer(int(remote.get("build", 0)), current_build()),
 			"error": "",
 			"manifest": remote,
@@ -180,7 +192,14 @@ func pending_build() -> int:
 
 
 func has_pending_restart() -> bool:
-	return pending_build() > current_build()
+	return FileAccess.file_exists(PENDING_PACK) and _file_size(PENDING_PACK) > 0 and pending_build() > current_build()
+
+
+func open_apk_download(remote: Dictionary = {}) -> void:
+	var url := str(remote.get("apk_url", APK_URL))
+	if url.is_empty():
+		url = APK_URL
+	OS.shell_open(url)
 
 
 func clear_pending() -> void:
@@ -217,6 +236,7 @@ static func _http_result_text(result: int) -> String:
 
 static func read_build_info() -> Dictionary:
 	var fallback := {
+		"version": "",
 		"build": 0,
 		"sha": "dev",
 		"built_at": "",
@@ -232,6 +252,7 @@ static func read_build_info() -> Dictionary:
 	if typeof(build_value) == TYPE_INT or typeof(build_value) == TYPE_FLOAT:
 		build = int(build_value)
 	return {
+		"version": str(parsed.get("version", "")),
 		"build": maxi(build, 0),
 		"sha": str(parsed.get("sha", "dev")),
 		"built_at": str(parsed.get("built_at", "")),
@@ -288,9 +309,10 @@ static func file_sha256(path: String) -> String:
 
 # ---------------------------------------------------------------- fichiers
 
-func _failure(message: String) -> Dictionary:
+func _failure(message: String, silent: bool = false) -> Dictionary:
 	return {
 		"ok": false,
+		"silent": silent,
 		"available": false,
 		"error": message,
 		"manifest": {},
@@ -321,6 +343,8 @@ func _write_pending_meta() -> void:
 		"build": int(download_manifest.get("build", 0)),
 		"version": str(download_manifest.get("version", "")),
 		"sha": str(download_manifest.get("sha", "")),
+		"engine": str(download_manifest.get("engine", "")),
+		"pck_sha256": expected_sha256,
 		"message": str(download_manifest.get("message", "")),
 		"installed_at": Time.get_datetime_string_from_system(true),
 	}

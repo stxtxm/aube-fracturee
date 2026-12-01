@@ -43,6 +43,8 @@ var _foe_shadow: Polygon2D
 var _hero_sprite: Sprite2D
 var _foe_sprite: Sprite2D
 var _vfx_sprite: Sprite2D
+var _hit_burst: CPUParticles2D
+var _ambient_motes: CPUParticles2D
 
 var _foe_panel: PanelContainer
 var _foe_name: Label
@@ -84,6 +86,7 @@ func setup(data: Dictionary) -> void:
     _apply_assets()
     _refresh(false)
     _layout_stage()
+    _play_intro_anim()
     busy = false
     _set_buttons(true)
     _set_message("Un %s sauvage apparaît !" % model.foe_name)
@@ -146,6 +149,37 @@ func _build_ui() -> void:
     _vfx_sprite.scale = Vector2(3.2, 3.2)
     _vfx_sprite.visible = false
     _stage.add_child(_vfx_sprite)
+
+    _hit_burst = CPUParticles2D.new()
+    _hit_burst.emitting = false
+    _hit_burst.one_shot = true
+    _hit_burst.explosiveness = 0.95
+    _hit_burst.amount = 14
+    _hit_burst.lifetime = 0.36
+    _hit_burst.spread = 180.0
+    _hit_burst.gravity = Vector2(0, 140)
+    _hit_burst.initial_velocity_min = 65.0
+    _hit_burst.initial_velocity_max = 155.0
+    _hit_burst.scale_amount_min = 3.5
+    _hit_burst.scale_amount_max = 6.5
+    _stage.add_child(_hit_burst)
+
+    _ambient_motes = CPUParticles2D.new()
+    _ambient_motes.position = Vector2(640, 260)
+    _ambient_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+    _ambient_motes.emission_rect_extents = Vector2(560, 180)
+    _ambient_motes.amount = 16
+    _ambient_motes.lifetime = 4.2
+    _ambient_motes.preprocess = 1.5
+    _ambient_motes.direction = Vector2(0.5, -0.3)
+    _ambient_motes.spread = 45.0
+    _ambient_motes.gravity = Vector2(0, -4)
+    _ambient_motes.initial_velocity_min = 10.0
+    _ambient_motes.initial_velocity_max = 22.0
+    _ambient_motes.scale_amount_min = 2.5
+    _ambient_motes.scale_amount_max = 4.5
+    _ambient_motes.color = Color(1.0, 0.94, 0.72, 0.35)
+    _stage.add_child(_ambient_motes)
 
     # Panneau ennemi haut-gauche
     _foe_panel = PanelContainer.new()
@@ -454,6 +488,9 @@ func _hero_base_pos() -> Vector2:
 
 
 func _layout_stage() -> void:
+    if _ambient_motes != null and size.x > 10.0:
+        _ambient_motes.position = Vector2(size.x * 0.5, size.y * 0.38)
+        _ambient_motes.emission_rect_extents = Vector2(size.x * 0.45, size.y * 0.28)
     _update_actors()
 
 
@@ -468,6 +505,8 @@ func _update_actors() -> void:
     var foe_pos := _foe_base_pos() + _foe_anim_offset + shake_vec
     _foe_sprite.position = foe_pos + Vector2(0.0, foe_idle_y)
     _foe_shadow.position = _foe_base_pos() + Vector2(_foe_anim_offset.x, 68.0) + shake_vec
+    var foe_sh := 1.0 - foe_idle_y * 0.015
+    _foe_shadow.scale = Vector2(foe_sh, foe_sh)
     if _foe_frame_override >= 0:
         _foe_sprite.frame = _foe_frame_override
     else:
@@ -477,10 +516,40 @@ func _update_actors() -> void:
     var hero_pos := _hero_base_pos() + _hero_anim_offset + shake_vec
     _hero_sprite.position = hero_pos + Vector2(0.0, hero_idle_y)
     _hero_shadow.position = _hero_base_pos() + Vector2(_hero_anim_offset.x, 62.0) + shake_vec
+    var hero_sh := 1.0 - hero_idle_y * 0.015
+    _hero_shadow.scale = Vector2(hero_sh, hero_sh)
     if _hero_pose_override >= 0:
         _hero_sprite.frame = _hero_pose_override
     else:
         _hero_sprite.frame = 0 if int(floor(_time * 2.2)) % 2 == 0 else 1
+
+
+func _play_intro_anim() -> void:
+    if DisplayServer.get_name() == "headless":
+        return
+    _hero_anim_offset = Vector2(90.0, 0.0)
+    _foe_anim_offset = Vector2(-90.0, 0.0)
+    var t := create_tween()
+    t.set_parallel(true)
+    t.tween_property(self, "_hero_anim_offset:x", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+    t.tween_property(self, "_foe_anim_offset:x", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _spawn_hit_burst(pos: Vector2, col: Color) -> void:
+    if _hit_burst == null:
+        return
+    _hit_burst.position = pos
+    _hit_burst.color = col
+    _hit_burst.restart()
+    _hit_burst.emitting = true
+
+
+func _flash_bar(bar: ProgressBar, col: Color) -> void:
+    if bar == null:
+        return
+    bar.modulate = col
+    var bt := create_tween()
+    bt.tween_property(bar, "modulate", Color.WHITE, 0.22)
 
 
 func _play_hero_attack_anim(dmg: int, is_crit: bool) -> void:
@@ -494,6 +563,8 @@ func _play_hero_attack_anim(dmg: int, is_crit: bool) -> void:
         _foe_frame_override = 3
         _screen_shake = 1.0 if is_crit else 0.55
         _flash_sprite(_foe_sprite, Color(2.2, 2.0, 1.8, 1.0))
+        _flash_bar(_foe_bar, Color(1.6, 1.1, 1.0, 1.0))
+        _spawn_hit_burst(_foe_base_pos() + Vector2(0, -8), Color("#ffe45e") if is_crit else Color("#b8ecff"))
         _play_vfx(_foe_base_pos() + Vector2(0, -10), [3, 4] if is_crit else [0, 1, 2], 0.08)
         _spawn_floating_text(_foe_base_pos() + Vector2(0, -76), ("CRIT -%d" % dmg) if is_crit else ("-%d" % dmg), Color("#ffe45e") if is_crit else Color("#ff7066"))
         var knock := create_tween()
@@ -517,6 +588,8 @@ func _play_hero_heal_anim(healed: int) -> void:
     if DisplayServer.get_name() == "headless":
         return
     _hero_pose_override = 5
+    _flash_bar(_hero_bar, Color(0.9, 1.6, 1.1, 1.0))
+    _spawn_hit_burst(_hero_base_pos() + Vector2(0, -8), Color("#8cf7b2"))
     _play_vfx(_hero_base_pos() + Vector2(0, -8), [5, 6], 0.14)
     _spawn_floating_text(_hero_base_pos() + Vector2(0, -76), "+%d PV" % healed, Color("#7ef59b"))
     var t := create_tween()
@@ -534,6 +607,8 @@ func _play_foe_attack_anim(dmg: int) -> void:
         _hero_pose_override = 6
         _screen_shake = 0.65
         _flash_sprite(_hero_sprite, Color(2.0, 1.3, 1.3, 1.0))
+        _flash_bar(_hero_bar, Color(1.6, 1.0, 1.0, 1.0))
+        _spawn_hit_burst(_hero_base_pos() + Vector2(0, -6), Color("#ff6b6b"))
         _play_vfx(_hero_base_pos() + Vector2(0, -6), [7], 0.18)
         _spawn_floating_text(_hero_base_pos() + Vector2(0, -76), "-%d" % dmg, Color("#ff6b6b"))
         var knock := create_tween()
