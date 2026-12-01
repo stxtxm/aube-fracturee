@@ -90,31 +90,34 @@ func _test_world() -> void:
     root.add_child(world)
     await process_frame
     await process_frame
+    world.intro.advance()
+    await create_timer(0.42).timeout
 
     check(world.map_width == 48 and world.map_height == 36, "carte 48x36")
     check(world.hero != null, "héros présent")
     check(world.hp_bar != null, "HUD présent")
-    check(world.tile_at(Vector2i(0, 0)) == MapView.Tile.TREE, "bordure de forêt solide")
+    check(world.tile_at(Vector2i(0, 0)) == MapView.Tile.WATER, "océan en bordure de carte")
     check(world.tile_at(Vector2i(9, 9)) == MapView.Tile.PATH, "départ sur le chemin")
     check(world._is_walkable(Vector2i(9, 10)), "chemin praticable")
-    check(not world._is_walkable(Vector2i(0, 10)), "arbre infranchissable")
+    check(not world._is_walkable(Vector2i(0, 10)), "océan infranchissable")
 
     var tall := 0
-    var water := 0
+    var ocean_border := true
     for y in world.map_height:
         for x in world.map_width:
             var tile: int = world.tile_at(Vector2i(x, y))
             if tile == MapView.Tile.TALL:
                 tall += 1
-            elif tile == MapView.Tile.WATER:
-                water += 1
+            if x == 0 or y == 0 or x == world.map_width - 1 or y == world.map_height - 1:
+                ocean_border = ocean_border and tile == MapView.Tile.WATER
     check(tall >= 80, "assez d'herbes hautes (%d)" % tall)
-    check(water >= 30, "bassin présent (%d)" % water)
+    check(ocean_border, "l'océan entoure l'île")
+    check(world.tile_at(Vector2i(38, 8)) == MapView.Tile.WATER, "bassin à l'intérieur de l'île")
 
     world.hero_cell = Vector2i(2, 5)
     world.hero.position = world._cell_center(world.hero_cell)
     world._try_step(Vector2i.LEFT)
-    check(world.hero_cell == Vector2i(2, 5), "pas de traversée d'arbre")
+    check(world.hero_cell == Vector2i(2, 5), "impossible de traverser l'océan")
     for i in 6:
         world._try_step(Vector2i.LEFT)
         await create_timer(0.17).timeout

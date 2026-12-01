@@ -1,6 +1,6 @@
 extends Node2D
 
-# Carte fixe, un héros, des herbes hautes : boucle d'aventure vue du dessus.
+# Exploration de l'île, campement et combats dans les herbes hautes.
 
 const MapView = preload("res://scripts/map_view.gd")
 const HeroSprite = preload("res://scripts/hero_sprite.gd")
@@ -9,10 +9,13 @@ const VirtualJoystickScript = preload("res://scripts/virtual_joystick.gd")
 const BattleScene = preload("res://scenes/Battle.tscn")
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
+const IslandIntro = preload("res://scripts/island_intro.gd")
+const IslandMap = preload("res://scripts/island_map.gd")
 const HERO_TEX := preload("res://assets/hero_overworld.png")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
+const START_HP := 24
 # Zoom entier 3x : pixel-art parfaitement net sur mobile et desktop sans scintillement.
 const CAMERA_ZOOM := 3.0
 const ENCOUNTER_CHANCE := 0.24
@@ -22,46 +25,7 @@ const STEP_DURATION := 0.118
 const STEP_SPEED := float(TILE) / STEP_DURATION
 const INPUT_BUFFER_DURATION := 0.12
 
-enum State { EXPLORE, BATTLE, ENDING }
-
-const MAP_ROWS := [
-    "################################################",
-    "################################################",
-    "##............................................##",
-    "##............................................##",
-    "##.##.RRRRRRR.##......###.........sssssssssss.##",
-    "##.#..RRRRRRR.#.......#....**.....s~~~~~~~~~s.##",
-    "##.....HHHHH....**.........*......s~~~~~~~~~s.##",
-    "##.....HHDHH....*.................s~~~~~~~~~s.##",
-    "##.......=........................s~~~~~~~~~s.##",
-    "##..**...=......#..........##.....s~~~~~~~~~s.##",
-    "##.**...S=......#..........#......s~~~~~~~~~s.##",
-    "##.......=........................s~~~~~~~~~s.##",
-    "##.===============================s~~~~~~~~~s.##",
-    "##.===============================sssssssssss.##",
-    "##.............**...=.............=...........##",
-    "##..................=..........#..=...........##",
-    "##..................=...,,,,,,,,,.=...........##",
-    "##...,,,,,,,,,,.....=...,,,,,,,,,.=....**.....##",
-    "##...,,,,,,,,,,.##..=...,,,,,,,,,.=....*......##",
-    "##...,,,,,,,,,,.#...=.##,,,,,,,,,.=...........##",
-    "##.##,,,,,,,,,,.....=.#.,,,,,,,,,.=.##........##",
-    "##.#.,,,,,,,,,,.....=...,,,,,,,,,.=.#.........##",
-    "##...,,,,,,,,,,.....=...,,,,,,,,,.=...........##",
-    "##.......##.........=.............=...........##",
-    "##.......#..........=.........................##",
-    "##.........,,,,,,,,.=....,,,,,,,...........*..##",
-    "##.........,,,,,,,,.=....,,,,,,,....**.....*..##",
-    "##....**...,,,,,,,,.=....,,,,,,,..............##",
-    "##.........,,,,,,,,.=....,,,,,,,......##......##",
-    "##.........,,,,,,,,.=....,,,,,,,......#.......##",
-    "##.........,,,,,,,,.=....,,,,,,,..............##",
-    "##.........,,,,,,,,.=.........................##",
-    "##............................................##",
-    "##..................###.......................##",
-    "################################################",
-    "################################################",
-]
+enum State { EXPLORE, BATTLE, ENDING, CINEMATIC }
 
 var map_width := 0
 var map_height := 0
@@ -76,7 +40,6 @@ var _move_target_pos := Vector2.ZERO
 var _buffered_dir := Vector2i.ZERO
 var _buffer_timer := 0.0
 var _key_stack: Array[Vector2i] = []
-var _last_sign_toast_ms := -10000
 var state := State.EXPLORE
 
 var level := 1
@@ -97,6 +60,7 @@ var touch_layer: CanvasLayer
 var joystick: Control
 var battle_layer: CanvasLayer
 var battle
+var intro: IslandIntro
 
 var hp_bar: ProgressBar
 var xp_bar: ProgressBar
@@ -116,12 +80,14 @@ var update_service
 var update_panel
 var update_button: Button
 var _startup_check_done := false
+var _intro_pending := false
 
 
 func _ready() -> void:
     rng.randomize()
     _parse_map()
     game_theme = UiTheme.build()
+    _build_ocean_backdrop()
 
     map_view = MapView.new()
     map_view.name = "MapView"
@@ -136,7 +102,7 @@ func _ready() -> void:
     add_child(hero)
     hero.set_facing(facing)
     hero.footstep.connect(_spawn_dust)
-    hp = _max_hp()
+    hp = START_HP
 
     camera = Camera2D.new()
     camera.name = "Camera"
@@ -156,25 +122,63 @@ func _ready() -> void:
     _build_hud()
     _build_touch_controls()
     _build_updater()
+    intro = IslandIntro.new()
+    intro.name = "IslandIntro"
+    add_child(intro)
+    intro.setup(camera)
+    intro.scene_changed.connect(_set_cinematic)
+    update_panel.panel_closed.connect(_begin_intro)
     _update_hud(false)
-    _toast("Herbes hautes : des créatures rôdent...")
+    _intro_pending = true
+    _set_cinematic(true)
     _confirm_boot()
+    _begin_intro.call_deferred()
     call_deferred("_startup_update_check")
 
 
-func _draw() -> void:
+func _begin_intro() -> void:
+    if _intro_pending and not update_panel.blocks_gameplay():
+        _intro_pending = false
+        intro.start()
+
+
+func _set_cinematic(active: bool) -> void:
+    if active:
+        state = State.CINEMATIC
+        moving = false
+        held_dir = Vector2i.ZERO
+        _buffered_dir = Vector2i.ZERO
+        _buffer_timer = 0.0
+        _key_stack.clear()
+        hero.set_walking(false)
+        hud_layer.hide()
+        if touch_layer != null:
+            touch_layer.hide()
+    else:
+        state = State.EXPLORE
+        step_cooldown = 0.12
+        hud_layer.show()
+        if touch_layer != null:
+            touch_layer.show()
+
+
+func _build_ocean_backdrop() -> void:
     var margin := 320.0
-    var width := maxf(1.0, float(map_width) * float(TILE))
-    var height := maxf(1.0, float(map_height) * float(TILE))
-    draw_rect(Rect2(-margin, -margin, width + margin * 2.0, height + margin * 2.0), Color("#3b733b"))
+    var backdrop := ColorRect.new()
+    backdrop.z_index = -3
+    backdrop.color = Color("#245878")
+    backdrop.position = Vector2(-margin, -margin)
+    backdrop.size = Vector2(map_width, map_height) * TILE + Vector2.ONE * margin * 2.0
+    backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(backdrop)
 
 
 func _parse_map() -> void:
-    map_height = MAP_ROWS.size()
+    map_height = IslandMap.ROWS.size()
     tiles.clear()
     map_width = 0
     for y in map_height:
-        var row_text: String = MAP_ROWS[y]
+        var row_text: String = IslandMap.ROWS[y]
         if y == 0:
             map_width = row_text.length()
         elif row_text.length() != map_width:
@@ -222,7 +226,7 @@ func _is_walkable(cell: Vector2i) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventKey and not event.echo:
+    if state == State.EXPLORE and event is InputEventKey and not event.echo:
         var dir := _dir_from_keycode(event.keycode)
         if dir != Vector2i.ZERO:
             if event.pressed:
@@ -393,11 +397,6 @@ func _try_step(dir: Vector2i) -> void:
     facing = actual_dir
     hero.set_facing(actual_dir)
     if not _is_walkable(target):
-        if tile_at(target) == MapView.Tile.SIGN:
-            var now := Time.get_ticks_msec()
-            if now - _last_sign_toast_ms > 2500:
-                _last_sign_toast_ms = now
-                _toast("Prairie de l'Aube · Herbes hautes au sud et à l'est.")
         hero.bump(actual_dir)
         step_cooldown = 0.11
         return
@@ -417,10 +416,16 @@ func _on_step_finished() -> void:
         if hero != null:
             hero.set_walking(false)
         return
+    var can_encounter := intro.phase == IslandIntro.Phase.COMPLETE
+    if not can_encounter and intro.on_step(hero_cell):
+        _rest_at_camp(false)
+        return
+    if can_encounter and hero_cell == IslandIntro.CAMP_CELL:
+        _rest_at_camp()
     if _is_tall_grass(hero_cell):
         if map_view != null:
             map_view.trigger_grass_rustle(hero_cell)
-        if rng.randf() < ENCOUNTER_CHANCE:
+        if can_encounter and rng.randf() < ENCOUNTER_CHANCE:
             _start_battle()
             return
     if wins >= GOAL_WINS:
@@ -433,6 +438,15 @@ func _on_step_finished() -> void:
             return
     if hero != null:
         hero.set_walking(false)
+
+
+func _rest_at_camp(announce: bool = true) -> void:
+    if hp >= _max_hp():
+        return
+    hp = _max_hp()
+    _update_hud()
+    if announce:
+        _toast("Repos au feu. PV restaurés.")
 
 
 func _build_dust_pool() -> void:
@@ -600,12 +614,12 @@ func _on_battle_finished(result: Dictionary) -> void:
             _show_ending()
     elif bool(result.get("lost", false)):
         hp = _max_hp()
-        hero_cell = START_CELL
-        hero.position = _cell_center(START_CELL)
+        hero_cell = IslandIntro.CAMP_CELL
+        hero.position = _cell_center(hero_cell)
         hero.set_in_tall_grass(false)
         if camera != null:
             camera.reset_smoothing()
-        _toast("Kael se réveille au village.")
+        _toast("Kael reprend ses esprits au camp.")
         _update_hud()
     else:
         _toast("Kael s'échappe.")
@@ -717,7 +731,7 @@ func _build_hud() -> void:
     if _touch_device():
         hint_label.text = "Joystick en bas à gauche"
     else:
-        hint_label.text = "Flèches / ZQSD"
+        hint_label.text = "Flèches / ZQSD / WASD"
     hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     hint_label.add_theme_font_size_override("font_size", 14)
     hint_label.add_theme_color_override("font_color", UiTheme.INK_SOFT)
@@ -867,14 +881,14 @@ func _show_ending() -> void:
     panel.add_child(box)
 
     var title := Label.new()
-    title.text = "L'aube est apaisée"
+    title.text = "Le camp est sûr"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 34)
     title.add_theme_color_override("font_color", Color("#7a4a1f"))
     box.add_child(title)
 
     var body := Label.new()
-    body.text = "Kael a repoussé %d créatures.\nLes herbes hautes murmurent à nouveau.\n\nNiveau atteint : %d" % [wins, level]
+    body.text = "Kael a repoussé %d créatures.\nCette nuit, il pourra dormir près du feu.\n\nNiveau atteint : %d" % [wins, level]
     body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     body.add_theme_font_size_override("font_size", 20)
     box.add_child(body)
@@ -896,7 +910,7 @@ func _restart() -> void:
     xp = 0
     xp_needed = XP_BASE
     wins = 0
-    hp = _max_hp()
+    hp = START_HP
     hero_cell = START_CELL
     hero.position = _cell_center(START_CELL)
     hero.set_in_tall_grass(false)
@@ -905,11 +919,10 @@ func _restart() -> void:
     facing = Vector2i.DOWN
     hero.set_facing(facing)
     step_cooldown = 0.2
-    if touch_layer != null:
-        touch_layer.visible = true
-    state = State.EXPLORE
     _update_hud(false)
-    _toast("Une nouvelle aube se lève.")
+    _intro_pending = true
+    _set_cinematic(true)
+    _begin_intro()
 
 
 func _place(control: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, orr: float, ob: float) -> void:

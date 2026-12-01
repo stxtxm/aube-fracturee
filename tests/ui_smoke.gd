@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Parcours de jeu headless : déplacement, combat, épilogue, redémarrage.
+# Parcours de jeu headless : tutoriel de survie, déplacement, combat et redémarrage.
 
 const MainScene = preload("res://scenes/Main.tscn")
 
@@ -21,12 +21,49 @@ func check(condition: bool, label: String) -> void:
     printerr("  FAIL " + label)
 
 
+func _walk(world, direction: Vector2i, steps: int) -> void:
+    for _step in steps:
+        world._try_step(direction)
+        await create_timer(world.STEP_DURATION + 0.05).timeout
+
+
+func _play_intro(world) -> void:
+    check(world.state == world.State.CINEMATIC, "la cinématique de réveil s’ouvre au lancement")
+    check(world.hp == 24 and world._max_hp() == 36, "Kael commence blessé par le naufrage")
+    world._build_touch_controls(true)
+    world._set_cinematic(true)
+    check(world.touch_layer != null and not world.touch_layer.visible, "les contrôles tactiles sont masqués pendant le réveil")
+    world._try_step(Vector2i.LEFT)
+    check(world.hero_cell == Vector2i(9, 9) and not world.moving, "Kael reste immobile pendant le réveil")
+    world.intro.advance()
+    await create_timer(0.45).timeout
+    check(world.state == world.State.EXPLORE and world.intro.phase == world.intro.Phase.WOOD, "le réveil rend la main et demande de ramasser du bois")
+    check(world.touch_layer.visible, "les contrôles tactiles reviennent après le réveil")
+
+    await _walk(world, Vector2i.LEFT, 3)
+    check(world.hero_cell == Vector2i(6, 9) and world.intro.phase == world.intro.Phase.CAMP, "le bois ramassé débloque le camp")
+    await _walk(world, Vector2i.RIGHT, 3)
+    await _walk(world, Vector2i.DOWN, 2)
+    check(world.hero_cell == Vector2i(9, 11) and world.state == world.State.CINEMATIC, "l’arrivée au camp lance la scène du premier feu")
+    check(world.hp == world._max_hp(), "le premier feu rend tous ses PV à Kael")
+
+    world.intro.advance()
+    await create_timer(0.45).timeout
+    check(world.state == world.State.EXPLORE and world.intro.phase == world.intro.Phase.COMPLETE, "le premier feu rend l’exploration libre")
+    await _walk(world, Vector2i.UP, 1)
+    world.hp = 5
+    await _walk(world, Vector2i.DOWN, 1)
+    check(world.hp == world._max_hp() and world.state == world.State.EXPLORE, "le feu soigne Kael sans rejouer la scène")
+
+
 func _run() -> void:
     var world = MainScene.instantiate()
     root.add_child(world)
     await process_frame
     await process_frame
+    await _play_intro(world)
 
+    await _walk(world, Vector2i.UP, 2)
     var start: Vector2i = world.hero_cell
     world.held_dir = Vector2i.DOWN
     await create_timer(0.45).timeout
@@ -43,12 +80,12 @@ func _run() -> void:
     check(world.level == 2, "montée de niveau après 10 XP")
     check(world.hp == world._max_hp(), "PV restaurés après la montée")
 
-    # Défaite : retour au village avec les PV pleins.
+    # Défaite : retour au camp avec les PV pleins.
     world.hero_cell = Vector2i(20, 20)
     world.hp = 5
     world.state = 1
     world._on_battle_finished({"won": false, "lost": true, "hp": 0})
-    check(world.hero_cell == Vector2i(9, 9), "défaite : retour au départ")
+    check(world.hero_cell == Vector2i(9, 11), "défaite : retour au camp")
     check(world.hp == world._max_hp(), "défaite : PV restaurés")
 
     world.wins = 0
@@ -75,8 +112,9 @@ func _run() -> void:
     check(world.state == 2, "épilogue affiché")
     check(world.ending != null, "panneau de fin présent")
     world._restart()
-    check(world.state == 0 and world.wins == 0, "partie réinitialisée")
+    check(world.state == world.State.CINEMATIC and world.wins == 0, "rejouer relance le tutoriel avec zéro victoire")
     check(world.hero_cell == Vector2i(9, 9), "héros ramené au départ")
+    check(world.hp == 24, "Kael est de nouveau blessé au réveil")
 
     world.queue_free()
     await process_frame
