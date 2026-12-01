@@ -791,6 +791,9 @@ func _on_update_quit_requested() -> void:
 
 func _quit_for_restart() -> void:
     if OS.has_feature("android") or OS.has_feature("web"):
+        # Tuer le processus pour garantir un redémarrage à froid
+        # (le chargement du PCK pending se fait au prochain démarrage).
+        OS.kill(OS.get_process_id())
         get_tree().quit()
         return
     OS.set_restart_on_exit(true, OS.get_cmdline_user_args())

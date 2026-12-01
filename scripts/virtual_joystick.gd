@@ -63,13 +63,14 @@ func _is_active() -> bool:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			_begin_touch(event.index, event.position)
-		else:
+			if _begin_touch(event.index, event.position):
+				accept_event()
+		elif event.index == _touch_index:
 			_end_touch(event.index)
-		accept_event()
+			accept_event()
 		return
 
-	if event is InputEventScreenDrag:
+	if event is InputEventScreenDrag and event.index == _touch_index:
 		_move_touch(event.index, event.position)
 		accept_event()
 		return
@@ -78,10 +79,11 @@ func _gui_input(event: InputEvent) -> void:
 		if event.button_index != MOUSE_BUTTON_LEFT:
 			return
 		if event.pressed:
-			_begin_mouse(event.position)
-		else:
+			if _begin_mouse(event.position):
+				accept_event()
+		elif _mouse_dragging:
 			_end_mouse()
-		accept_event()
+			accept_event()
 		return
 
 	if event is InputEventMouseMotion and _mouse_dragging:
@@ -91,9 +93,10 @@ func _gui_input(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	# Capture les drags/releases hors du Control tant que le joystick est actif.
+	# En _input, event.position est en coordonnées viewport (pas local au Control).
 	if _touch_index != -1:
 		if event is InputEventScreenDrag and event.index == _touch_index:
-			_move_touch(event.index, event.position)
+			_move_touch(event.index, _to_local(event.position))
 			accept_event()
 		elif event is InputEventScreenTouch and event.index == _touch_index and not event.pressed:
 			_end_touch(event.index)
@@ -103,26 +106,26 @@ func _input(event: InputEvent) -> void:
 			_end_mouse()
 			accept_event()
 		elif event is InputEventMouseMotion:
-			_move_mouse(event.position)
+			_move_mouse(_to_local(event.position))
 			accept_event()
 
 
-func _begin_touch(index: int, global_pos: Vector2) -> void:
+func _begin_touch(index: int, local_pos: Vector2) -> bool:
 	if _touch_index != -1:
-		return
-	var local := get_global_transform_with_canvas().affine_inverse() * global_pos
-	if local.distance_to(_center()) > base_radius + 26.0:
-		return
+		return false
+	if local_pos.distance_to(_center()) > base_radius + 26.0:
+		return false
 	_touch_index = index
 	_kill_return_tween()
-	_update_from_global(global_pos)
+	_update_from_local(local_pos)
 	queue_redraw()
+	return true
 
 
-func _move_touch(index: int, global_pos: Vector2) -> void:
+func _move_touch(index: int, local_pos: Vector2) -> void:
 	if index != _touch_index:
 		return
-	_update_from_global(global_pos)
+	_update_from_local(local_pos)
 
 
 func _end_touch(index: int) -> void:
@@ -132,20 +135,20 @@ func _end_touch(index: int) -> void:
 	_release()
 
 
-func _begin_mouse(global_pos: Vector2) -> void:
-	var local := get_global_transform_with_canvas().affine_inverse() * global_pos
-	if local.distance_to(_center()) > base_radius + 26.0:
-		return
+func _begin_mouse(local_pos: Vector2) -> bool:
+	if local_pos.distance_to(_center()) > base_radius + 26.0:
+		return false
 	_mouse_dragging = true
 	_kill_return_tween()
-	_update_from_global(global_pos)
+	_update_from_local(local_pos)
 	queue_redraw()
+	return true
 
 
-func _move_mouse(global_pos: Vector2) -> void:
+func _move_mouse(local_pos: Vector2) -> void:
 	if not _mouse_dragging:
 		return
-	_update_from_global(global_pos)
+	_update_from_local(local_pos)
 
 
 func _end_mouse() -> void:
@@ -180,10 +183,9 @@ func _set_knob_pos(pos: Vector2) -> void:
 	queue_redraw()
 
 
-func _update_from_global(global_pos: Vector2) -> void:
-	var local := get_global_transform_with_canvas().affine_inverse() * global_pos
+func _update_from_local(local_pos: Vector2) -> void:
 	var center := _center()
-	var delta := local - center
+	var delta := local_pos - center
 	var length := delta.length()
 	if length > max_offset:
 		delta = delta.normalized() * max_offset

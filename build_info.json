@@ -1,7 +1,1 @@
-{
-  "version": "0.6.10",
-  "build": 0,
-  "sha": "dev",
-  "built_at": "",
-  "message": "Version locale, non publiée."
-}
+{"version":"0.6.13","build":0,"sha":"41dbcb0","built_at":"","message":"chore: bump version à 0.6.13"}
