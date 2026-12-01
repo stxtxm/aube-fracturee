@@ -1,1 +1,1 @@
-{"version":"0.6.13","build":0,"sha":"41dbcb0","built_at":"","message":"chore: bump version à 0.6.13"}
+{"version":"0.6.14","build":0,"sha":"b271577","built_at":"","message":"fix: use global_to_local instead of _to_local in virtual_joystick.gd"}

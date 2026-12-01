@@ -96,7 +96,7 @@ func _input(event: InputEvent) -> void:
 	# En _input, event.position est en coordonnées viewport (pas local au Control).
 	if _touch_index != -1:
 		if event is InputEventScreenDrag and event.index == _touch_index:
-			_move_touch(event.index, _to_local(event.position))
+			_move_touch(event.index, get_global_transform_with_canvas().affine_inverse() * event.position)
 			accept_event()
 		elif event is InputEventScreenTouch and event.index == _touch_index and not event.pressed:
 			_end_touch(event.index)
@@ -106,7 +106,7 @@ func _input(event: InputEvent) -> void:
 			_end_mouse()
 			accept_event()
 		elif event is InputEventMouseMotion:
-			_move_mouse(_to_local(event.position))
+			_move_mouse(get_global_transform_with_canvas().affine_inverse() * event.position)
 			accept_event()
 
 
