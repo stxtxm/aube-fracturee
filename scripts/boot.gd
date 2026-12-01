@@ -3,7 +3,7 @@ extends Node
 # Scène de démarrage ultra-légère : garantit que UpdateBootstrap applique pending.pck
 # AVANT le chargement de Main.tscn et de ses scripts/ressources.
 
-const MAIN_SCENE_PATH := "res://scenes/Main.tscn"
+const MAIN_SCENE_PATH := "res://scenes/IntroCinematic.tscn"
 
 
 func _ready() -> void:

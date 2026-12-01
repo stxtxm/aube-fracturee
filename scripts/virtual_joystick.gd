@@ -236,11 +236,11 @@ func _direction_from_offset(offset: Vector2) -> Vector2i:
 	if offset.length() < threshold:
 		return Vector2i.ZERO
 
-	# Détection par secteur angulaire avec hystérésis forte.
+	# Détection par secteur angulaire avec hystérésis.
 	# 4 secteurs de 90° centrés sur les axes cardinaux.
 	# Pour changer de direction, il faut dépasser la frontière du secteur
 	# courant de HYSTERESIS_DEG degrés, ce qui évite les bascules près des diagonales.
-	const HYSTERESIS_DEG := 28.0
+	const HYSTERESIS_DEG := 22.0
 	var angle := rad_to_deg(offset.angle()) # -180..180, 0 = droite
 	# Normaliser en 0..360
 	if angle < 0.0:

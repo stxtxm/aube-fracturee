@@ -1,1 +1,1 @@
-{"version":"0.8.2","build":0,"sha":"","built_at":"","message":"feat: update main scene to IntroCinematic and improve virtual joystick + overworld encounter"}
+{"version": "0.8.3", "build": 0, "sha": "", "built_at": "", "message": "fix: Boot.tscn comme scène principale, joystick et release propre"}
