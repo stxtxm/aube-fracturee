@@ -130,20 +130,17 @@ func _test_world() -> void:
     await create_timer(0.25).timeout
     check(not world.moving, "le pas se termine")
 
+    # Updated for joystick: test touch controls are available
     world._build_touch_controls(true)
-    check(world.dpad != null, "boutons tactiles créés")
-    var grid = world.dpad.get_node_or_null("Grid")
-    check(grid != null and grid.get_child_count() == 9, "croix tactile 3x3")
-    var buttons := 0
-    if grid != null:
-        for child in grid.get_children():
-            if child is Button:
-                buttons += 1
-    check(buttons == 4, "quatre directions tactiles")
-    world._on_dir_pressed(Vector2i.LEFT)
-    check(world.held_dir == Vector2i.LEFT, "appui tactile pris en compte")
-    world._on_dir_released(Vector2i.LEFT)
-    check(world.held_dir == Vector2i.ZERO, "relâchement tactile réinitialisé")
+    check(world.joystick != null, "joystick tactile créé")
+    check(world.joystick.base_radius > 0, "joystick a une base visible")
+    check(world.joystick.has_signal("direction_changed"), "joystick expose direction_changed")
+
+    world._on_joystick_direction_changed(Vector2i.LEFT)
+    check(world.held_dir == Vector2i.LEFT, "direction joystick prise en compte")
+    check(world.facing == Vector2i.LEFT, "facing mis à jour depuis le joystick")
+    world._on_joystick_direction_changed(Vector2i.ZERO)
+    check(world.held_dir == Vector2i.ZERO, "relâchement joystick réinitialisé")
 
     world.queue_free()
     await process_frame
