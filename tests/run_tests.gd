@@ -6,6 +6,7 @@ const Model = preload("res://scripts/battle_model.gd")
 const MapView = preload("res://scripts/map_view.gd")
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
+const BootScript = preload("res://scripts/boot.gd")
 const MainScene = preload("res://scenes/Main.tscn")
 const BootScene = preload("res://scenes/Boot.tscn")
 const BattleScene = preload("res://scenes/Battle.tscn")
@@ -182,6 +183,7 @@ func _test_world() -> void:
 
 func _test_updater() -> void:
     check(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/Boot.tscn", "Boot.tscn défini comme scène principale")
+    check(BootScript.MAIN_SCENE_PATH == "res://scenes/Main.tscn", "Boot charge directement le jeu et son intro de naufrage")
     check(BootScene != null, "Boot.tscn préchargeable sans erreur")
     var boot := root.get_node_or_null("UpdateBootstrap")
     check(boot != null and boot.has_method("ensure_pack_applied"), "autoload UpdateBootstrap prêt")
