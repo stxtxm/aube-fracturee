@@ -19,7 +19,7 @@ const HERO_TEX := preload("res://assets/hero_overworld.png")
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
 const STELE_CELL := Vector2i(10, 9)
-const SHOP_CELL := Vector2i(8, 9)
+const SHOP_CELL := Vector2i(8, 8)
 # Zoom entier 3x : pixel-art parfaitement net sur mobile et desktop sans scintillement.
 const CAMERA_ZOOM := 3.0
 const ENCOUNTER_CHANCE := 0.12
@@ -433,7 +433,7 @@ func _near_save_stele() -> bool:
 
 
 func _near_shop() -> bool:
-    return absi(hero_cell.x - SHOP_CELL.x) + absi(hero_cell.y - SHOP_CELL.y) <= 1
+    return maxi(absi(hero_cell.x - SHOP_CELL.x), absi(hero_cell.y - SHOP_CELL.y)) <= 1
 
 
 func _open_shop() -> void:
@@ -1358,7 +1358,9 @@ func _on_update_apk_install_requested() -> void:
     var status := ""
     match result:
         "started":
-            status = "L'installateur Android s'est ouvert. Confirme l'installation pour terminer."
+            status = "La mise à jour est transmise à Android. Confirme l'installation pour terminer."
+        "started_fallback":
+            status = "Android prépare l'installation. Confirme-la dans la fenêtre système."
         "permission_required":
             status = "Autorise les installations depuis Aube Fracturée dans les réglages, puis reviens appuyer sur Installer."
         "missing":

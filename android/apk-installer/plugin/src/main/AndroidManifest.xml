@@ -10,5 +10,8 @@
             android:authorities="${applicationId}.apkprovider"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <receiver
+            android:name="com.stxtxm.aubefracturee.installer.ApkInstallReceiver"
+            android:exported="false" />
     </application>
 </manifest>

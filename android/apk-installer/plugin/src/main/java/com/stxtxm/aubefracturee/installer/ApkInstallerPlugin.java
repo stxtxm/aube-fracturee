@@ -1,7 +1,9 @@
 package com.stxtxm.aubefracturee.installer;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -12,6 +14,9 @@ import org.godotengine.godot.plugin.GodotPlugin;
 import org.godotengine.godot.plugin.UsedByGodot;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 
 public final class ApkInstallerPlugin extends GodotPlugin {
     private static final String TAG = "ApkInstaller";
@@ -44,6 +49,62 @@ public final class ApkInstallerPlugin extends GodotPlugin {
             return "permission_required";
         }
 
+        String sessionResult = installWithPackageInstaller(activity, apk);
+        if ("started".equals(sessionResult)) {
+            return sessionResult;
+        }
+        Log.w(TAG, "PackageInstaller session failed; trying the system APK installer");
+        launchIntentInstaller(activity, apk);
+        return "started_fallback";
+    }
+
+    private String installWithPackageInstaller(Activity activity, File apk) {
+        PackageInstaller packageInstaller = activity.getPackageManager().getPackageInstaller();
+        int sessionId = -1;
+        try {
+            PackageInstaller.SessionParams params =
+                    new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setSize(apk.length());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+            }
+            sessionId = packageInstaller.createSession(params);
+
+            try (PackageInstaller.Session session = packageInstaller.openSession(sessionId);
+                    FileInputStream input = new FileInputStream(apk);
+                    OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                }
+                session.fsync(output);
+
+                Intent statusIntent = new Intent(activity, ApkInstallReceiver.class);
+                statusIntent.setAction(activity.getPackageName() + ".APK_INSTALL_STATUS." + sessionId);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    flags |= PendingIntent.FLAG_MUTABLE;
+                }
+                PendingIntent statusPendingIntent =
+                        PendingIntent.getBroadcast(activity, sessionId, statusIntent, flags);
+                session.commit(statusPendingIntent.getIntentSender());
+            }
+            return "started";
+        } catch (IOException | RuntimeException error) {
+            if (sessionId >= 0) {
+                try {
+                    packageInstaller.abandonSession(sessionId);
+                } catch (RuntimeException cleanupError) {
+                    Log.w(TAG, "Unable to abandon the failed install session", cleanupError);
+                }
+            }
+            Log.e(TAG, "Unable to stage the APK with PackageInstaller", error);
+            return "failed";
+        }
+    }
+
+    private void launchIntentInstaller(Activity activity, File apk) {
         runOnHostThread(() -> {
             try {
                 Uri apkUri = new Uri.Builder()
@@ -60,7 +121,6 @@ public final class ApkInstallerPlugin extends GodotPlugin {
                 Log.e(TAG, "Unable to open the Android package installer", error);
             }
         });
-        return "started";
     }
 
     @UsedByGodot

@@ -208,7 +208,7 @@ func _test_world() -> void:
     screen_tap.position = screen_target
     world._unhandled_input(screen_tap)
     check(world._tap_navigation_active, "un toucher définit une destination")
-    check(world._tap_path.size() > 3 and not world._tap_path.has(world.SHOP_CELL), "le cheminement par toucher contourne l'étal")
+    check(world._tap_path.size() == 3 and not world._tap_path.has(world.SHOP_CELL), "le cheminement tactile reste direct autour de l'étal")
     check(world.get_node_or_null("TapPath") == null, "aucune ligne de trajet affichée sur la carte")
     check(world._tap_target_marker.visible, "marqueur de destination visible")
     await create_timer(world.STEP_DURATION * 10.0).timeout

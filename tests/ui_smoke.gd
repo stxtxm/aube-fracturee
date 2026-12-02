@@ -4,6 +4,7 @@ extends SceneTree
 
 const MainScene = preload("res://scenes/Main.tscn")
 const SaveStore = preload("res://scripts/save_store.gd")
+const MapView = preload("res://scripts/map_view.gd")
 const SAVE_TEST_PATH := "user://ui-smoke-save-test.json"
 
 var failures := 0
@@ -46,7 +47,8 @@ func _run() -> void:
     check(world.ENCOUNTER_CHANCE == 0.12, "les rencontres sont moins fréquentes")
     check(world.save_stele != null and world._near_save_stele(), "une stèle est placée près du départ")
     check(not world._is_walkable(world.STELE_CELL), "la stèle occupe une case physique infranchissable")
-    check(world.shopkeeper != null and world.shopkeeper.z_index > 3 and not world._is_walkable(world.SHOP_CELL), "l'étal coloré ressort devant les arbres et bloque sa case")
+    check(world.shopkeeper != null and world.shopkeeper.z_index == 4 and not world._is_walkable(world.SHOP_CELL), "l'échoppe d'origine occupe une clairière près du départ")
+    check(world._near_shop() and world.tile_at(world.SHOP_CELL) != MapView.Tile.TREE, "le shop reste accessible sans être posé sur un arbre")
     check(world.hero.sprite.scale.x >= 1.05, "Kael est légèrement agrandi pour mieux se lire")
     check(not world.save_button.visible, "la sauvegarde attend la fin de l'introduction")
     world._build_touch_controls(true)

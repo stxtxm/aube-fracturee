@@ -229,6 +229,7 @@ jobs:
           grep -q "android.permission.INTERNET" /tmp/manifest.txt
           grep -q "android.permission.REQUEST_INSTALL_PACKAGES" /tmp/manifest.txt
           grep -q "ApkContentProvider" /tmp/manifest.txt
+          grep -q "ApkInstallReceiver" /tmp/manifest.txt
           grep -q "org.godotengine.plugin.v2.ApkInstaller" /tmp/manifest.txt
           grep -q "com.stxtxm.aubefracturee.installer.ApkInstallerPlugin" /tmp/manifest.txt
           unzip -l build/aube-fracturee.apk | grep -Eq "classes[0-9]*\\.dex"
