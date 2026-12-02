@@ -36,6 +36,7 @@ var _foe_anim_offset := Vector2.ZERO
 var _screen_shake := 0.0
 var _foe_dead := false
 var _allow_flee := true
+var _tutorial := false
 
 var _stage: Control
 var _bg_rect: TextureRect
@@ -79,6 +80,7 @@ func setup(data: Dictionary) -> void:
     model = Model.new(data)
     _biome = str(data.get("biome", "meadow"))
     _allow_flee = bool(data.get("allow_flee", true))
+    _tutorial = bool(data.get("tutorial", false))
     _foe_dead = false
     _hero_pose_override = -1
     _foe_frame_override = -1
@@ -91,7 +93,10 @@ func setup(data: Dictionary) -> void:
     _play_intro_anim()
     busy = false
     _set_buttons(true)
-    _set_message("Un %s sauvage apparaît !" % model.foe_name)
+    if _tutorial:
+        _set_message("Un %s surgit ! Attaque pour frapper, Soin pour récupérer des PV." % model.foe_name)
+    else:
+        _set_message("Un %s sauvage apparaît !" % model.foe_name)
 
 
 func _build_ui() -> void:
@@ -232,8 +237,12 @@ func _build_ui() -> void:
     var commands := PanelContainer.new()
     _place(commands, 1.0, 1.0, 1.0, 1.0, -474.0, -144.0, -24.0, -24.0)
     add_child(commands)
+    var command_box := VBoxContainer.new()
+    command_box.alignment = BoxContainer.ALIGNMENT_CENTER
+    command_box.add_theme_constant_override("separation", 2)
+    commands.add_child(command_box)
     var center := CenterContainer.new()
-    commands.add_child(center)
+    command_box.add_child(center)
     var row := HBoxContainer.new()
     row.add_theme_constant_override("separation", 10)
     center.add_child(row)
@@ -246,6 +255,10 @@ func _build_ui() -> void:
     _flee_button = _action_button("Fuite")
     _flee_button.pressed.connect(_on_flee)
     row.add_child(_flee_button)
+    if not _touch_device():
+        var key_hint := _label("1 Attaque · 2 Soin · 3 Fuite", 12, UI.FF_TEXT_DIM)
+        key_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        command_box.add_child(key_hint)
 
 
 func _apply_assets() -> void:
@@ -291,6 +304,10 @@ func _action_button(text: String) -> Button:
     return button
 
 
+func _touch_device() -> bool:
+    return DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("android")
+
+
 func _refresh(animate: bool = true) -> void:
     if model == null or _foe_name == null:
         return
@@ -331,7 +348,8 @@ func _set_buttons(enabled: bool) -> void:
     if _attack_button == null:
         return
     _attack_button.disabled = not enabled
-    _heal_button.disabled = not enabled
+    var can_heal: bool = model != null and model.heals_left > 0 and model.hero_hp < model.hero_max_hp
+    _heal_button.disabled = not enabled or not can_heal
     _flee_button.disabled = not enabled or not _allow_flee
 
 

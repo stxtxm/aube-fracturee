@@ -10,6 +10,8 @@ var phase := Phase.OPENING
 var signal_sent := false
 var _wins := 0
 var _goal_count := 6
+var _pages: Array[Dictionary] = []
+var _page_index := 0
 var _camera: Camera2D
 var _closing := false
 var _scene: Control
@@ -33,10 +35,34 @@ func start() -> void:
     phase = Phase.OPENING
     signal_sent = false
     _camera.offset = Vector2(-42, -8)
-    _show_scene(
-        "Un signal à rallumer",
-        "Naufragé sur l'île, Kael doit rallumer sa radio. Bats %d créatures dans les hautes herbes pour envoyer un signal de détresse." % _goal_count
-    )
+    _pages = [
+        {
+            "title": "Un signal à rallumer",
+            "line": "Naufragé sur l'île, Kael doit rallumer sa radio. Bats %d créatures dans les hautes herbes pour envoyer un signal de détresse." % _goal_count,
+        },
+        {
+            "title": "Le rivage, ton refuge",
+            "line": "La stèle près de toi restaure tes PV et sauvegarde ta progression. Mira, à l'étal voisin, échange ton or contre de l'équipement.",
+        },
+        {
+            "title": "Premier pas",
+            "line": "Suis le sentier vers le sud : les herbes hautes grouillent de créatures. Le losange doré t'indique la plus proche. Une victoire rapporte or et expérience.",
+        },
+    ]
+    _page_index = 0
+    _show_page(0)
+
+
+func _show_page(index: int) -> void:
+    if _pages.is_empty():
+        return
+    _page_index = clampi(index, 0, _pages.size() - 1)
+    var page: Dictionary = _pages[_page_index]
+    _show_scene(str(page["title"]), str(page["line"]))
+    if _page_index + 1 < _pages.size():
+        _continue_button.text = "Continuer  %d/%d" % [_page_index + 1, _pages.size()]
+    else:
+        _continue_button.text = "Commencer"
 
 
 func update_progress(wins: int, goal_count: int) -> void:
@@ -71,6 +97,9 @@ func show_signal_scene() -> void:
 func advance() -> void:
     if not _scene.visible or _closing:
         return
+    if phase == Phase.OPENING and _page_index + 1 < _pages.size():
+        _show_page(_page_index + 1)
+        return
     _closing = true
     if _transition != null and _transition.is_valid():
         _transition.kill()
@@ -95,7 +124,7 @@ func _update_objective() -> void:
     if signal_sent:
         _goal.text = "Objectif terminé · Continue d'explorer l'île"
     else:
-        _goal.text = "Objectif · Vaincre %d créatures dans les hautes herbes (%d/%d)" % [_goal_count, _wins, _goal_count]
+        _goal.text = "Objectif · Signal de détresse : %d/%d créatures" % [_wins, _goal_count]
     _objective.show()
 
 

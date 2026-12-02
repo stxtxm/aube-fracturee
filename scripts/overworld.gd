@@ -30,6 +30,9 @@ const HEALS_PER_REST := 2
 const STEP_DURATION := 0.118
 const STEP_SPEED := float(TILE) / STEP_DURATION
 const INPUT_BUFFER_DURATION := 0.12
+const FIRST_WIN_BONUS := 15
+const FIRST_FOE_HP := 36
+const GUIDE_UPDATE_STEPS := 5
 
 enum State { EXPLORE, BATTLE, CINEMATIC }
 
@@ -72,6 +75,13 @@ var hud_layer: CanvasLayer
 var touch_layer: CanvasLayer
 var touch_hint: Label
 var _tap_target_marker: Polygon2D
+var grass_guide: Node2D
+var _guide_ring: Line2D
+var _guide_diamond: Polygon2D
+var _guide_has_target := false
+var _guide_steps := 0
+var _guide_time := 0.0
+var _first_encounter_done := false
 var battle_layer: CanvasLayer
 var battle
 var intro: IslandIntro
@@ -125,6 +135,7 @@ func _ready() -> void:
     hero.set_facing(facing)
     hero.footstep.connect(_spawn_dust)
     _build_tap_target_marker()
+    _build_grass_guide()
     if not save_loaded:
         hp = _max_hp()
 
@@ -182,6 +193,8 @@ func _set_cinematic(active: bool) -> void:
         _key_stack.clear()
         _clear_tap_navigation()
         hero.set_walking(false)
+        if grass_guide != null:
+            grass_guide.hide()
         hud_layer.hide()
         if touch_layer != null:
             touch_layer.hide()
@@ -191,6 +204,7 @@ func _set_cinematic(active: bool) -> void:
         hud_layer.show()
         if touch_layer != null:
             touch_layer.show()
+        _update_grass_guide_target()
 
 
 func _build_ocean_backdrop() -> void:
@@ -261,6 +275,7 @@ func _restore_saved_game(path: String) -> bool:
     hp = mini(int(data["hp"]), _max_hp())
     hero_cell = saved_cell
     _saved_signal_sent = bool(data["signal_sent"])
+    _first_encounter_done = wins > 0 or bool(data.get("first_encounter_done", false))
     return true
 
 
@@ -414,6 +429,84 @@ func _build_tap_target_marker() -> void:
     add_child(_tap_target_marker)
 
 
+func _build_grass_guide() -> void:
+    grass_guide = Node2D.new()
+    grass_guide.name = "GrassGuide"
+    grass_guide.z_index = 5
+    grass_guide.visible = false
+    add_child(grass_guide)
+
+    _guide_ring = Line2D.new()
+    _guide_ring.width = 2.0
+    _guide_ring.default_color = Color("#b9f28c")
+    _guide_ring.closed = true
+    for i in 28:
+        var angle := TAU * float(i) / 28.0
+        _guide_ring.add_point(Vector2(cos(angle), sin(angle)) * 13.0 + Vector2(0, 2))
+    grass_guide.add_child(_guide_ring)
+
+    _guide_diamond = Polygon2D.new()
+    _guide_diamond.polygon = PackedVector2Array([
+        Vector2(0, -30), Vector2(7, -21), Vector2(0, -12), Vector2(-7, -21)
+    ])
+    _guide_diamond.color = Color(1.0, 0.91, 0.53, 0.95)
+    grass_guide.add_child(_guide_diamond)
+
+    var label := Label.new()
+    label.text = "Herbes hautes"
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size", 10)
+    label.add_theme_color_override("font_color", Color("#f6ffdd"))
+    label.add_theme_color_override("font_outline_color", Color(0.06, 0.1, 0.06, 0.9))
+    label.add_theme_constant_override("outline_size", 4)
+    label.position = Vector2(-60, -56)
+    label.size = Vector2(120, 16)
+    label.pivot_offset = Vector2(60, 8)
+    label.scale = Vector2(0.55, 0.55)
+    grass_guide.add_child(label)
+
+
+func _update_grass_guide_target() -> void:
+    if grass_guide == null:
+        return
+    if wins > 0 or intro == null or intro.phase != IslandIntro.Phase.COMPLETE:
+        _guide_has_target = false
+        grass_guide.hide()
+        return
+    var nearest := _nearest_tall_grass()
+    if nearest.is_empty():
+        _guide_has_target = false
+        grass_guide.hide()
+        return
+    _guide_has_target = true
+    grass_guide.position = _cell_center(nearest["cell"])
+    grass_guide.show()
+
+
+func _nearest_tall_grass() -> Dictionary:
+    if _is_tall_grass(hero_cell):
+        return {"cell": hero_cell, "distance": 0}
+    var frontier: Array[Vector2i] = [hero_cell]
+    var visited: Dictionary = {hero_cell: true}
+    var cursor := 0
+    var distance := 0
+    while cursor < frontier.size():
+        var layer_end := frontier.size()
+        while cursor < layer_end:
+            var current := frontier[cursor]
+            cursor += 1
+            for direction: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+                var next := current + direction
+                if not _is_walkable(next) or visited.has(next):
+                    continue
+                if _is_tall_grass(next):
+                    return {"cell": next, "distance": distance + 1}
+                visited[next] = true
+                frontier.append(next)
+        distance += 1
+    return {}
+
+
 func _build_save_stele() -> void:
     save_stele = SaveStele.new()
     save_stele.name = "SaveStele"
@@ -496,6 +589,7 @@ func _save_at_stele(path: String = "") -> bool:
         "signal_sent": intro.signal_sent if intro != null else false,
         "gold": gold,
         "equipment": equipment.duplicate(),
+        "first_encounter_done": _first_encounter_done,
     }
     if not SaveStore.write_data(target_path, data):
         hp = previous_hp
@@ -541,8 +635,10 @@ func _dir_from_keycode(keycode: int) -> Vector2i:
 
 func _process(delta: float) -> void:
     _enforce_camera_zoom()
+    _guide_time += delta
     var shop_open: bool = shop_panel != null and shop_panel.is_open()
     var gameplay_blocked: bool = (update_panel != null and update_panel.blocks_gameplay()) or shop_open
+    _refresh_grass_guide_visual(gameplay_blocked)
     if save_button != null:
         save_button.visible = not gameplay_blocked and state == State.EXPLORE and _near_save_stele()
     if shop_button != null:
@@ -581,6 +677,27 @@ func _process(delta: float) -> void:
     else:
         if hero != null:
             hero.set_walking(false)
+
+
+func _refresh_grass_guide_visual(gameplay_blocked: bool) -> void:
+    if grass_guide == null:
+        return
+    var active := (
+        _guide_has_target
+        and wins == 0
+        and state == State.EXPLORE
+        and not gameplay_blocked
+        and intro != null
+        and intro.phase == IslandIntro.Phase.COMPLETE
+    )
+    if grass_guide.visible != active:
+        grass_guide.visible = active
+    if not active:
+        return
+    var pulse := 1.0 + 0.07 * sin(_guide_time * 4.0)
+    grass_guide.scale = Vector2.ONE * pulse
+    if _guide_ring != null:
+        _guide_ring.modulate.a = 0.65 + 0.35 * sin(_guide_time * 3.2)
 
 
 func _desired_dir() -> Vector2i:
@@ -705,9 +822,19 @@ func _on_step_finished() -> void:
     if _is_tall_grass(hero_cell):
         if map_view != null:
             map_view.trigger_grass_rustle(hero_cell)
-        if can_encounter and rng.randf() < ENCOUNTER_CHANCE:
-            _start_battle()
-            return
+        if can_encounter:
+            # La toute première entrée dans les herbes déclenche un combat tutoriel,
+            # quel que soit le tirage aléatoire.
+            if not _first_encounter_done:
+                _first_encounter_done = true
+                _start_battle(true)
+                return
+            if rng.randf() < ENCOUNTER_CHANCE:
+                _start_battle()
+                return
+    _guide_steps += 1
+    if _guide_steps % GUIDE_UPDATE_STEPS == 0:
+        _update_grass_guide_target()
     var dir := _desired_dir()
     if dir != Vector2i.ZERO:
         _try_step(dir)
@@ -717,6 +844,8 @@ func _on_step_finished() -> void:
         _clear_tap_navigation()
     if hero != null:
         hero.set_walking(false)
+
+
 func _build_dust_pool() -> void:
     for i in 6:
         var dust := CPUParticles2D.new()
@@ -788,7 +917,7 @@ func _biome_at(cell: Vector2i) -> String:
     return "meadow"
 
 
-func _start_battle() -> void:
+func _start_battle(tutorial: bool = false) -> void:
     if state != State.EXPLORE:
         return
     state = State.BATTLE
@@ -797,12 +926,14 @@ func _start_battle() -> void:
     _clear_tap_navigation()
     moving = false
     hero.set_walking(false)
-    var tier := _tier_for_wins()
-    var foe := _foe_for_tier(tier)
+    if grass_guide != null:
+        grass_guide.hide()
+    var tier := 1 if tutorial else _tier_for_wins()
+    var foe := {"name": "Gobelin mousse", "kind": "gobelin"} if tutorial else _foe_for_tier(tier)
     var biome := _biome_at(hero_cell)
     # En headless (tests CI), on saute la transition visuelle.
     if DisplayServer.get_name() == "headless":
-        _spawn_battle_layer(tier, foe, biome)
+        _spawn_battle_layer(tier, foe, biome, tutorial)
         return
     var flash_layer := CanvasLayer.new()
     flash_layer.layer = 5
@@ -823,11 +954,11 @@ func _start_battle() -> void:
         flash_layer.queue_free()
         if state != State.BATTLE:
             return
-        _spawn_battle_layer(tier, foe, biome)
+        _spawn_battle_layer(tier, foe, biome, tutorial)
     )
 
 
-func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow") -> void:
+func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow", tutorial: bool = false) -> void:
     if state != State.BATTLE:
         return
     battle_layer = CanvasLayer.new()
@@ -837,7 +968,7 @@ func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow") -
     battle = BattleScene.instantiate()
     battle_layer.add_child(battle)
     battle.finished.connect(_on_battle_finished)
-    battle.setup({
+    var battle_data := {
         "hero_name": "Kael",
         "level": level,
         "hp": hp,
@@ -850,7 +981,11 @@ func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow") -
         "biome": biome,
         "heals": heals,
         "seed": rng.randi(),
-    })
+    }
+    if tutorial:
+        battle_data["foe_max_hp"] = FIRST_FOE_HP
+        battle_data["tutorial"] = true
+    battle.setup(battle_data)
 
 
 func _on_battle_finished(result: Dictionary) -> void:
@@ -865,11 +1000,17 @@ func _on_battle_finished(result: Dictionary) -> void:
     hp = clampi(int(result.get("hp", hp)), 0, _max_hp())
     heals = clampi(int(result.get("heals", heals)), 0, HEALS_PER_REST)
     if bool(result.get("won", false)):
+        var was_first_win := wins == 0
         var earned_gold := 8 + _tier_for_wins() * 4
+        if was_first_win:
+            earned_gold += FIRST_WIN_BONUS
+        var earned_xp := int(result.get("xp", 0))
         wins += 1
         gold += earned_gold
-        xp += int(result.get("xp", 0))
+        xp += earned_xp
         hp = mini(_max_hp(), hp + 6)
+        var old_max_hp := _max_hp()
+        var old_atk := _atk()
         var leveled := false
         while xp >= xp_needed:
             xp -= xp_needed
@@ -877,9 +1018,13 @@ func _on_battle_finished(result: Dictionary) -> void:
             xp_needed = _xp_required_for_level(level)
             leveled = true
         if leveled:
-            _toast("Niveau %d · +%d G · Pense à sauvegarder." % [level, earned_gold])
+            _toast("Niveau %d ! +%d PV max · +%d ATQ · +%d G" % [
+                level, _max_hp() - old_max_hp, _atk() - old_atk, earned_gold
+            ])
+        elif was_first_win:
+            _toast("Première victoire ! +%d G (prime) · +%d XP · Mira est au rivage." % [earned_gold, earned_xp])
         else:
-            _toast("Victoire ! +%d G" % earned_gold)
+            _toast("Victoire ! +%d G · +%d XP" % [earned_gold, earned_xp])
         intro.update_progress(wins, GOAL_WINS)
         _update_hud()
         if wins >= GOAL_WINS:
@@ -891,9 +1036,9 @@ func _on_battle_finished(result: Dictionary) -> void:
             _toast("Défaite : partie restaurée. L'or et l'équipement non sauvegardés sont perdus.")
         else:
             _reset_new_game()
-            intro.update_progress(0, GOAL_WINS)
-            intro.start()
-            _toast("Défaite : aucune sauvegarde. La partie recommence au début.")
+            intro.restore_progress(0, GOAL_WINS, false)
+            _set_cinematic(false)
+            _toast("Défaite : aucune sauvegarde. Kael reprend son souffle au rivage.")
         hero.position = _cell_center(hero_cell)
         hero.set_in_tall_grass(_is_tall_grass(hero_cell))
         if camera != null:
@@ -902,6 +1047,7 @@ func _on_battle_finished(result: Dictionary) -> void:
     else:
         _toast("Kael s'échappe.")
         _update_hud()
+    _update_grass_guide_target()
 
 
 func _reset_new_game() -> void:
@@ -915,6 +1061,8 @@ func _reset_new_game() -> void:
     hero_cell = START_CELL
     hp = _max_hp()
     _saved_signal_sent = false
+    _first_encounter_done = false
+    _guide_steps = 0
 
 
 func _build_atmosphere() -> void:
@@ -1117,7 +1265,7 @@ func _update_hud(animate: bool = true) -> void:
         xp_bar.value = xp
     name_label.text = "Kael  ·  Nv. %d" % level
     hp_text.text = "%d / %d PV" % [hp, max_hp]
-    wins_label.text = "%d G   ·   V %d/%d   ·   XP %d/%d" % [gold, wins, GOAL_WINS, xp, xp_needed]
+    wins_label.text = "%d G · %d/%d victoires · XP %d/%d" % [gold, wins, GOAL_WINS, xp, xp_needed]
 
 
 func _toast(text: String) -> void:

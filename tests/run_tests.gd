@@ -147,7 +147,16 @@ func _test_world() -> void:
     root.add_child(world)
     await process_frame
     await process_frame
+    check(world.intro._pages.size() >= 3, "l'intro découpe l'apprentissage en trois pages")
+    check(world.intro._pages[1]["line"].contains("stèle"), "la stèle et la sauvegarde sont expliquées")
+    check(world.intro._pages[2]["line"].contains("herbes hautes"), "les hautes herbes sont indiquées")
     await _finish_dialogue(world.intro)
+
+    check(world.grass_guide != null and world.grass_guide.visible, "un repère doré guide vers les hautes herbes")
+    check(world._guide_has_target, "le repère a une cible accessible")
+    var guide_target: Dictionary = world._nearest_tall_grass()
+    check(not guide_target.is_empty() and world._is_tall_grass(guide_target["cell"]), "le repère pointe une case d'herbes hautes")
+    check(not world._first_encounter_done, "le premier combat reste à déclencher")
 
     check(world.map_width == 48 and world.map_height == 36, "carte 48x36")
     check(world.hero != null, "héros présent")
@@ -230,6 +239,27 @@ func _test_world() -> void:
     world.queue_free()
     await process_frame
 
+    # Une défaite sans sauvegarde ne doit plus infliger de rejouer toute l'intro.
+    const fresh_path := "user://run-world-nosave-test.json"
+    if FileAccess.file_exists(fresh_path):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh_path))
+    var fresh = MainScene.instantiate()
+    fresh.save_path = fresh_path
+    root.add_child(fresh)
+    await process_frame
+    await process_frame
+    await _finish_dialogue(fresh.intro)
+    fresh.state = fresh.State.BATTLE
+    fresh._on_battle_finished({"won": false, "lost": true, "hp": 0})
+    check(fresh.state == fresh.State.EXPLORE, "une défaite sans sauvegarde rend immédiatement la main")
+    check(fresh.intro.phase == fresh.intro.Phase.COMPLETE and not fresh.intro._scene.visible, "une défaite sans sauvegarde ne rejoue pas l'intro")
+    check(fresh.hero_cell == fresh.START_CELL and fresh.hp == fresh._max_hp(), "une défaite sans sauvegarde ramène Kael au rivage")
+    check(not fresh._first_encounter_done, "le combat tutoriel est de nouveau proposé après une remise à zéro")
+    fresh.queue_free()
+    await process_frame
+    if FileAccess.file_exists(fresh_path):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh_path))
+
 
 func _test_updater() -> void:
     check(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/Boot.tscn", "Boot.tscn défini comme scène principale")
@@ -290,7 +320,28 @@ func _test_battle_scene() -> void:
     check(battle._message.text.length() > 0, "message d'introduction")
     check(battle._hero_sprite != null and battle._hero_sprite.texture != null, "sprite combat héros chargé")
     check(battle._foe_sprite != null and battle._foe_sprite.texture != null, "sprite combat ennemi chargé")
+    battle.model.heals_left = 0
+    battle._set_buttons(true)
+    check(battle._heal_button.disabled, "le soin est désactivé quand la réserve est vide")
+    battle.model.heals_left = 2
+    battle.model.hero_hp = battle.model.hero_max_hp
+    battle._set_buttons(true)
+    check(battle._heal_button.disabled, "le soin est désactivé à PV pleins")
+    battle.model.hero_hp = battle.model.hero_max_hp - 5
+    battle._set_buttons(true)
+    check(not battle._heal_button.disabled, "le soin redevient disponible après des dégâts")
     battle.setup({"biome": "shore", "foe_kind": "golem", "foe_name": "Golem sylvestre", "tier": 3, "seed": 5})
     check(battle._bg_rect.texture != null and battle._foe_sprite.texture != null, "décor rivage et sprite golem chargés")
+    battle.setup({
+        "biome": "meadow",
+        "foe_kind": "gobelin",
+        "foe_name": "Gobelin mousse",
+        "tier": 1,
+        "foe_max_hp": 36,
+        "tutorial": true,
+        "seed": 8,
+    })
+    check(battle._tutorial and battle._message.text.contains("Attaque"), "le premier combat affiche un conseil")
+    check(battle.model.foe_max_hp == 36, "le premier ennemi est plus rapide à vaincre")
     battle.queue_free()
     await process_frame

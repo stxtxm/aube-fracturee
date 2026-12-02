@@ -43,6 +43,7 @@ func _run() -> void:
 
     check(world.state == world.State.CINEMATIC, "l’introduction courte s’ouvre au naufrage")
     check(world.intro._line.text.contains("6 créatures"), "l’objectif est expliqué en une phrase")
+    check(world.intro._pages.size() >= 3, "l’intro guide aussi la stèle, l’échoppe et les herbes hautes")
     check(world.hp == world._max_hp() and world.hp_bar.value == world.hp, "Kael commence avec la barre de vie pleine")
     check(world.ENCOUNTER_CHANCE == 0.12, "les rencontres sont moins fréquentes")
     check(world.save_stele != null and world._near_save_stele(), "une stèle est placée près du départ")
@@ -59,6 +60,7 @@ func _run() -> void:
     check(world.state == world.State.EXPLORE, "le joueur reprend rapidement la main")
     check(world.intro.phase == world.intro.Phase.COMPLETE, "les rencontres aléatoires sont activées")
     check(world.intro._goal.text.contains("0/6"), "l’objectif affiche la progression")
+    check(world.grass_guide != null and world.grass_guide.visible and world._guide_has_target, "un losange doré indique les hautes herbes")
     check(world.map_width == 48 and world.map_height == 36 and world.map_view.visible, "une seule carte reste active")
     check(world.save_button.visible, "le bouton de sauvegarde apparaît près de la stèle")
     check(world.shop_button.visible, "le bouton SHOP apparaît près de l'étal")
@@ -83,14 +85,16 @@ func _run() -> void:
     check(world.level == 2 and world.xp_needed == 42, "un niveau demande davantage d'expérience")
     check(world.hp == 14 and world.hp < world._max_hp(), "un niveau ne restaure plus toute la vie")
     check(world.heals == 1, "les soins consommés sont conservés entre les combats")
+    check(world.gold == 27, "la première victoire verse une prime de 15 G")
+    check(not world.grass_guide.visible, "le repère disparaît après la première victoire")
 
     world.state = world.State.BATTLE
     world._on_battle_finished({"won": true, "hp": world.hp, "xp": 0})
-    check(world.gold == 24 and world.wins == 2, "les victoires rapportent de l'or")
+    check(world.gold == 39 and world.wins == 2, "les victoires rapportent de l'or")
     world.shop_button.emit_signal("pressed")
     check(world.shop_panel.is_open(), "la marchande ouvre son étal")
     world.shop_panel.item_buttons["bronze_blade"].emit_signal("pressed")
-    check(world.gold == 0 and world.equipment.has("bronze_blade"), "l'achat équipe une arme contre de l'or")
+    check(world.gold == 15 and world.equipment.has("bronze_blade"), "l'achat équipe une arme contre de l'or")
     check(world._atk() == 16, "l'arme augmente l'attaque du héros")
     world.shop_panel.close_shop()
 
@@ -121,11 +125,13 @@ func _run() -> void:
             break
     check(grass_cell != Vector2i.ZERO, "la carte contient des herbes accessibles")
 
+    # On choisit une graine qui ne déclenche PAS de rencontre aléatoire :
+    # la toute première entrée dans les herbes doit malgré tout lancer le tutoriel.
     var seed_value := 0
     while true:
         var probe := RandomNumberGenerator.new()
         probe.seed = seed_value
-        if probe.randf() < world.ENCOUNTER_CHANCE:
+        if probe.randf() >= world.ENCOUNTER_CHANCE:
             break
         seed_value += 1
     world.rng.seed = seed_value
@@ -134,8 +140,11 @@ func _run() -> void:
     world._try_step(direction)
     await create_timer(world.STEP_DURATION + 0.1).timeout
     check(world.hero_cell == grass_cell, "Kael peut entrer dans les herbes")
-    check(world.state == world.State.BATTLE, "une rencontre aléatoire démarre dans les herbes")
-    check(world.battle != null and ["Gobelin mousse", "Slime d'ambre"].has(world.battle.model.foe_name), "les rencontres du début sont des combats ordinaires")
+    check(world.state == world.State.BATTLE, "la première entrée dans les herbes déclenche toujours un combat")
+    check(world._first_encounter_done, "le combat tutoriel est marqué comme joué")
+    check(world.battle != null and world.battle.model.foe_name == "Gobelin mousse", "le premier combat est un gobelin tutoriel")
+    check(world.battle.model.foe_max_hp == world.FIRST_FOE_HP, "le premier ennemi est plus court à vaincre")
+    check(world.battle._tutorial and world.battle._message.text.contains("Attaque"), "le premier combat explique les actions")
     check(world.battle.model.heals_left == world.heals, "le combat reprend la réserve de soins du héros")
 
     world._on_battle_finished({"won": false, "lost": true, "hp": 0})
