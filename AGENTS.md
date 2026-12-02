@@ -1,0 +1,86 @@
+# AGENTS.md — Aube Fracturée
+
+JRPG mobile court (≈ 45 min), Godot **4.7** / GDScript, rendu *Compatibilité*, cible Android.
+Le jeu est **piloté par les données** : carte, histoire, PNJ, ennemis, objets et boutique sont
+des JSON dans `data/`. Le moteur dans `engine/` se contente de les jouer.
+
+## Commandes
+
+| Quoi | Commande |
+|---|---|
+| Tous les tests (import + unitaires + intégration) | `./test.sh` |
+| Une partie des tests | `./test.sh --filter=battle` |
+| Lancer le jeu | `./tools/godot --path .` |
+| Importer après ajout d'assets | `./tools/godot --headless --path . --import` |
+| Régénérer les images | `python3 tools/generate_assets.py` |
+| Régénérer les sons (chiptune, déterministe) | `python3 tools/gen_audio.py [ids…]` |
+
+`./test.sh` doit afficher `TESTS: PASS` avant tout commit. La CI exécute la même suite.
+
+## Carte du dépôt
+
+```
+data/                 contenu du jeu (JSON) → docs/CONTENT.md
+  game.json           héros, combat, objectifs, départ, interlocuteurs
+  items.json skills.json enemies.json shops.json
+  maps/<id>.json      cartes (tuiles, zones, entités)
+  scripts/<id>.json   scripts de mise en scène → docs/SCRIPTING.md
+engine/               moteur → docs/ARCHITECTURE.md
+  autoload/           singletons : Settings Content Game Controls Audio Screen
+  core/               conditions, validateur de contenu, sauvegarde
+  world/              carte, acteurs, décors, exploration
+  script/             schéma + lecteur de scripts
+  battle/             règles (battle_model) et écran (battle_screen)
+  ui/                 HUD, dialogues, menus, boutique, titre, commandes tactiles
+  game_root.gd        scène principale : relie tout
+scripts/              boot + mises à jour in-app (APK), hors moteur
+tests/                unit/ integration/ lib/ → docs/TESTING.md
+tools/                générateurs d'assets (Python), binaire Godot
+```
+
+## Règles
+
+1. **Contenu d'abord.** Un PNJ, un dialogue, une quête, un ennemi ou un objet se fait en JSON,
+   sans GDScript. Le code ne change que pour ajouter une *capacité* (nouvelle commande, nouveau
+   type d'entité…).
+2. **Tout est validé au chargement.** `Content` passe `data/` au validateur
+   (`engine/core/content_validator.gd`). `test_content` échoue à la moindre erreur. Pour étendre
+   un format, ajoute la clé au schéma (`script_schema.gd`, `entity_schema.gd`) **et** sa
+   vérification de références dans le validateur.
+3. **Typage explicite** quand une valeur vient d'un `Dictionary`, d'un `Variant` ou d'un autoload :
+   `var n: int = data.get("n", 0)`. Ce projet traite l'inférence depuis Variant comme une erreur.
+   Les nombres JSON sont des `float` : convertis-les avec `int()`.
+4. **Entrées = actions.** Ne lis jamais une touche ou un toucher directement. Passe par les actions
+   `move_*`, `accept`, `cancel` (maintenu = courir), `menu`. Clavier, manette et commandes tactiles
+   les produisent toutes (`engine/autoload/controls.gd`).
+5. **Le « juice » passe par les autoloads** : `Screen` (fondus, flash, hit-stop, bandes cinéma,
+   bannières, transition en éclats), `Audio` (sons, musique, jingles), `Controls.vibrate()`.
+6. **Règles pures, rendu séparé.** Le combat est calculé dans `battle_model.gd` (aucun nœud,
+   déterministe avec une graine). L'écran ne fait qu'afficher. Même logique partout où c'est possible.
+7. **Sauvegarde versionnée.** Changer le format, c'est incrémenter `FORMAT_VERSION`, écrire la
+   migration dans `save_store.gd` et ajouter un test (voir `test_save_store.gd`).
+8. **Textes du jeu en français**, ids en `snake_case` ASCII.
+9. **Tests.** Une nouvelle règle reçoit un test unitaire, un nouveau parcours un test d'intégration.
+   L'équilibrage est vérifié par simulation (`tests/unit/test_balance.gd`) : après une
+   modification de stats, relance-le.
+
+## Recettes rapides
+
+- **Nouveau PNJ qui parle** : une entité `npc` dans `data/maps/island.json` avec
+  `"interact": "<script>"`, plus `data/scripts/<script>.json`. Ajoute un interlocuteur dans
+  `game.json › speakers` pour avoir nom, portrait et voix.
+- **Nouvel ennemi** : une entrée dans `enemies.json` (sprite 4 images 128×128), puis ajoute-le à
+  la table `encounters` d'une zone ou lance-le avec la commande `battle`.
+- **Nouvel objet ou nouvel équipement** : `items.json`, puis `shops.json` pour le vendre (avec un
+  `if` pour le débloquer plus tard).
+- **Nouvelle étape d'histoire** : un drapeau posé par un script (`set_flag`), un objectif dans
+  `game.json › objectives`, et des entités dont la présence dépend de `if`.
+- **Nouvelle commande de script** : déclare-la dans `ScriptSchema.COMMANDS`, implémente-la dans
+  `ScriptRunner._exec()`, documente-la dans `docs/SCRIPTING.md`, puis teste-la dans
+  `tests/integration/test_script_runner.gd`.
+
+## Publication
+
+La version est dans `export_presets.cfg` (`version/name`). Pour publier : pousse un tag `vX.Y.Z`.
+La CI (`.github/workflows/android.yml`) lance alors les tests, construit l'APK et crée la release
+GitHub, que le jeu propose ensuite en mise à jour in-app.

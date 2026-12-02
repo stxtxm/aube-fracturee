@@ -1,0 +1,8 @@
+{
+  "commands": [
+    {"cmd": "emote", "actor": "player", "icon": "exclaim"},
+    {"cmd": "shake", "power": 2, "time": 0.3},
+    {"cmd": "say", "text": "Quelque chose remue dans les herbes !", "who": "kael", "expr": "worried"},
+    {"cmd": "battle", "enemy": "gobelin", "bg": "meadow", "can_flee": false, "tutorial": true, "on_win": [{"cmd": "set_flag", "flag": "first_battle_done"}, {"cmd": "say", "text": "Frapper au bon moment… Orso avait raison.", "who": "kael", "expr": "happy"}, {"cmd": "say", "text": "Ces créatures sortent des fissures. Si je les referme, l'aube reviendra peut-être.", "who": "kael"}, {"cmd": "notify", "text": "La flèche dorée indique la prochaine fissure.", "icon": "star"}]}
+  ]
+}

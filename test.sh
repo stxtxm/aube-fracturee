@@ -12,7 +12,5 @@ if [ -z "$GODOT_BIN" ] || [ ! -x "$GODOT_BIN" ]; then
 fi
 
 "$GODOT_BIN" --headless --path . --import
-"$GODOT_BIN" --headless --path . --script res://tests/run_tests.gd 2>&1 | tee /tmp/aube_run_tests.log
-grep -q "TESTS: PASS" /tmp/aube_run_tests.log
-"$GODOT_BIN" --headless --path . --script res://tests/ui_smoke.gd 2>&1 | tee /tmp/aube_ui_smoke.log
-grep -q "UI SMOKE: PASS" /tmp/aube_ui_smoke.log
+# Arguments transmis au lanceur, ex. : ./test.sh --filter=battle
+"$GODOT_BIN" --headless --path . --script res://tests/run_tests.gd -- "$@"

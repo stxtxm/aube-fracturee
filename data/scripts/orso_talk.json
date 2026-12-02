@@ -1,0 +1,11 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "dawn_restored", "then": [{"cmd": "say", "text": "Regarde-moi ce soleil ! Tu as rendu son aube à l'île, petit. Le phare ne s'éteindra plus.", "who": "orso", "expr": "happy"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "!first_battle_done", "then": [{"cmd": "say", "text": "Les hautes herbes sont au sud du camp. Souviens-toi : appuie quand l'anneau doré se referme !", "who": "orso"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": {"item": "dawn_shard", "gte": 3}, "then": [{"cmd": "say", "text": "Les trois éclats ! Je les sens vibrer d'ici.", "who": "orso", "expr": "happy"}, {"cmd": "say", "text": "Va au phare, sur le cap au nord-est. Je te rejoins là-bas.", "who": "orso"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "!fracture_prairie", "then": [{"cmd": "say", "text": "La première fissure s'est ouverte entre les deux prairies, au sud-ouest. Un monstre d'ambre la garde.", "who": "orso"}, {"cmd": "say", "text": "Il est coriace : gagne quelques niveaux avant de l'affronter. Niveau 4, au moins.", "who": "orso", "expr": "worried"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "!fracture_foret", "then": [{"cmd": "say", "text": "La deuxième fissure est dans la forêt de l'Est. Les loups y sont devenus enragés…", "who": "orso", "expr": "worried"}, {"cmd": "say", "text": "Depuis que tu as ramené ce premier éclat, Mira a sorti de meilleures lames. Passe la voir.", "who": "orso"}, {"cmd": "end"}]},
+    {"cmd": "say", "text": "La dernière fissure est près des ruines, au nord. C'était un temple de l'aube, autrefois.", "who": "orso"},
+    {"cmd": "say", "text": "Ce qui la garde est ancien, et lourd comme la pierre. Sois prêt.", "who": "orso", "expr": "worried"}
+  ]
+}

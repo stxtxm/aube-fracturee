@@ -1,0 +1,15 @@
+{
+  "tonic": {"name": "Tonique", "kind": "consumable", "icon": "potion", "price": 12, "heal": 35, "desc": "Rend 35 PV."},
+  "elixir": {"name": "Grand tonique", "kind": "consumable", "icon": "potion_big", "price": 30, "heal": 90, "desc": "Rend 90 PV."},
+  "antidote": {"name": "Antidote", "kind": "consumable", "icon": "antidote", "price": 8, "cure": "poison", "desc": "Soigne le poison."},
+  "dawn_vial": {"name": "Fiole d'aube", "kind": "consumable", "icon": "vial", "price": 25, "ap": 3, "battle_only": true, "desc": "Combat : +3 Élan."},
+  "bronze_blade": {"name": "Lame de bronze", "kind": "weapon", "icon": "sword", "price": 24, "tier": 1, "stats": {"atk": 3}, "desc": "+3 attaque."},
+  "warden_blade": {"name": "Lame du veilleur", "kind": "weapon", "icon": "sword2", "price": 60, "tier": 2, "stats": {"atk": 6}, "desc": "+6 attaque."},
+  "dawn_blade": {"name": "Lame d'aube", "kind": "weapon", "icon": "sword2", "price": 130, "tier": 3, "stats": {"atk": 10, "crit": 0.05}, "desc": "+10 attaque, +5 % critique."},
+  "leather_coat": {"name": "Veste renforcée", "kind": "armor", "icon": "armor", "price": 20, "tier": 1, "stats": {"def": 2}, "desc": "+2 défense."},
+  "warden_coat": {"name": "Manteau du veilleur", "kind": "armor", "icon": "armor2", "price": 55, "tier": 2, "stats": {"def": 4}, "desc": "+4 défense."},
+  "tide_cloak": {"name": "Cape de marée", "kind": "armor", "icon": "armor2", "price": 110, "tier": 3, "stats": {"def": 7, "max_hp": 10}, "desc": "+7 défense, +10 PV max."},
+  "heart_charm": {"name": "Talisman de vitalité", "kind": "charm", "icon": "charm", "price": 32, "tier": 1, "stats": {"max_hp": 10}, "desc": "+10 PV max."},
+  "sun_charm": {"name": "Talisman solaire", "kind": "charm", "icon": "charm", "price": 0, "tier": 2, "stats": {"max_hp": 15, "max_ap": 1}, "desc": "+15 PV max, +1 Élan max."},
+  "dawn_shard": {"name": "Éclat d'aube", "kind": "key", "icon": "shard", "price": 0, "desc": "Un fragment de la lentille du Phare. Il pulse comme un cœur."}
+}

@@ -1,0 +1,65 @@
+{
+  "mira": {
+    "name": "Étal de Mira",
+    "keeper": "Mira",
+    "portrait": "mira",
+    "greeting": "Bienvenue à mon étal ! Tout est fait main… ou presque.",
+    "thanks": "Merci ! Prends soin de toi là-dehors.",
+    "items": [
+      {
+        "item": "tonic"
+      },
+      {
+        "item": "antidote"
+      },
+      {
+        "item": "dawn_vial"
+      },
+      {
+        "item": "elixir",
+        "if": {
+          "item": "dawn_shard",
+          "gte": 1
+        }
+      },
+      {
+        "item": "bronze_blade"
+      },
+      {
+        "item": "leather_coat"
+      },
+      {
+        "item": "heart_charm"
+      },
+      {
+        "item": "warden_blade",
+        "if": {
+          "item": "dawn_shard",
+          "gte": 1
+        }
+      },
+      {
+        "item": "warden_coat",
+        "if": {
+          "item": "dawn_shard",
+          "gte": 1
+        }
+      },
+      {
+        "item": "dawn_blade",
+        "if": {
+          "item": "dawn_shard",
+          "gte": 2
+        }
+      },
+      {
+        "item": "tide_cloak",
+        "if": {
+          "item": "dawn_shard",
+          "gte": 2
+        }
+      }
+    ],
+    "speaker": "mira"
+  }
+}

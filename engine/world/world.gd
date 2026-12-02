@@ -1,0 +1,634 @@
+extends Node2D
+## Monde explorable : charge une carte de data/maps, place les entités, déplace
+## le héros case par case, gère collisions, interactions, déclencheurs,
+## rencontres, caméra, météo et teinte d'aube.
+## Il ne lance rien lui-même : il émet des signaux que game_root.gd traite
+## (scripts, combats). `controllable` est piloté par game_root.
+
+signal interact_requested(entity: Dictionary)
+signal trigger_entered(entity: Dictionary)
+signal encounter(zone: Dictionary)
+signal prompt_changed(text: String)
+signal zone_entered(zone_name: String)
+signal player_stepped(cell: Vector2i)
+
+const MapView = preload("res://engine/world/map_view.gd")
+const Actor = preload("res://engine/world/actor.gd")
+const Prop = preload("res://engine/world/prop.gd")
+const EntitySchema = preload("res://engine/world/entity_schema.gd")
+const TILE := 32
+const ZOOM := 2.6
+const RUN_FACTOR := 0.62
+const TURN_DELAY := 0.085
+const DEFAULT_PROMPTS := {
+	"npc": "Parler", "shop": "Acheter", "stele": "Se reposer", "chest": "Ouvrir",
+	"sign": "Lire", "fracture": "Examiner", "prop": "Examiner",
+}
+const SOLID_BY_DEFAULT := ["npc", "shop", "stele", "chest", "prop", "fracture", "sign"]
+
+var map_id := ""
+var map_data: Dictionary = {}
+var map_view: MapView
+var objects: Node2D
+var player: Actor
+var camera: Camera2D
+var controllable := false
+var size := Vector2i.ZERO
+## id d'entité → nœud (Actor ou Prop). Seules les entités présentes y figurent.
+var nodes: Dictionary = {}
+
+var _grid: Array = []
+var _entities: Array = []
+var _stepping := false
+var _held := 0.0
+var _turn_timer := 0.0
+var _bump_cooldown := 0.0
+var _prompt := ""
+var _zone_name := ""
+var _tint: CanvasModulate
+var _tint_tween: Tween
+var _weather := "none"
+var _rain: CPUParticles2D
+var _lightning_timer := 0.0
+var _shake_power := 0.0
+var _shake_time := 0.0
+var _follow: Node2D
+var _camera_tween: Tween
+var _wander: Dictionary = {}
+var _fired_triggers: Dictionary = {}
+
+
+func _ready() -> void:
+	Game.changed.connect(_on_game_changed)
+
+
+func _on_game_changed(what: String) -> void:
+	if what in ["flags", "items", "all"]:
+		refresh_entities()
+
+
+func load_map(id: String, at: Vector2i, facing: Vector2i = Vector2i.DOWN) -> void:
+	for child in get_children():
+		child.queue_free()
+	nodes.clear()
+	_wander.clear()
+	_fired_triggers.clear()
+	map_id = id
+	map_data = Content.maps.get(id, {})
+	var rows: Array = map_data.get("rows", [])
+	size = Vector2i(str(rows[0]).length() if not rows.is_empty() else 0, rows.size())
+	_grid = MapView.parse(rows, map_data.get("legend", {}))
+	_entities = map_data.get("entities", [])
+	map_view = MapView.new()
+	add_child(map_view)
+	map_view.setup(_grid, size.x, size.y)
+	objects = Node2D.new()
+	objects.name = "Objects"
+	objects.y_sort_enabled = true
+	objects.z_index = 1
+	add_child(objects)
+	player = Actor.new(load(str(Content.config.get("hero", {}).get("sprite"))))
+	player.id = "player"
+	player.name = "Player"
+	objects.add_child(player)
+	player.place(at)
+	player.face(facing)
+	player.footstep.connect(_on_footstep)
+	camera = Camera2D.new()
+	camera.zoom = Vector2(ZOOM, ZOOM)
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 7.0
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = size.x * TILE
+	camera.limit_bottom = size.y * TILE
+	add_child(camera)
+	camera.make_current()
+	_follow = player
+	camera.global_position = player.global_position
+	camera.reset_smoothing()
+	_tint = CanvasModulate.new()
+	add_child(_tint)
+	_tint.color = dawn_color()
+	set_weather(str(map_data.get("weather", "none")))
+	refresh_entities(false)
+	_zone_name = _zone_name_at(at)
+	Audio.play_music(str(map_data.get("music", "")))
+	Audio.play_ambience(str(map_data.get("ambience", "")))
+	Game.map_id = id
+	Game.cell = at
+	Game.facing = facing
+
+
+# --- Requêtes --------------------------------------------------------------
+
+func tile_at(at: Vector2i) -> int:
+	if at.x < 0 or at.y < 0 or at.x >= size.x or at.y >= size.y:
+		return MapView.Tile.WATER
+	return int(_grid[at.y][at.x])
+
+
+func is_blocked(at: Vector2i, ignore: Node = null) -> bool:
+	if MapView.solid(tile_at(at)):
+		return true
+	if player != null and player != ignore and player.cell == at:
+		return true
+	for id in nodes:
+		var entity := entity_def(id)
+		if nodes[id] == ignore or not _is_solid(entity):
+			continue
+		if nodes[id] is Actor:
+			if nodes[id].cell == at:
+				return true
+		elif cells_of(entity).has(at):
+			return true
+	return false
+
+
+func entity_def(id: String) -> Dictionary:
+	for entity in _entities:
+		if str(entity.get("id")) == id:
+			return entity
+	return {}
+
+
+## Entité présente occupant cette case (hors déclencheurs).
+func entity_at(at: Vector2i) -> Dictionary:
+	for id in nodes:
+		var entity := entity_def(id)
+		if entity.get("kind") == "trigger":
+			continue
+		var occupied: Array = [nodes[id].cell] if nodes[id] is Actor else cells_of(entity)
+		if occupied.has(at):
+			return entity
+	return {}
+
+
+## Cases couvertes par une entité : `cell` est la case en bas à gauche de son emprise.
+static func cells_of(entity: Dictionary) -> Array:
+	var origin := _vec(entity.get("cell", [0, 0]))
+	var footprint := _vec(entity.get("size", [1, 1]))
+	var cells: Array = []
+	for dy in footprint.y:
+		for dx in footprint.x:
+			cells.append(origin + Vector2i(dx, -dy))
+	return cells
+
+
+## Case actuelle d'un acteur ("player", "self" résolu par l'appelant, id d'entité).
+func actor(id: String) -> Actor:
+	if id == "player":
+		return player
+	var node: Variant = nodes.get(id)
+	if node is Actor:
+		return node
+	if node != null and node.has_meta("keeper"):
+		return node.get_meta("keeper")
+	return null
+
+
+func entity_cell(id: String) -> Variant:
+	if id == "player":
+		return player.cell
+	if not nodes.has(id):
+		return null
+	if nodes[id] is Actor:
+		return nodes[id].cell
+	return _vec(entity_def(id).get("cell"))
+
+
+func cell_to_screen(at: Vector2i) -> Vector2:
+	return get_viewport().get_canvas_transform() * Actor.cell_center(at)
+
+
+func facing_cell() -> Vector2i:
+	return player.cell + player.facing
+
+
+func dawn_color() -> Color:
+	var dawn: Dictionary = Content.config.get("dawn", {})
+	var tints: Array = dawn.get("tints", ["#ffffff"])
+	if Game.flag(str(dawn.get("final_flag", ""))):
+		return Color(str(tints[-1]))
+	var index := clampi(Game.item_count(str(dawn.get("item", "dawn_shard"))), 0, tints.size() - 2)
+	return Color(str(tints[index]))
+
+
+# --- Entités -----------------------------------------------------------------
+
+## Fait apparaître/disparaître les entités selon leur condition « if » et
+## met à jour leurs états (coffre ouvert, phare allumé…).
+func refresh_entities(animate: bool = true) -> void:
+	if objects == null:
+		return
+	for entity in _entities:
+		var id := str(entity.get("id"))
+		var present := Game.check(entity.get("if"))
+		if present and not nodes.has(id):
+			var node := _spawn(entity)
+			if node != null:
+				nodes[id] = node
+				if animate and node is Actor:
+					node.pop_in()
+		elif not present and nodes.has(id):
+			var node: Node = nodes[id]
+			nodes.erase(id)
+			if animate and node.has_method("dissolve"):
+				node.dissolve()
+			else:
+				node.queue_free()
+		if nodes.has(id) and nodes[id] is Prop:
+			_apply_state(entity, nodes[id])
+	_update_prompt()
+
+
+func _spawn(entity: Dictionary) -> Node2D:
+	var kind := str(entity.get("kind"))
+	var origin := _vec(entity.get("cell"))
+	var footprint := _vec(entity.get("size", [1, 1]))
+	var anchor := Vector2((origin.x + footprint.x * 0.5) * TILE, (origin.y + 1) * TILE - 1)
+	match kind:
+		"trigger":
+			var marker := Node2D.new()
+			marker.name = str(entity.get("id"))
+			objects.add_child(marker)
+			return marker
+		"npc":
+			var npc := Actor.new(load(str(entity["sprite"])))
+			npc.id = str(entity["id"])
+			npc.name = npc.id
+			objects.add_child(npc)
+			npc.place(origin)
+			npc.face(Game.DIRS.get(str(entity.get("facing", "down")), Vector2i.DOWN))
+			if int(entity.get("wander", 0)) > 0:
+				_wander[npc.id] = {"home": origin, "radius": int(entity["wander"]), "timer": randf_range(1.5, 4.0)}
+			return npc
+		"shop":
+			var stall := Prop.new()
+			stall.name = str(entity["id"])
+			stall.position = anchor
+			objects.add_child(stall)
+			var texture: Texture2D = load(str(entity.get("sprite", EntitySchema.DEFAULT_SPRITES["shop"])))
+			stall.setup(texture, 2)
+			stall.fixed_frame = 0
+			var keeper := Actor.new(load(str(entity["keeper"])))
+			keeper.id = stall.name
+			keeper.position = Vector2(0, -18)
+			keeper.cell = origin + Vector2i(int(footprint.x / 2), 0)
+			stall.add_child(keeper)
+			stall.set_meta("keeper", keeper)
+			var front := Prop.new()
+			stall.add_child(front)
+			front.setup(texture, 2)
+			front.fixed_frame = 1
+			return stall
+	var prop := Prop.new()
+	prop.name = str(entity.get("id"))
+	prop.position = anchor
+	objects.add_child(prop)
+	if kind == "sign" and not entity.has("sprite"):
+		prop.setup(MapView.TILESET_TEX, 1, 0.0, Rect2(7 * TILE, 6 * TILE, TILE, TILE))
+		return prop
+	var path := str(entity.get("sprite", EntitySchema.DEFAULT_SPRITES.get(kind, "")))
+	var frames := int(entity.get("frames", EntitySchema.DEFAULT_FRAMES.get(kind, 1)))
+	var fps := float(entity.get("fps", {"stele": 5.0, "fracture": 8.0}.get(kind, 0.0)))
+	prop.setup(load(path), frames, fps)
+	return prop
+
+
+func _apply_state(entity: Dictionary, prop: Prop) -> void:
+	var kind := str(entity.get("kind"))
+	var glow: Variant = entity.get("glow", {"stele": "#ffd77a", "fracture": "#ff9a5c"}.get(kind))
+	var frame := int(entity.get("frame", -1))
+	if kind == "chest":
+		frame = 1 if Game.flag("chest:%s" % entity.get("id")) else 0
+	for state in entity.get("states", []):
+		if Game.check(state.get("if")):
+			frame = int(state.get("frame", frame))
+			glow = state.get("glow", glow)
+			break
+	if prop.frames > 1 or frame >= 0:
+		prop.fixed_frame = frame
+	if glow != null and Color.html_is_valid(str(glow)):
+		prop.set_glow(Color(str(glow)), float(entity.get("light", 46.0)))
+	else:
+		prop.clear_glow()
+
+
+func _is_solid(entity: Dictionary) -> bool:
+	return bool(entity.get("solid", SOLID_BY_DEFAULT.has(str(entity.get("kind")))))
+
+
+# --- Déplacement du héros ------------------------------------------------
+
+func _process(delta: float) -> void:
+	_bump_cooldown = maxf(_bump_cooldown - delta, 0.0)
+	_update_camera(delta)
+	_update_weather(delta)
+	if controllable:
+		_update_wander(delta)
+		if not _stepping:
+			_read_movement(delta)
+	if map_view != null and player != null:
+		map_view.set_motes_center(player.position)
+
+
+func _read_movement(delta: float) -> void:
+	var dir := _input_dir()
+	if dir == Vector2i.ZERO:
+		_held = 0.0
+		_turn_timer = 0.0
+		player.stop()
+		return
+	if _held == 0.0 and dir != player.facing and not player.moving:
+		# Pression brève dans une nouvelle direction : on se tourne sans avancer.
+		player.face(dir)
+		_turn_timer = TURN_DELAY
+		_update_prompt()
+	_held += delta
+	if _turn_timer > 0.0:
+		_turn_timer -= delta
+		return
+	_walk(dir)
+
+
+func _walk(dir: Vector2i) -> void:
+	_stepping = true
+	while true:
+		if is_blocked(player.cell + dir):
+			player.face(dir)
+			player.stop()
+			if _bump_cooldown <= 0.0:
+				_bump_cooldown = 0.3
+				player.bump()
+				Audio.play_sfx("bump", 1.0, -6.0)
+			_update_prompt()
+			break
+		await player.step(dir, step_duration())
+		if _after_step() or not controllable:
+			break
+		dir = _input_dir()
+		if dir == Vector2i.ZERO:
+			break
+	if _input_dir() == Vector2i.ZERO or not controllable:
+		player.stop()
+	_stepping = false
+
+
+func step_duration() -> float:
+	return player.step_time * (RUN_FACTOR if is_running() else 1.0)
+
+
+func is_running() -> bool:
+	if Input.is_action_pressed("cancel"):
+		return true
+	return Controls.device == Controls.TOUCH and Controls.move_vector().length() > 0.92
+
+
+func _input_dir() -> Vector2i:
+	var v := Controls.move_vector()
+	if v.length() < 0.3:
+		return Vector2i.ZERO
+	if absf(v.x) > absf(v.y):
+		return Vector2i(int(signf(v.x)), 0)
+	return Vector2i(0, int(signf(v.y)))
+
+
+## Après chaque pas : herbes, déclencheurs, zones, rencontres.
+## Renvoie vrai si la marche doit s'interrompre.
+func _after_step() -> bool:
+	Game.cell = player.cell
+	Game.facing = player.facing
+	Game.steps_since_battle += 1
+	var in_grass := tile_at(player.cell) == MapView.Tile.TALL
+	player.set_in_grass(in_grass)
+	if in_grass:
+		map_view.trigger_grass_rustle(player.cell)
+	player_stepped.emit(player.cell)
+	_update_prompt()
+	var zone_name := _zone_name_at(player.cell)
+	if zone_name != _zone_name:
+		_zone_name = zone_name
+		if not zone_name.is_empty():
+			zone_entered.emit(zone_name)
+	for entity in _entities:
+		if entity.get("kind") != "trigger" or not nodes.has(str(entity.get("id"))):
+			continue
+		var cells := cells_of(entity)
+		# Seulement en entrant dans la zone, pas à chaque pas à l'intérieur.
+		if cells.has(player.cell) and not cells.has(player.cell - player.facing):
+			var id := str(entity["id"])
+			if bool(entity.get("once", false)) and (_fired_triggers.has(id) or Game.flag("trigger:" + id)):
+				continue
+			_fired_triggers[id] = true
+			player.stop()
+			trigger_entered.emit(entity)
+			return true
+	if in_grass and _roll_encounter():
+		return true
+	return false
+
+
+func _roll_encounter() -> bool:
+	var grace := int(Content.config.get("battle", {}).get("encounter_grace_steps", 4))
+	if Game.steps_since_battle < grace:
+		return false
+	for zone in map_data.get("zones", []):
+		if not _zone_has(zone, player.cell) or not Game.check(zone.get("if")):
+			continue
+		var table: Dictionary = zone.get("encounters", {})
+		if table.is_empty():
+			continue
+		# La probabilité grimpe doucement avec les pas : pas de longues séries vides.
+		var rate := float(table.get("rate", 0.1)) * (1.0 + 0.08 * maxi(Game.steps_since_battle - grace, 0))
+		if randf() < minf(rate, 0.5):
+			player.stop()
+			encounter.emit(zone)
+			return true
+	return false
+
+
+func _zone_name_at(at: Vector2i) -> String:
+	for zone in map_data.get("zones", []):
+		if _zone_has(zone, at) and not str(zone.get("name", "")).is_empty():
+			return str(zone["name"])
+	return ""
+
+
+static func _zone_has(zone: Dictionary, at: Vector2i) -> bool:
+	var r: Array = zone.get("rect", [0, 0, 0, 0])
+	return Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])).has_point(at)
+
+
+## Interaction avec ce qui se trouve devant le héros (bouton A).
+func try_interact() -> bool:
+	if not controllable or _stepping:
+		return false
+	var entity := entity_at(facing_cell())
+	if entity.is_empty() or not _can_interact(entity):
+		return false
+	var node: Variant = actor(str(entity.get("id")))
+	if node != null and node != player:
+		node.face_toward(player.cell)
+	interact_requested.emit(entity)
+	return true
+
+
+func _can_interact(entity: Dictionary) -> bool:
+	var kind := str(entity.get("kind"))
+	if kind == "chest":
+		return not Game.flag("chest:%s" % entity.get("id"))
+	return entity.has("interact") or kind in ["shop", "stele", "sign", "chest"]
+
+
+func _update_prompt() -> void:
+	var text := ""
+	if player != null:
+		var entity := entity_at(facing_cell())
+		if not entity.is_empty() and _can_interact(entity):
+			text = str(entity.get("prompt", DEFAULT_PROMPTS.get(str(entity.get("kind")), "Examiner")))
+	if text != _prompt:
+		_prompt = text
+		prompt_changed.emit(text)
+
+
+func current_prompt() -> String:
+	return _prompt
+
+
+func _update_wander(delta: float) -> void:
+	for id in _wander:
+		var npc: Actor = nodes.get(id)
+		if npc == null or npc.moving:
+			continue
+		var data: Dictionary = _wander[id]
+		data["timer"] -= delta
+		if data["timer"] > 0.0:
+			continue
+		data["timer"] = randf_range(2.0, 4.5)
+		var dir: Vector2i = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].pick_random()
+		var target := npc.cell + dir
+		var home: Vector2i = data["home"]
+		if absi(target.x - home.x) + absi(target.y - home.y) <= int(data["radius"]) and not is_blocked(target, npc) and target != facing_cell():
+			npc.step_time = 0.3
+			_npc_step(npc, dir)
+		else:
+			npc.face(dir)
+
+
+func _npc_step(npc: Actor, dir: Vector2i) -> void:
+	await npc.step(dir)
+	npc.stop()
+
+
+func _on_footstep(pos: Vector2) -> void:
+	var grass := tile_at(player.cell) == MapView.Tile.TALL
+	Audio.play_sfx("step", randf_range(0.85, 1.1) * (0.8 if grass else 1.0), -10.0)
+	if map_view != null and grass:
+		map_view.trigger_grass_rustle(Vector2i(pos / TILE))
+
+
+# --- Caméra, teinte, météo -----------------------------------------------
+
+func shake(power: float = 4.0, time: float = 0.3) -> void:
+	_shake_power = maxf(_shake_power, power)
+	_shake_time = maxf(_shake_time, time)
+
+
+## Déplace la caméra vers une case (ou suit un acteur) ; awaitable.
+func camera_to(target: Variant, time: float = 0.8, zoom: float = 0.0) -> void:
+	if _camera_tween != null and _camera_tween.is_valid():
+		_camera_tween.kill()
+	_camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if target is Node2D:
+		_follow = target
+		_camera_tween.tween_property(camera, "global_position", target.global_position, maxf(time, 0.01))
+	elif target is Vector2i or target is Vector2:
+		_follow = null
+		var point: Vector2 = Actor.cell_center(target) if target is Vector2i else target
+		_camera_tween.tween_property(camera, "global_position", point, maxf(time, 0.01))
+	if zoom > 0.0:
+		_camera_tween.tween_property(camera, "zoom", Vector2(zoom, zoom), maxf(time, 0.01))
+	await _camera_tween.finished
+
+
+func camera_follow(node: Node2D) -> void:
+	_follow = node
+
+
+func reset_camera(time: float = 0.5) -> void:
+	await camera_to(player, time, ZOOM)
+
+
+func _update_camera(delta: float) -> void:
+	if camera == null:
+		return
+	var tweening := _camera_tween != null and _camera_tween.is_valid() and _camera_tween.is_running()
+	if _follow != null and is_instance_valid(_follow) and not tweening:
+		camera.global_position = _follow.global_position
+	if _shake_time > 0.0:
+		_shake_time -= delta
+		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake_power
+		_shake_power = lerpf(_shake_power, 0.0, clampf(delta * 6.0, 0.0, 1.0))
+	else:
+		camera.offset = Vector2.ZERO
+
+
+func tint_to(color: Color, time: float = 1.0) -> void:
+	if _tint_tween != null and _tint_tween.is_valid():
+		_tint_tween.kill()
+	_tint_tween = create_tween()
+	_tint_tween.tween_property(_tint, "color", color, maxf(time, 0.01))
+	await _tint_tween.finished
+
+
+func set_weather(type: String) -> void:
+	_weather = type
+	if _rain != null:
+		_rain.queue_free()
+		_rain = null
+	Audio.play_ambience("rain_loop" if type != "none" else str(map_data.get("ambience", "")))
+	if type == "none":
+		return
+	_rain = CPUParticles2D.new()
+	_rain.amount = 160 if type == "storm" else 90
+	_rain.lifetime = 0.55
+	_rain.preprocess = 0.6
+	_rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_rain.emission_rect_extents = Vector2(300, 10)
+	_rain.position = Vector2(0, -170)
+	_rain.direction = Vector2(-0.25, 1)
+	_rain.spread = 3.0
+	_rain.gravity = Vector2.ZERO
+	_rain.initial_velocity_min = 520.0
+	_rain.initial_velocity_max = 640.0
+	_rain.scale_amount_min = 1.0
+	_rain.scale_amount_max = 1.0
+	_rain.color = Color(0.75, 0.82, 1.0, 0.5)
+	_rain.z_index = 10
+	_rain.texture = _rain_texture()
+	camera.add_child(_rain)
+	_lightning_timer = randf_range(4.0, 8.0)
+
+
+func _update_weather(delta: float) -> void:
+	if _weather != "storm":
+		return
+	_lightning_timer -= delta
+	if _lightning_timer <= 0.0:
+		_lightning_timer = randf_range(6.0, 11.0)
+		Screen.flash(Color(0.85, 0.9, 1.0, 0.55), 0.35)
+		Audio.play_sfx("thunder", randf_range(0.9, 1.05), -4.0)
+
+
+static func _rain_texture() -> Texture2D:
+	var image := Image.create(1, 7, false, Image.FORMAT_RGBA8)
+	for y in 7:
+		image.set_pixel(0, y, Color(1, 1, 1, float(y + 1) / 7.0))
+	return ImageTexture.create_from_image(image)
+
+
+static func _vec(value: Variant) -> Vector2i:
+	if typeof(value) == TYPE_ARRAY and value.size() == 2:
+		return Vector2i(int(value[0]), int(value[1]))
+	return Vector2i.ZERO

@@ -1,0 +1,6 @@
+{
+  "dawn_strike": {"name": "Frappe d'aube", "level": 1, "ap": 2, "power": 1.8, "timed": true, "vfx": "slash_gold", "desc": "Coup puissant (×1,8). Frappe au bon moment !"},
+  "second_wind": {"name": "Second souffle", "level": 3, "ap": 3, "heal_pct": 0.45, "cure": "poison", "vfx": "heal", "desc": "Rend 45 % des PV et soigne le poison."},
+  "flash_cut": {"name": "Taille-éclair", "level": 5, "ap": 2, "power": 1.0, "timed": true, "effect": "stun", "chance": 0.7, "vfx": "slash_blue", "desc": "Dégâts normaux, 70 % d'étourdir."},
+  "sunburst": {"name": "Rayon solaire", "level": 8, "ap": 4, "power": 2.8, "timed": true, "vfx": "burst", "desc": "Déchaîne l'aube (×2,8)."}
+}

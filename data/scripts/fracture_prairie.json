@@ -1,0 +1,10 @@
+{
+  "commands": [
+    {"cmd": "sfx", "id": "charge"},
+    {"cmd": "shake", "power": 2, "time": 0.6},
+    {"cmd": "flash", "color": "#ffb36b", "time": 0.4},
+    {"cmd": "say", "text": "Une fissure suinte une lumière d'ambre. Quelque chose d'énorme remue de l'autre côté…"},
+    {"cmd": "if", "cond": {"not": {"level": 4}}, "then": [{"cmd": "say", "text": "Une présence redoutable rôde ici… (Niveau conseillé : 4)"}]},
+    {"cmd": "choice", "text": "Toucher la fissure ?", "options": [{"text": "Toucher la fissure", "then": [{"cmd": "emote", "actor": "player", "icon": "exclaim"}, {"cmd": "sfx", "id": "boss_roar"}, {"cmd": "shake", "power": 6, "time": 0.8}, {"cmd": "battle", "enemy": "ambrelin", "bg": "meadow", "music": "boss", "on_win": [{"cmd": "sfx", "id": "shard"}, {"cmd": "flash", "color": "#fff4d6", "time": 0.8}, {"cmd": "set_flag", "flag": "fracture_prairie"}, {"cmd": "give_item", "item": "dawn_shard", "quiet": true}, {"cmd": "banner", "title": "Éclat d'aube", "subtitle": "{item:dawn_shard} / 3 — la fissure se referme", "time": 2.6}, {"cmd": "tint", "dawn": true, "time": 2.0}, {"cmd": "say", "text": "La lumière revient… un peu. Il reste deux fissures.", "who": "kael", "expr": "happy"}, {"cmd": "save"}]}]}, {"text": "Reculer", "then": []}]}
+  ]
+}

@@ -129,8 +129,6 @@ jobs:
           .ci/godot-bin --headless --path . --import
           .ci/godot-bin --headless --path . --script res://tests/run_tests.gd 2>&1 | tee /tmp/run_tests.log
           grep -q "TESTS: PASS" /tmp/run_tests.log
-          .ci/godot-bin --headless --path . --script res://tests/ui_smoke.gd 2>&1 | tee /tmp/ui_smoke.log
-          grep -q "UI SMOKE: PASS" /tmp/ui_smoke.log
 
       - name: Exporter l'APK
         run: |

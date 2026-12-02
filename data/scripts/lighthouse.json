@@ -1,0 +1,27 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "dawn_restored", "then": [{"cmd": "say", "text": "Le phare veille de nouveau sur l'île. Sa lumière dorée balaie la mer jusqu'à l'horizon."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": {"not": {"item": "dawn_shard", "gte": 3}}, "then": [{"cmd": "say", "text": "La porte du phare est scellée. Trois creux en forme d'éclat ornent la serrure. (Éclats : {item:dawn_shard}/3)"}, {"cmd": "end"}]},
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "teleport", "actor": "orso", "to": [44, 9], "face": "up"},
+    {"cmd": "move", "actor": "orso", "to": [43, 7], "run": true},
+    {"cmd": "face", "actor": "player", "dir": "orso"},
+    {"cmd": "say", "text": "Te voilà ! Les éclats… ils chantent. Pose-les dans la serrure, petit.", "who": "orso", "expr": "happy"},
+    {"cmd": "face", "actor": "player", "dir": "up"},
+    {"cmd": "sfx", "id": "shard"},
+    {"cmd": "flash", "color": "#ffe6a3", "time": 0.6},
+    {"cmd": "take_item", "item": "dawn_shard", "count": 3},
+    {"cmd": "wait", "time": 0.6},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "shake", "power": 4, "time": 0.8},
+    {"cmd": "music", "id": null, "fade": 1.5},
+    {"cmd": "tint", "color": "#6f6aa8", "time": 1.5},
+    {"cmd": "emote", "actor": "orso", "icon": "exclaim"},
+    {"cmd": "say", "text": "Attends… La lumière s'éteint ! Quelque chose descend de la lanterne !", "who": "orso", "expr": "worried"},
+    {"cmd": "sfx", "id": "boss_roar"},
+    {"cmd": "shake", "power": 8, "time": 1.0},
+    {"cmd": "say", "text": "« Cette aube est à moi. La nuit l'a gagnée, petit naufragé. »"},
+    {"cmd": "letterbox", "on": false},
+    {"cmd": "battle", "enemy": "nocturne", "bg": "lighthouse", "music": "boss", "can_flee": false, "on_lose": [{"cmd": "give_item", "item": "dawn_shard", "count": 3, "quiet": true}, {"cmd": "tint", "dawn": true, "time": 0.5}, {"cmd": "say", "text": "Kael est projeté hors du phare. Les éclats roulent dans le sable… Orso les ramasse.", "who": "orso", "expr": "worried"}, {"cmd": "say", "text": "Reprends ton souffle. Cette ombre ne gagnera pas deux fois.", "who": "orso"}, {"cmd": "heal"}], "on_win": [{"cmd": "letterbox", "on": true}, {"cmd": "sfx", "id": "lighthouse_ignite"}, {"cmd": "set_flag", "flag": "dawn_restored"}, {"cmd": "flash", "color": "#ffffff", "time": 1.5}, {"cmd": "shake", "power": 5, "time": 1.2}, {"cmd": "tint", "dawn": true, "time": 3.0}, {"cmd": "music", "id": "finale", "fade": 2.0}, {"cmd": "camera", "to": [43, 4], "time": 2.0}, {"cmd": "wait", "time": 1.0}, {"cmd": "banner", "title": "L'aube est revenue", "subtitle": "Le Phare de l'Aube brille de nouveau", "time": 3.5}, {"cmd": "camera", "follow": true, "time": 1.2}, {"cmd": "face", "actor": "player", "dir": "orso"}, {"cmd": "say", "text": "Tu l'as fait… Regarde, le soleil se lève enfin sur l'île !", "who": "orso", "expr": "happy"}, {"cmd": "say", "text": "Je… je ne sais même pas d'où je viens. Mais ici, je crois que j'ai trouvé ma place.", "who": "kael", "expr": "happy"}, {"cmd": "say", "text": "Alors reste, petit. Un phare a toujours besoin d'un gardien. Et moi, je me fais vieux.", "who": "orso", "expr": "happy"}, {"cmd": "emote", "actor": "orso", "icon": "heart"}, {"cmd": "letterbox", "on": false}, {"cmd": "banner", "title": "Merci d'avoir joué !", "subtitle": "L'île est à toi : explore-la librement", "time": 3.5}, {"cmd": "save"}]}
+  ]
+}

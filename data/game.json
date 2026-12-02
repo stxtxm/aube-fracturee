@@ -1,0 +1,134 @@
+{
+  "title": "Aube Fracturée",
+  "chapter": "Chapitre 1 — Le Phare éteint",
+  "hero": {
+    "name": "Kael",
+    "sprite": "res://assets/hero_overworld.png",
+    "battle_sprite": "res://assets/hero_battle.png",
+    "portrait": "kael",
+    "base": {
+      "max_hp": 36,
+      "atk": 11,
+      "def": 3,
+      "max_ap": 5,
+      "crit": 0.08
+    },
+    "growth": {
+      "max_hp": 6,
+      "atk": 2,
+      "def": 1
+    },
+    "xp_base": 20,
+    "xp_growth": 14,
+    "max_level": 30
+  },
+  "start": {
+    "map": "island",
+    "cell": [
+      3,
+      9
+    ],
+    "facing": "right",
+    "gold": 20,
+    "items": {
+      "tonic": 1
+    },
+    "equipment": {},
+    "flags": {},
+    "script": "prologue"
+  },
+  "battle": {
+    "start_ap": 1,
+    "encounter_grace_steps": 4,
+    "timing": {
+      "perfect": 0.09,
+      "good": 0.2
+    },
+    "attack_mult": {
+      "perfect": 1.5,
+      "good": 1.15,
+      "miss": 0.9
+    },
+    "block_mult": {
+      "perfect": 0.25,
+      "good": 0.6,
+      "miss": 1.0
+    },
+    "guard_mult": 0.5,
+    "crit_mult": 1.6,
+    "flee_chance": 0.6,
+    "victory_heal": 4
+  },
+  "dawn": {
+    "item": "dawn_shard",
+    "tints": [
+      "#8f93c9",
+      "#a9a3cf",
+      "#cdb5c6",
+      "#ead2bf",
+      "#ffffff"
+    ],
+    "final_flag": "dawn_restored"
+  },
+  "objectives": [
+    {
+      "id": "tutorial",
+      "text": "Traverser les hautes herbes au sud du camp",
+      "when": "intro_done",
+      "done": "first_battle_done",
+      "target": [
+        11,
+        15
+      ]
+    },
+    {
+      "id": "shards",
+      "text": "Refermer les fissures · éclats d'aube {item:dawn_shard}/3",
+      "when": "first_battle_done",
+      "done": [
+        "fracture_prairie",
+        "fracture_foret",
+        "fracture_ruines"
+      ],
+      "target": [
+        "fracture_prairie",
+        "fracture_foret",
+        "fracture_ruines"
+      ]
+    },
+    {
+      "id": "lighthouse",
+      "text": "Rallumer le Phare de l'Aube, au nord-est",
+      "when": [
+        "fracture_prairie",
+        "fracture_foret",
+        "fracture_ruines"
+      ],
+      "done": "dawn_restored",
+      "target": "lighthouse"
+    },
+    {
+      "id": "free",
+      "text": "L'aube est revenue · Explore l'île librement",
+      "when": "dawn_restored",
+      "done": false
+    }
+  ],
+  "speakers": {
+    "kael": {
+      "name": "{hero}",
+      "portrait": "kael",
+      "pitch": 1.05
+    },
+    "orso": {
+      "name": "Orso",
+      "portrait": "orso",
+      "pitch": 0.78
+    },
+    "mira": {
+      "name": "Mira",
+      "portrait": "mira",
+      "pitch": 1.3
+    }
+  }
+}

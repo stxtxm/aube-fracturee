@@ -1,0 +1,450 @@
+{
+  "gobelin": {
+    "name": "Gobelin mousse",
+    "sprite": "res://assets/enemies/enemy_gobelin.png",
+    "frames": 4,
+    "scale": 3.0,
+    "level": 1,
+    "hp": 26,
+    "atk": 8,
+    "def": 2,
+    "xp": 14,
+    "gold": 6,
+    "drops": [
+      {
+        "item": "tonic",
+        "chance": 0.15
+      }
+    ],
+    "moves": [
+      {
+        "name": "Coup de lame",
+        "power": 1.0,
+        "weight": 3
+      },
+      {
+        "name": "Lève son bouclier",
+        "effect": "guard",
+        "weight": 1
+      }
+    ]
+  },
+  "slime": {
+    "name": "Slime d'ambre",
+    "sprite": "res://assets/enemies/enemy_slime.png",
+    "frames": 4,
+    "scale": 3.0,
+    "level": 1,
+    "hp": 30,
+    "atk": 7,
+    "def": 1,
+    "xp": 14,
+    "gold": 5,
+    "drops": [
+      {
+        "item": "antidote",
+        "chance": 0.2
+      }
+    ],
+    "moves": [
+      {
+        "name": "Charge molle",
+        "power": 0.9,
+        "weight": 3
+      },
+      {
+        "name": "Jet collant",
+        "power": 0.6,
+        "effect": "poison",
+        "chance": 0.5,
+        "weight": 2
+      }
+    ]
+  },
+  "corbeau": {
+    "name": "Corbeau crépusculaire",
+    "sprite": "res://assets/enemies/enemy_corbeau.png",
+    "frames": 4,
+    "scale": 3.0,
+    "level": 3,
+    "hp": 34,
+    "atk": 11,
+    "def": 3,
+    "xp": 20,
+    "gold": 9,
+    "drops": [
+      {
+        "item": "tonic",
+        "chance": 0.2
+      }
+    ],
+    "moves": [
+      {
+        "name": "Coups de bec",
+        "power": 0.6,
+        "hits": 2,
+        "weight": 2
+      },
+      {
+        "name": "Piqué",
+        "power": 1.1,
+        "weight": 2
+      }
+    ]
+  },
+  "loup": {
+    "name": "Loup cendré",
+    "sprite": "res://assets/enemies/enemy_loup.png",
+    "frames": 4,
+    "scale": 3.0,
+    "level": 4,
+    "hp": 46,
+    "atk": 13,
+    "def": 4,
+    "xp": 26,
+    "gold": 11,
+    "drops": [
+      {
+        "item": "tonic",
+        "chance": 0.2
+      }
+    ],
+    "moves": [
+      {
+        "name": "Morsure",
+        "power": 1.0,
+        "weight": 3
+      },
+      {
+        "name": "Bond féroce",
+        "power": 2.0,
+        "telegraph": "Le loup se ramasse, prêt à bondir…",
+        "weight": 1
+      }
+    ]
+  },
+  "spectre": {
+    "name": "Spectre d'aube",
+    "sprite": "res://assets/enemies/enemy_spectre.png",
+    "frames": 4,
+    "scale": 3.0,
+    "level": 6,
+    "hp": 54,
+    "atk": 15,
+    "def": 5,
+    "xp": 34,
+    "gold": 15,
+    "drops": [
+      {
+        "item": "dawn_vial",
+        "chance": 0.15
+      }
+    ],
+    "moves": [
+      {
+        "name": "Toucher glacé",
+        "power": 1.0,
+        "weight": 2
+      },
+      {
+        "name": "Drain d'aube",
+        "power": 0.8,
+        "effect": "drain",
+        "weight": 2
+      },
+      {
+        "name": "Hantise",
+        "power": 0.4,
+        "effect": "stun",
+        "chance": 0.3,
+        "weight": 1
+      }
+    ]
+  },
+  "golem": {
+    "name": "Golem sylvestre",
+    "sprite": "res://assets/enemies/enemy_golem.png",
+    "frames": 4,
+    "scale": 3.0,
+    "level": 7,
+    "hp": 80,
+    "atk": 17,
+    "def": 9,
+    "xp": 42,
+    "gold": 18,
+    "drops": [
+      {
+        "item": "elixir",
+        "chance": 0.12
+      }
+    ],
+    "moves": [
+      {
+        "name": "Poing de pierre",
+        "power": 1.3,
+        "weight": 2
+      },
+      {
+        "name": "Écorce durcie",
+        "effect": "harden",
+        "weight": 1
+      },
+      {
+        "name": "Séisme",
+        "power": 2.2,
+        "telegraph": "Le golem lève les bras vers le ciel…",
+        "weight": 1
+      }
+    ]
+  },
+  "ambrelin": {
+    "name": "Ambrelin, Roi d'ambre",
+    "sprite": "res://assets/enemies/enemy_slime.png",
+    "frames": 4,
+    "scale": 4.2,
+    "tint": "#ffb36b",
+    "aura": "#ff9a3c",
+    "boss": true,
+    "level": 4,
+    "hp": 170,
+    "atk": 24,
+    "def": 4,
+    "xp": 80,
+    "gold": 40,
+    "intro": "Ambrelin jaillit de la fissure, gorgé de lumière volée !",
+    "moves": [
+      {
+        "name": "Écrasement",
+        "power": 1.0,
+        "weight": 3
+      },
+      {
+        "name": "Jet d'ambre",
+        "power": 0.7,
+        "effect": "poison",
+        "chance": 0.6,
+        "weight": 2
+      },
+      {
+        "name": "Ondée d'ambre",
+        "power": 1.9,
+        "telegraph": "Ambrelin gonfle dangereusement…",
+        "weight": 1
+      }
+    ],
+    "phases": [
+      {
+        "hp_below": 0.4,
+        "message": "Ambrelin durcit sa carapace d'ambre !",
+        "moves": [
+          {
+            "name": "Écrasement",
+            "power": 1.1,
+            "weight": 3
+          },
+          {
+            "name": "Carapace d'ambre",
+            "effect": "harden",
+            "weight": 1
+          },
+          {
+            "name": "Ondée d'ambre",
+            "power": 2.0,
+            "telegraph": "Ambrelin gonfle dangereusement…",
+            "weight": 2
+          }
+        ]
+      }
+    ]
+  },
+  "croc": {
+    "name": "Croc-de-Cendre",
+    "sprite": "res://assets/enemies/enemy_loup.png",
+    "frames": 4,
+    "scale": 4.0,
+    "tint": "#ff8f7a",
+    "aura": "#ff5a3c",
+    "boss": true,
+    "level": 7,
+    "hp": 250,
+    "atk": 34,
+    "def": 6,
+    "xp": 140,
+    "gold": 60,
+    "intro": "Croc-de-Cendre surgit, les crocs incandescents !",
+    "moves": [
+      {
+        "name": "Morsure brûlante",
+        "power": 1.0,
+        "weight": 3
+      },
+      {
+        "name": "Double croc",
+        "power": 0.65,
+        "hits": 2,
+        "weight": 2
+      },
+      {
+        "name": "Bond de braise",
+        "power": 2.2,
+        "telegraph": "Croc-de-Cendre gratte le sol, les yeux fixés sur toi…",
+        "weight": 1
+      }
+    ],
+    "phases": [
+      {
+        "hp_below": 0.5,
+        "message": "Croc-de-Cendre hurle à l'aube brisée !",
+        "moves": [
+          {
+            "name": "Morsure brûlante",
+            "power": 1.15,
+            "weight": 3
+          },
+          {
+            "name": "Hurlement",
+            "power": 0.3,
+            "effect": "stun",
+            "chance": 0.35,
+            "weight": 1
+          },
+          {
+            "name": "Bond de braise",
+            "power": 2.3,
+            "telegraph": "Croc-de-Cendre gratte le sol, les yeux fixés sur toi…",
+            "weight": 2
+          }
+        ]
+      }
+    ]
+  },
+  "sentinelle": {
+    "name": "Sentinelle de mousse",
+    "sprite": "res://assets/enemies/enemy_golem.png",
+    "frames": 4,
+    "scale": 4.0,
+    "tint": "#b9f0a0",
+    "aura": "#7dff9a",
+    "boss": true,
+    "level": 9,
+    "hp": 330,
+    "atk": 37,
+    "def": 10,
+    "xp": 200,
+    "gold": 80,
+    "intro": "La Sentinelle de mousse s'arrache au sol dans un grondement !",
+    "moves": [
+      {
+        "name": "Poing de roche",
+        "power": 1.2,
+        "weight": 3
+      },
+      {
+        "name": "Racines",
+        "power": 0.5,
+        "effect": "stun",
+        "chance": 0.4,
+        "weight": 1
+      },
+      {
+        "name": "Écorce durcie",
+        "effect": "harden",
+        "weight": 1
+      },
+      {
+        "name": "Grand séisme",
+        "power": 2.3,
+        "telegraph": "La Sentinelle enfonce ses poings dans la terre…",
+        "weight": 1
+      }
+    ],
+    "phases": [
+      {
+        "hp_below": 0.4,
+        "message": "Des fissures dorées zèbrent la Sentinelle !",
+        "moves": [
+          {
+            "name": "Poing de roche",
+            "power": 1.3,
+            "weight": 3
+          },
+          {
+            "name": "Grand séisme",
+            "power": 2.4,
+            "telegraph": "La Sentinelle enfonce ses poings dans la terre…",
+            "weight": 2
+          }
+        ]
+      }
+    ]
+  },
+  "nocturne": {
+    "name": "Nocturne, l'Ombre du Phare",
+    "sprite": "res://assets/enemies/enemy_nocturne.png",
+    "frames": 4,
+    "scale": 2.5,
+    "fallback_sprite": "res://assets/enemies/enemy_spectre.png",
+    "aura": "#b67bff",
+    "boss": true,
+    "level": 11,
+    "hp": 480,
+    "atk": 35,
+    "def": 8,
+    "xp": 320,
+    "gold": 150,
+    "intro": "Nocturne déploie ses ailes de nuit. L'aube tremble.",
+    "moves": [
+      {
+        "name": "Serres de nuit",
+        "power": 1.0,
+        "hits": 2,
+        "weight": 3
+      },
+      {
+        "name": "Drain d'aube",
+        "power": 0.9,
+        "effect": "drain",
+        "weight": 2
+      },
+      {
+        "name": "Éclipse",
+        "power": 2.4,
+        "telegraph": "Nocturne aspire toute la lumière alentour…",
+        "weight": 1
+      }
+    ],
+    "phases": [
+      {
+        "hp_below": 0.5,
+        "message": "Nocturne se fracture… et devient plus féroce !",
+        "moves": [
+          {
+            "name": "Serres de nuit",
+            "power": 1.1,
+            "hits": 2,
+            "weight": 3
+          },
+          {
+            "name": "Cri du vide",
+            "power": 0.5,
+            "effect": "stun",
+            "chance": 0.35,
+            "weight": 1
+          },
+          {
+            "name": "Drain d'aube",
+            "power": 1.0,
+            "effect": "drain",
+            "weight": 1
+          },
+          {
+            "name": "Éclipse",
+            "power": 2.6,
+            "telegraph": "Nocturne aspire toute la lumière alentour…",
+            "weight": 2
+          }
+        ]
+      }
+    ]
+  }
+}
