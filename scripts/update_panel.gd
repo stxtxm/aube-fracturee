@@ -3,6 +3,7 @@ extends Control
 signal check_requested
 signal download_requested
 signal apk_download_requested
+signal apk_install_requested
 signal quit_requested
 signal panel_closed
 
@@ -271,11 +272,31 @@ func show_available(remote: Dictionary, installed: String, compatible: bool) -> 
 		primary_button.disabled = false
 	else:
 		state = "incompatible"
-		notes_label.text = "L'APK complet est nécessaire pour appliquer tous les changements.\n" + _remote_message(remote)
-		status_label.text = "Télécharge puis installe l'APK pour mettre le jeu à jour."
-		primary_button.text = "TÉLÉCHARGER L'APK"
-		primary_button.visible = true
-		primary_button.disabled = false
+		if OS.has_feature("android"):
+			notes_label.text = "L'APK complet sera téléchargé ici, puis l'installateur Android s'ouvrira.\n" + _remote_message(remote)
+			status_label.text = "Android peut demander l'autorisation d'installer cette mise à jour."
+			primary_button.text = "TÉLÉCHARGER L'APK"
+			primary_button.visible = true
+			primary_button.disabled = false
+		else:
+			notes_label.text = "Cette mise à jour nécessite une nouvelle version complète du jeu.\n" + _remote_message(remote)
+			status_label.text = "L'installation intégrée d'un APK est disponible uniquement sur Android."
+			primary_button.visible = false
+
+
+func show_apk_downloading(remote: Dictionary) -> void:
+	state = "apk_downloading"
+	manifest = remote.duplicate(true)
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "TÉLÉCHARGEMENT DE L'APK…"
+	notes_label.text = "L'APK complet se télécharge et son empreinte sera vérifiée avant l'installation."
+	status_label.text = "0 %"
+	progress.visible = true
+	progress.value = 0
+	primary_button.visible = false
+	check_button.visible = false
+	close_button.text = "MASQUER"
 
 
 func show_downloading(remote: Dictionary) -> void:
@@ -294,13 +315,30 @@ func show_downloading(remote: Dictionary) -> void:
 
 
 func set_download_progress(received: int, total: int) -> void:
-	if state != "downloading":
+	if state != "downloading" and state != "apk_downloading":
 		return
 	var percent := 0
 	if total > 0:
 		percent = clampi(int(float(received) * 100.0 / float(total)), 0, 100)
 	progress.value = percent
 	status_label.text = "%d %%  ·  %.1f / %.1f Mo" % [percent, float(received) / 1048576.0, float(total) / 1048576.0]
+
+
+func show_apk_install_status(status: String, remote: Dictionary = {}) -> void:
+	state = "apk_ready"
+	manifest = remote.duplicate(true)
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "APK PRÊT À INSTALLER"
+	notes_label.text = "Le fichier a été téléchargé et vérifié. L'installation finale est confirmée par Android."
+	status_label.text = status
+	progress.visible = true
+	progress.value = 100
+	primary_button.text = "INSTALLER L'APK"
+	primary_button.visible = true
+	primary_button.disabled = false
+	check_button.visible = false
+	close_button.text = "PLUS TARD"
 
 
 func show_downloaded(remote: Dictionary) -> void:
@@ -378,6 +416,8 @@ func _on_primary() -> void:
 			download_requested.emit()
 		"incompatible":
 			apk_download_requested.emit()
+		"apk_ready":
+			apk_install_requested.emit()
 		"downloaded":
 			quit_requested.emit()
 		_:
@@ -386,7 +426,7 @@ func _on_primary() -> void:
 
 func close_panel() -> void:
 	overlay.visible = false
-	if state == "downloading":
+	if state == "downloading" or state == "apk_downloading":
 		panel_closed.emit()
 		return
 	state = "idle"

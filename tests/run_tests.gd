@@ -141,6 +141,13 @@ func _test_world() -> void:
     # Tap-to-move previews a route, follows walkable cells, then stops at target.
     world._build_touch_controls(true)
     check(world.touch_hint != null and world.touch_hint.text.contains("Touchez"), "aide tactile au déplacement affichée")
+    check(world.analog_stick != null and world.analog_stick.custom_minimum_size.x >= 170.0, "pad analogique tactile assez large")
+    world.analog_stick._set_value(Vector2.RIGHT)
+    check(world._desired_dir() == Vector2i.RIGHT, "le pad analogique commande le déplacement")
+    world.analog_stick._set_value(Vector2.ZERO)
+    world.analog_stick._set_value(Vector2(0.1, 0.1))
+    check(world._desired_dir() == Vector2i.ZERO, "la zone morte du pad évite les déplacements involontaires")
+    world.analog_stick._set_value(Vector2.ZERO)
     var detour_target := Vector2i(22, 9)
     check(world._request_path_to_cell(detour_target), "le chemin contourne les obstacles")
     check(world._tap_path.size() > absi(detour_target.x - world.hero_cell.x), "l'itinéraire évite le mur au lieu de le traverser")
@@ -180,15 +187,32 @@ func _test_updater() -> void:
     check(BootScene != null, "Boot.tscn préchargeable sans erreur")
     var boot := root.get_node_or_null("UpdateBootstrap")
     check(boot != null and boot.has_method("ensure_pack_applied"), "autoload UpdateBootstrap prêt")
-    var parsed := UpdateService.parse_manifest('{"build": 42, "version": "0.8.1", "engine": "4.7.2", "pck_url": "https://example.com/a.pck", "pck_size": 100}')
+    var parsed := UpdateService.parse_manifest('{"build": 42, "version": "0.8.1", "engine": "4.7.2", "apk_url": "https://github.com/stxtxm/aube-fracturee/releases/latest/download/aube-fracturee.apk", "apk_size": 123, "apk_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "pck_url": "https://example.com/a.pck", "pck_size": 100}')
     check(int(parsed.get("build", 0)) == 42 and str(parsed.get("version", "")) == "0.8.1", "manifeste MAJ parsé")
+    check(str(parsed.get("apk_sha256", "")).length() == 64, "empreinte APK lue depuis le manifeste")
+    check(UpdateService._is_sha256(str(parsed.get("apk_sha256", ""))) and not UpdateService._is_sha256("not-a-hash"), "empreinte APK validée avant installation")
     check(UpdateService.is_newer(42, 41) and not UpdateService.is_newer(42, 42), "comparaison build MAJ")
     check(not UpdateService.pck_compatible_for_platform(parsed, true), "Android exige l'APK complet pour appliquer tous les changements")
     check(UpdateService.pck_compatible_for_platform(parsed, false), "les autres plateformes gardent la mise à jour PCK")
+    var apk_service := UpdateService.new()
+    var rejected_urls: Array[String] = []
+    apk_service.download_finished.connect(func(ok: bool, message: String) -> void:
+        if not ok:
+            rejected_urls.append(message)
+    )
+    var untrusted_apk := parsed.duplicate(true)
+    untrusted_apk["apk_url"] = "https://example.com/untrusted.apk"
+    apk_service.download_apk(untrusted_apk)
+    check(not rejected_urls.is_empty(), "téléchargement APK refusé hors du dépôt officiel")
+    apk_service.free()
     var panel := UpdatePanel.new()
     root.add_child(panel)
     panel.show_available(parsed, "Build 41", false)
-    check(panel.primary_button.visible and panel.primary_button.text == "TÉLÉCHARGER L'APK", "bouton APK affiché si PCK incompatible")
+    check(panel.primary_button.visible == OS.has_feature("android"), "bouton APK affiché seulement sur Android")
+    panel.show_apk_downloading(parsed)
+    check(panel.state == "apk_downloading" and panel.progress.visible, "progression du téléchargement APK affichée")
+    panel.show_apk_install_status("APK vérifié.")
+    check(panel.state == "apk_ready" and panel.primary_button.text == "INSTALLER L'APK", "installation déclenchée depuis le panneau")
     panel.queue_free()
 
 

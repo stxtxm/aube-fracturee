@@ -3,10 +3,15 @@ extends Node
 const BUILD_INFO_PATH := "res://build_info.json"
 const MANIFEST_URL := "https://github.com/stxtxm/aube-fracturee/releases/latest/download/version.json"
 const APK_URL := "https://github.com/stxtxm/aube-fracturee/releases/latest/download/aube-fracturee.apk"
+const APK_URL_PREFIX := "https://github.com/stxtxm/aube-fracturee/releases/"
 const UPDATE_DIR := "user://updates"
 const TEMP_PACK := "user://updates/download.pck"
+const TEMP_APK := "user://updates/download.apk"
 const PENDING_PACK := "user://updates/pending.pck"
 const PENDING_META := "user://updates/pending.json"
+const DOWNLOADED_APK := "user://updates/update.apk"
+const DOWNLOADED_APK_META := "user://updates/update.json"
+const MAX_DOWNLOAD_SIZE := 512 * 1024 * 1024
 
 const REQUEST_HEADERS := [
 	"User-Agent: aube-fracturee-updater",
@@ -35,6 +40,7 @@ func _ready() -> void:
 	http = HTTPRequest.new()
 	http.use_threads = true
 	http.timeout = 20.0
+	http.body_size_limit = MAX_DOWNLOAD_SIZE
 	http.request_completed.connect(_on_request_completed)
 	add_child(http)
 
@@ -75,15 +81,39 @@ func download(remote: Dictionary) -> void:
 		return
 	_ensure_dir()
 	_cleanup_temp()
+	_start_download("download", url, TEMP_PACK, int(remote.get("pck_size", 0)), str(remote.get("pck_sha256", "")), remote)
 
-	mode = "download"
+
+func download_apk(remote: Dictionary) -> void:
+	if downloading or mode != "":
+		return
+	var url := str(remote.get("apk_url", APK_URL))
+	var size := int(remote.get("apk_size", 0))
+	var checksum := str(remote.get("apk_sha256", "")).to_lower()
+	if not url.begins_with(APK_URL_PREFIX) or size <= 0 or size > MAX_DOWNLOAD_SIZE or not _is_sha256(checksum):
+		download_finished.emit(false, "Manifeste APK incomplet ou non sécurisé.")
+		return
+	_ensure_dir()
+	_cleanup_file(TEMP_APK)
+	_start_download("apk", url, TEMP_APK, size, checksum, remote)
+
+
+func _start_download(
+	download_mode: String,
+	url: String,
+	local_path: String,
+	size: int,
+	checksum: String,
+	remote: Dictionary
+) -> void:
+	mode = download_mode
 	downloading = true
 	download_manifest = remote.duplicate(true)
-	expected_size = int(remote.get("pck_size", 0))
-	expected_sha256 = str(remote.get("pck_sha256", "")).to_lower()
+	expected_size = size
+	expected_sha256 = checksum.to_lower()
 	_last_percent = -1
-	http.timeout = 180.0
-	http.download_file = TEMP_PACK
+	http.timeout = 600.0 if download_mode == "apk" else 180.0
+	http.download_file = local_path
 	var err := http.request(url, PackedStringArray(REQUEST_HEADERS))
 	if err != OK:
 		downloading = false
@@ -95,7 +125,7 @@ func download(remote: Dictionary) -> void:
 
 
 func _process(_delta: float) -> void:
-	if mode != "download" or http == null:
+	if (mode != "download" and mode != "apk") or http == null:
 		return
 	var total := expected_size
 	if total <= 0:
@@ -139,41 +169,56 @@ func _on_request_completed(
 		})
 		return
 
-	if mode != "download":
+	if mode != "download" and mode != "apk":
 		return
 
+	var is_apk := mode == "apk"
+	var temp_path := TEMP_APK if is_apk else TEMP_PACK
 	set_process(false)
 	mode = ""
 	downloading = false
 	http.download_file = ""
 
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
-		_cleanup_temp()
+		_cleanup_file(temp_path)
 		var reason := _http_result_text(result) if result != HTTPRequest.RESULT_SUCCESS else "HTTP %d" % response_code
 		download_finished.emit(false, "Téléchargement interrompu (%s)." % reason)
 		return
 
-	var size := _file_size(TEMP_PACK)
+	var size := _file_size(temp_path)
 	if expected_size > 0 and size != expected_size:
-		_cleanup_temp()
-		download_finished.emit(false, "Pack incomplet (%d / %d octets)." % [size, expected_size])
+		_cleanup_file(temp_path)
+		var kind := "APK" if is_apk else "Pack"
+		download_finished.emit(false, "%s incomplet (%d / %d octets)." % [kind, size, expected_size])
 		return
-	if not expected_sha256.is_empty() and file_sha256(TEMP_PACK) != expected_sha256:
-		_cleanup_temp()
-		download_finished.emit(false, "Pack corrompu · empreinte différente.")
+	if not expected_sha256.is_empty() and file_sha256(temp_path) != expected_sha256:
+		_cleanup_file(temp_path)
+		download_finished.emit(false, "Téléchargement corrompu · empreinte différente.")
 		return
 
-	var temp_path := ProjectSettings.globalize_path(TEMP_PACK)
-	var final_path := ProjectSettings.globalize_path(PENDING_PACK)
-	if FileAccess.file_exists(PENDING_PACK):
-		DirAccess.remove_absolute(final_path)
-	var move_error := DirAccess.rename_absolute(temp_path, final_path)
+	var ready_path := DOWNLOADED_APK if is_apk else PENDING_PACK
+	var absolute_temp_path := ProjectSettings.globalize_path(temp_path)
+	var final_path := ProjectSettings.globalize_path(ready_path)
+	if FileAccess.file_exists(ready_path):
+		var remove_error := DirAccess.remove_absolute(final_path)
+		if remove_error != OK:
+			_cleanup_file(temp_path)
+			download_finished.emit(false, "Impossible de remplacer le fichier téléchargé (%s)." % error_string(remove_error))
+			return
+	var move_error := DirAccess.rename_absolute(absolute_temp_path, final_path)
 	if move_error != OK:
-		_cleanup_temp()
-		download_finished.emit(false, "Impossible d'enregistrer le pack (%s)." % error_string(move_error))
+		_cleanup_file(temp_path)
+		download_finished.emit(false, "Impossible d'enregistrer le téléchargement (%s)." % error_string(move_error))
 		return
-	_write_pending_meta()
-	download_finished.emit(true, "Mise à jour prête. Relance le jeu pour l'appliquer.")
+	if is_apk:
+		if not _write_downloaded_apk_meta():
+			_cleanup_file(DOWNLOADED_APK)
+			download_finished.emit(false, "Impossible d'enregistrer les informations de l'APK téléchargé.")
+			return
+		download_finished.emit(true, "APK téléchargé et vérifié. Appuie sur Installer pour continuer.")
+	else:
+		_write_pending_meta()
+		download_finished.emit(true, "Mise à jour prête. Relance le jeu pour l'appliquer.")
 
 
 # ---------------------------------------------------------------- état local
@@ -195,11 +240,44 @@ func has_pending_restart() -> bool:
 	return FileAccess.file_exists(PENDING_PACK) and _file_size(PENDING_PACK) > 0 and pending_build() > current_build()
 
 
-func open_apk_download(remote: Dictionary = {}) -> void:
-	var url := str(remote.get("apk_url", APK_URL))
-	if url.is_empty():
-		url = APK_URL
-	OS.shell_open(url)
+func downloaded_apk_info() -> Dictionary:
+	if not FileAccess.file_exists(DOWNLOADED_APK_META):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(DOWNLOADED_APK_META))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	return parsed
+
+
+func has_downloaded_apk() -> bool:
+	if not FileAccess.file_exists(DOWNLOADED_APK) or _file_size(DOWNLOADED_APK) <= 0:
+		return false
+	var info := downloaded_apk_info()
+	if info.is_empty():
+		return false
+	if int(info.get("build", 0)) <= current_build():
+		_cleanup_file(DOWNLOADED_APK)
+		_cleanup_file(DOWNLOADED_APK_META)
+		return false
+	return true
+
+
+func install_downloaded_apk() -> String:
+	if not OS.has_feature("android"):
+		return "unsupported"
+	if not has_downloaded_apk():
+		return "missing"
+	var info := downloaded_apk_info()
+	if _file_size(DOWNLOADED_APK) != int(info.get("apk_size", 0)):
+		return "corrupt"
+	if file_sha256(DOWNLOADED_APK) != str(info.get("apk_sha256", "")):
+		return "corrupt"
+	if not Engine.has_singleton("ApkInstaller"):
+		return "unavailable"
+	var installer: Object = Engine.get_singleton("ApkInstaller")
+	if not installer.has_method("installApk"):
+		return "unavailable"
+	return str(installer.installApk(ProjectSettings.globalize_path(DOWNLOADED_APK)))
 
 
 func clear_pending() -> void:
@@ -279,6 +357,7 @@ static func parse_manifest(text: String) -> Dictionary:
 		"engine": str(parsed.get("engine", "")),
 		"apk_url": str(parsed.get("apk_url", APK_URL)),
 		"apk_size": int(parsed.get("apk_size", 0)),
+		"apk_sha256": str(parsed.get("apk_sha256", "")).to_lower(),
 		"pck_url": str(parsed.get("pck_url", "")),
 		"pck_size": int(parsed.get("pck_size", 0)),
 		"pck_sha256": str(parsed.get("pck_sha256", "")),
@@ -313,6 +392,15 @@ static func file_sha256(path: String) -> String:
 	return FileAccess.get_sha256(path)
 
 
+static func _is_sha256(value: String) -> bool:
+	if value.length() != 64:
+		return false
+	for character in value:
+		if not "0123456789abcdef".contains(character):
+			return false
+	return true
+
+
 # ---------------------------------------------------------------- fichiers
 
 func _failure(message: String, silent: bool = false) -> Dictionary:
@@ -340,8 +428,12 @@ func _file_size(path: String) -> int:
 
 
 func _cleanup_temp() -> void:
-	if FileAccess.file_exists(TEMP_PACK):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PACK))
+	_cleanup_file(TEMP_PACK)
+
+
+func _cleanup_file(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func _write_pending_meta() -> void:
@@ -358,3 +450,12 @@ func _write_pending_meta() -> void:
 	if file != null:
 		file.store_string(JSON.stringify(meta))
 		file.close()
+
+
+func _write_downloaded_apk_meta() -> bool:
+	var file := FileAccess.open(DOWNLOADED_APK_META, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(download_manifest))
+	file.close()
+	return true

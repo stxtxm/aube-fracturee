@@ -10,6 +10,7 @@ const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
 const IslandIntro = preload("res://scripts/island_intro.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
+const VirtualAnalogStick = preload("res://scripts/virtual_analog_stick.gd")
 const HERO_TEX := preload("res://assets/hero_overworld.png")
 
 const TILE := 32
@@ -59,6 +60,8 @@ var atmosphere_layer: CanvasLayer
 var hud_layer: CanvasLayer
 var touch_layer: CanvasLayer
 var touch_hint: Label
+var analog_stick: VirtualAnalogStick
+var _analog_vector := Vector2.ZERO
 var _tap_path_line: Line2D
 var _tap_target_marker: Polygon2D
 var battle_layer: CanvasLayer
@@ -155,6 +158,9 @@ func _set_cinematic(active: bool) -> void:
         _buffer_timer = 0.0
         _key_stack.clear()
         _clear_tap_navigation()
+        _set_analog_vector(Vector2.ZERO)
+        if analog_stick != null:
+            analog_stick.cancel_input()
         hero.set_walking(false)
         hud_layer.hide()
         if touch_layer != null:
@@ -424,6 +430,9 @@ func _desired_dir() -> Vector2i:
     var k := _keyboard_dir()
     if k != Vector2i.ZERO:
         return k
+    var analog_dir := _analog_direction()
+    if analog_dir != Vector2i.ZERO:
+        return analog_dir
     if _buffer_timer > 0.0 and _buffered_dir != Vector2i.ZERO:
         var b := _buffered_dir
         _buffered_dir = Vector2i.ZERO
@@ -436,6 +445,27 @@ func _desired_dir() -> Vector2i:
         return delta
     _clear_tap_navigation()
     return Vector2i.ZERO
+
+
+func _analog_direction() -> Vector2i:
+    if _analog_vector.length() < 0.2:
+        return Vector2i.ZERO
+    var horizontal := absf(_analog_vector.x)
+    var vertical := absf(_analog_vector.y)
+    if horizontal > vertical:
+        return Vector2i.RIGHT if _analog_vector.x > 0.0 else Vector2i.LEFT
+    return Vector2i.DOWN if _analog_vector.y > 0.0 else Vector2i.UP
+
+
+func _set_analog_vector(value: Vector2) -> void:
+    _analog_vector = value.limit_length(1.0)
+    if _analog_vector != Vector2.ZERO:
+        _clear_tap_navigation()
+        _buffered_dir = Vector2i.ZERO
+        _buffer_timer = 0.0
+        var direction := _analog_direction()
+        if not moving and direction != Vector2i.ZERO and direction != facing:
+            step_cooldown = 0.0
 
 
 func _advance_move(delta: float) -> void:
@@ -877,7 +907,7 @@ func _build_hud() -> void:
     top_right.add_child(hint)
     var hint_label := Label.new()
     if _touch_device():
-        hint_label.text = "Touchez la destination"
+        hint_label.text = "Pad analogique · touchez pour viser"
     else:
         hint_label.text = "Clic pour déplacer · Flèches / ZQSD / WASD"
     hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -972,13 +1002,19 @@ func _build_touch_controls(force: bool = false) -> void:
     overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
     touch_layer.add_child(overlay)
 
+    analog_stick = VirtualAnalogStick.new()
+    analog_stick.name = "AnalogStick"
+    _place(analog_stick, 0.0, 1.0, 0.0, 1.0, 24.0, -212.0, 200.0, -24.0)
+    analog_stick.vector_changed.connect(_set_analog_vector)
+    overlay.add_child(analog_stick)
+
     var hint_panel := PanelContainer.new()
     hint_panel.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.08, 0.11, 0.22, 0.78), UiTheme.FF_BORDER_GOLD, 12, 2))
     _place(hint_panel, 0.5, 1.0, 0.5, 1.0, -180, -68, 180, -18)
     hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     overlay.add_child(hint_panel)
     touch_hint = Label.new()
-    touch_hint.text = "Touchez un endroit accessible pour déplacer Kael"
+    touch_hint.text = "Touchez pour viser · glissez le pad pour avancer"
     touch_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     touch_hint.add_theme_font_size_override("font_size", 15)
     touch_hint.add_theme_color_override("font_color", UiTheme.CREAM)
@@ -1084,6 +1120,9 @@ func _notification(what: int) -> void:
         _buffer_timer = 0.0
         _key_stack.clear()
         _clear_tap_navigation()
+        _set_analog_vector(Vector2.ZERO)
+        if analog_stick != null:
+            analog_stick.cancel_input()
 
 
 func _build_updater() -> void:
@@ -1103,6 +1142,7 @@ func _build_updater() -> void:
     update_panel.check_requested.connect(_on_update_check_requested)
     update_panel.download_requested.connect(_on_update_download_requested)
     update_panel.apk_download_requested.connect(_on_update_apk_download_requested)
+    update_panel.apk_install_requested.connect(_on_update_apk_install_requested)
     update_panel.quit_requested.connect(_on_update_quit_requested)
     _refresh_version_badge()
 
@@ -1133,7 +1173,13 @@ func _confirm_boot() -> void:
                 _toast(msg)
                 if update_panel != null:
                     update_panel.show_error(msg)
-    if update_service != null and update_service.has_pending_restart():
+    if update_service != null and update_service.has_downloaded_apk():
+        if update_panel != null:
+            update_panel.show_apk_install_status(
+                "Un APK téléchargé est prêt. Appuie sur Installer pour continuer.",
+                update_service.downloaded_apk_info()
+            )
+    elif update_service != null and update_service.has_pending_restart():
         if update_panel != null:
             update_panel.show_pending(update_service.pending_info(), _installed_label())
 
@@ -1144,7 +1190,7 @@ func _startup_update_check() -> void:
     _startup_check_done = true
     if update_service == null:
         return
-    if update_service.has_pending_restart():
+    if update_service.has_pending_restart() or update_service.has_downloaded_apk():
         return
     update_service.check(true)
 
@@ -1157,6 +1203,12 @@ func _on_update_button_pressed() -> void:
         return
     if update_service.has_pending_restart():
         update_panel.show_pending(update_service.pending_info(), _installed_label())
+        return
+    if update_service.has_downloaded_apk():
+        update_panel.show_apk_install_status(
+            "Un APK téléchargé est prêt. Appuie sur Installer pour continuer.",
+            update_service.downloaded_apk_info()
+        )
         return
     update_panel.show_checking(_installed_label())
     update_service.check(false)
@@ -1191,6 +1243,15 @@ func _on_update_check_finished(result: Dictionary) -> void:
         else:
             _toast("Mise à jour prête · relance le jeu.")
         return
+    if update_service.has_downloaded_apk():
+        if update_panel.is_open():
+            update_panel.show_apk_install_status(
+                "Un APK téléchargé est prêt. Appuie sur Installer pour continuer.",
+                update_service.downloaded_apk_info()
+            )
+        else:
+            _toast("Un APK téléchargé est prêt à être installé.")
+        return
 
     if update_panel.is_open():
         update_panel.show_available(remote, _installed_label(), update_service.pck_compatible(remote))
@@ -1213,16 +1274,43 @@ func _on_update_download_requested() -> void:
 func _on_update_apk_download_requested() -> void:
     if update_service == null or update_panel == null:
         return
-    update_service.open_apk_download(update_panel.manifest)
-    _toast("Ouverture du téléchargement APK...")
+    var remote: Dictionary = update_panel.manifest.duplicate(true)
+    update_panel.show_apk_downloading(remote)
+    update_service.download_apk(remote)
+
+
+func _on_update_apk_install_requested() -> void:
+    if update_service == null or update_panel == null:
+        return
+    var result: String = update_service.install_downloaded_apk()
+    var status := ""
+    match result:
+        "started":
+            status = "L'installateur Android s'est ouvert. Confirme l'installation pour terminer."
+        "permission_required":
+            status = "Autorise les installations depuis Aube Fracturée dans les réglages, puis reviens appuyer sur Installer."
+        "missing":
+            status = "APK introuvable. Télécharge de nouveau la mise à jour."
+        "corrupt":
+            status = "L'APK a changé ou est incomplet. Télécharge de nouveau la mise à jour."
+        "unavailable":
+            status = "Installateur intégré indisponible sur cette version."
+        "unsupported":
+            status = "L'installation intégrée est disponible uniquement sur Android."
+        _:
+            status = "Impossible d'ouvrir l'installateur Android."
+    update_panel.show_apk_install_status(status)
 
 
 func _on_update_download_finished(ok: bool, message: String) -> void:
     if update_panel == null or update_service == null:
         return
     if ok:
-        update_panel.show_downloaded(update_panel.manifest)
-        _toast("Mise à jour prête · relance pour l'appliquer.")
+        if update_panel.state == "apk_downloading":
+            update_panel.show_apk_install_status("APK vérifié. Appuie sur Installer pour continuer.")
+        else:
+            update_panel.show_downloaded(update_panel.manifest)
+            _toast("Mise à jour prête · relance pour l'appliquer.")
     else:
         if update_panel.is_open() or update_panel.state == "downloading":
             update_panel.show_error(message)

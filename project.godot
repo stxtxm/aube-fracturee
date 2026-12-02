@@ -16,6 +16,10 @@ config/icon="res://icon.svg"
 
 UpdateBootstrap="*res://scripts/update_bootstrap.gd"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/apk_installer/plugin.cfg")
+
 [display]
 
 window/size/viewport_width=1280

@@ -24,6 +24,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
       - name: Installer Godot et ses export templates
         run: |
           set -euo pipefail
@@ -39,6 +43,8 @@ jobs:
           unzip -q templates.tpz -d .ci/templates
           mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           cp -a .ci/templates/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          mkdir -p android/build
+          unzip -q "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip" -d android/build
 
       - name: Vérifier le SDK Android du runner
         run: |
@@ -46,6 +52,15 @@ jobs:
           echo "ANDROID_HOME=${ANDROID_HOME:-<vide>}"
           ls "$ANDROID_HOME/platforms"
           ls "$ANDROID_HOME/build-tools"
+
+      - name: Compiler le plugin d'installation APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -p android/apk-installer :plugin:assembleDebug :plugin:assembleRelease
+          mkdir -p addons/apk_installer/bin/debug addons/apk_installer/bin/release
+          cp android/apk-installer/plugin/build/outputs/aar/ApkInstaller-debug.aar addons/apk_installer/bin/debug/
+          cp android/apk-installer/plugin/build/outputs/aar/ApkInstaller-release.aar addons/apk_installer/bin/release/
+          ls -lh addons/apk_installer/bin/debug addons/apk_installer/bin/release
 
       - name: Installer la clé de signature stable
         run: |
@@ -214,6 +229,8 @@ jobs:
           grep -q "native-code: 'arm64-v8a'" /tmp/badging.txt
           unzip -l build/aube-fracturee.apk | grep -q "build_info.json"
           grep -q "android.permission.INTERNET" /tmp/manifest.txt
+          grep -q "android.permission.REQUEST_INSTALL_PACKAGES" /tmp/manifest.txt
+          grep -q "ApkContentProvider" /tmp/manifest.txt
           echo "VERIF_APK=OK"
 
       - name: Publier l'APK (release versionnée)
