@@ -1,6 +1,6 @@
 extends Node2D
 
-# Exploration de l'île, du premier donjon et des combats.
+# Exploration de l'île et combats aléatoires.
 
 const MapView = preload("res://scripts/map_view.gd")
 const HeroSprite = preload("res://scripts/hero_sprite.gd")
@@ -10,7 +10,6 @@ const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
 const IslandIntro = preload("res://scripts/island_intro.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
-const StoryMapView = preload("res://scripts/story_map_view.gd")
 const HERO_TEX := preload("res://assets/hero_overworld.png")
 
 const TILE := 32
@@ -19,13 +18,13 @@ const START_HP := 24
 # Zoom entier 3x : pixel-art parfaitement net sur mobile et desktop sans scintillement.
 const CAMERA_ZOOM := 3.0
 const ENCOUNTER_CHANCE := 0.24
+const GOAL_WINS := 6
 const XP_BASE := 10
 const STEP_DURATION := 0.118
 const STEP_SPEED := float(TILE) / STEP_DURATION
 const INPUT_BUFFER_DURATION := 0.12
 
 enum State { EXPLORE, BATTLE, CINEMATIC }
-enum Region { ISLAND, DUNGEON, RUINED_INN }
 
 var map_width := 0
 var map_height := 0
@@ -54,8 +53,6 @@ var rng := RandomNumberGenerator.new()
 var game_theme: Theme
 
 var map_view
-var story_map_view
-var active_region := Region.ISLAND
 var hero
 var camera: Camera2D
 var atmosphere_layer: CanvasLayer
@@ -66,7 +63,6 @@ var _tap_target_marker: Polygon2D
 var battle_layer: CanvasLayer
 var battle
 var intro: IslandIntro
-var _boss_battle := false
 
 var hp_bar: ProgressBar
 var xp_bar: ProgressBar
@@ -134,8 +130,6 @@ func _ready() -> void:
     add_child(intro)
     intro.setup(camera)
     intro.scene_changed.connect(_set_cinematic)
-    intro.boss_requested.connect(_start_boss_battle)
-    intro.time_skip_requested.connect(_move_to_ruined_inn)
     update_panel.panel_closed.connect(_begin_intro)
     _update_hud(false)
     _intro_pending = true
@@ -219,8 +213,6 @@ func _cell_center(cell: Vector2i) -> Vector2:
 
 
 func tile_at(cell: Vector2i) -> int:
-    if active_region != Region.ISLAND and story_map_view != null:
-        return story_map_view.tile_at(cell)
     if map_view == null:
         return MapView.Tile.TREE
     return map_view.tile_at(cell)
@@ -385,7 +377,7 @@ func _process(delta: float) -> void:
         return
     if state != State.EXPLORE:
         return
-    if active_region == Region.ISLAND and map_view != null and hero != null and is_instance_valid(hero):
+    if map_view != null and hero != null and is_instance_valid(hero):
         map_view.set_motes_center(hero.position)
     if camera != null and is_instance_valid(camera):
         var look_target := Vector2(facing) * 7.0
@@ -528,27 +520,7 @@ func _on_step_finished() -> void:
         if hero != null:
             hero.set_walking(false)
         return
-    intro.update_objective(hero_cell)
-    if active_region == Region.ISLAND and intro.phase == IslandIntro.Phase.FIND_DUNGEON \
-            and hero_cell == IslandIntro.DUNGEON_ENTRANCE_CELL:
-        _enter_dungeon()
-        return
-    if active_region == Region.DUNGEON:
-        if hero_cell == StoryMapView.RELIC_CELL and not intro.relic_found:
-            story_map_view.open_boss_gate()
-            hp = _max_hp()
-            _update_hud()
-            intro.found_relic()
-            return
-        if hero_cell == StoryMapView.BOSS_CELL and intro.relic_found:
-            intro.start_boss_scene()
-            return
-    elif active_region == Region.RUINED_INN \
-            and hero_cell == StoryMapView.INNKEEPER_CELL \
-            and not intro.innkeeper_spoken:
-        intro.show_innkeeper_scene()
-        return
-    var can_encounter := active_region == Region.ISLAND and intro.phase != IslandIntro.Phase.OPENING
+    var can_encounter := intro.phase == IslandIntro.Phase.COMPLETE
     if _is_tall_grass(hero_cell):
         if map_view != null:
             map_view.trigger_grass_rustle(hero_cell)
@@ -625,10 +597,6 @@ func _foe_for_tier(tier: int) -> Dictionary:
 
 
 func _biome_at(cell: Vector2i) -> String:
-    if active_region == Region.DUNGEON:
-        return "forest"
-    if active_region == Region.RUINED_INN:
-        return "shore"
     for dy in range(-3, 4):
         for dx in range(-4, 5):
             var t := tile_at(cell + Vector2i(dx, dy))
@@ -639,48 +607,10 @@ func _biome_at(cell: Vector2i) -> String:
     return "meadow"
 
 
-func _enter_dungeon() -> void:
-    if active_region != Region.ISLAND or state != State.EXPLORE:
-        return
-    _switch_story_map(StoryMapView.Region.DUNGEON, StoryMapView.DUNGEON_START_CELL)
-    intro.entered_dungeon()
-
-
-func _move_to_ruined_inn() -> void:
-    _switch_story_map(StoryMapView.Region.RUINED_INN, StoryMapView.INN_START_CELL)
-    intro.woke_at_inn()
-
-
-func _switch_story_map(region: int, start_cell: Vector2i) -> void:
-    _clear_tap_navigation()
-    if story_map_view == null:
-        story_map_view = StoryMapView.new()
-        story_map_view.name = "StoryMapView"
-        add_child(story_map_view)
-    story_map_view.setup(region)
-    map_view.hide()
-    active_region = Region.DUNGEON if region == StoryMapView.Region.DUNGEON else Region.RUINED_INN
-    tiles = story_map_view.tiles
-    map_width = story_map_view.map_width
-    map_height = story_map_view.map_height
-    hero_cell = start_cell
-    hero.position = _cell_center(start_cell)
-    hero.set_in_tall_grass(false)
-    moving = false
-    step_cooldown = 0.18
-    camera.limit_left = 0
-    camera.limit_top = 0
-    camera.limit_right = map_width * TILE
-    camera.limit_bottom = map_height * TILE
-    camera.reset_smoothing()
-    _update_hud(false)
-
-
 func _start_battle() -> void:
     if state != State.EXPLORE:
         return
     state = State.BATTLE
-    _boss_battle = false
     _buffered_dir = Vector2i.ZERO
     _buffer_timer = 0.0
     _clear_tap_navigation()
@@ -716,26 +646,7 @@ func _start_battle() -> void:
     )
 
 
-func _start_boss_battle() -> void:
-    if state != State.EXPLORE or active_region != Region.DUNGEON:
-        return
-    state = State.BATTLE
-    _boss_battle = true
-    _buffered_dir = Vector2i.ZERO
-    _buffer_timer = 0.0
-    _clear_tap_navigation()
-    moving = false
-    hero.set_walking(false)
-    _spawn_battle_layer(3, {"name": "Le Veilleur de la Faille", "kind": "golem"}, "forest", {
-        "foe_max_hp": 44,
-        "foe_atk": 8,
-        "foe_def": 2,
-        "heals": 4,
-        "allow_flee": false,
-    })
-
-
-func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow", extra_data: Dictionary = {}) -> void:
+func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow") -> void:
     if state != State.BATTLE:
         return
     battle_layer = CanvasLayer.new()
@@ -745,7 +656,7 @@ func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow", e
     battle = BattleScene.instantiate()
     battle_layer.add_child(battle)
     battle.finished.connect(_on_battle_finished)
-    var battle_data := {
+    battle.setup({
         "hero_name": "Kael",
         "level": level,
         "hp": hp,
@@ -757,14 +668,10 @@ func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow", e
         "foe_kind": foe["kind"],
         "biome": biome,
         "seed": rng.randi(),
-    }
-    battle_data.merge(extra_data, true)
-    battle.setup(battle_data)
+    })
 
 
 func _on_battle_finished(result: Dictionary) -> void:
-    var was_boss_battle := _boss_battle
-    _boss_battle = false
     if battle_layer != null:
         battle_layer.queue_free()
         battle_layer = null
@@ -787,28 +694,20 @@ func _on_battle_finished(result: Dictionary) -> void:
         if leveled:
             hp = _max_hp()
             _toast("Niveau %d ! PV restaurés." % level)
+        intro.update_progress(wins, GOAL_WINS)
         _update_hud()
-        if was_boss_battle:
-            intro.boss_defeated()
+        if wins >= GOAL_WINS:
+            intro.show_signal_scene()
         elif not leveled:
             _toast("Victoire !")
     elif bool(result.get("lost", false)):
         hp = _max_hp()
-        if was_boss_battle:
-            hero_cell = StoryMapView.DUNGEON_START_CELL
-        elif active_region == Region.RUINED_INN:
-            hero_cell = StoryMapView.INN_START_CELL
-        else:
-            hero_cell = START_CELL
+        hero_cell = START_CELL
         hero.position = _cell_center(hero_cell)
         hero.set_in_tall_grass(false)
         if camera != null:
             camera.reset_smoothing()
-        if was_boss_battle:
-            intro.boss_failed(hero_cell)
-            _toast("Le Veilleur te repousse. Tu reprends conscience au seuil.")
-        else:
-            _toast("Kael reprend ses esprits près de l’épave.")
+        _toast("Kael reprend ses esprits près de l'épave.")
         _update_hud()
     else:
         _toast("Kael s'échappe.")
@@ -997,7 +896,7 @@ func _update_hud(animate: bool = true) -> void:
         xp_bar.value = xp
     name_label.text = "Kael  ·  Nv. %d" % level
     hp_text.text = "%d / %d PV" % [hp, max_hp]
-    wins_label.text = "Combats : %d   ·   XP %d/%d" % [wins, xp, xp_needed]
+    wins_label.text = "Victoires : %d/%d   ·   XP %d/%d" % [wins, GOAL_WINS, xp, xp_needed]
 
 
 func _toast(text: String) -> void:
@@ -1234,8 +1133,10 @@ func _on_update_apk_install_requested() -> void:
             status = "APK introuvable. Télécharge de nouveau la mise à jour."
         "corrupt":
             status = "L'APK a changé ou est incomplet. Télécharge de nouveau la mise à jour."
-        "unavailable":
-            status = "Installateur intégré indisponible sur cette version."
+        "plugin_missing":
+            status = "Cette version ne contient pas l'installateur Android. Installe une fois le dernier APK manuellement ; les prochaines mises à jour pourront s'installer ici."
+        "plugin_incompatible":
+            status = "L'installateur Android de cette version est incompatible. Installe le dernier APK manuellement pour rétablir les mises à jour intégrées."
         "unsupported":
             status = "L'installation intégrée est disponible uniquement sur Android."
         _:

@@ -273,10 +273,10 @@ func install_downloaded_apk() -> String:
 	if file_sha256(DOWNLOADED_APK) != str(info.get("apk_sha256", "")):
 		return "corrupt"
 	if not Engine.has_singleton("ApkInstaller"):
-		return "unavailable"
+		return "plugin_missing"
 	var installer: Object = Engine.get_singleton("ApkInstaller")
 	if not installer.has_method("installApk"):
-		return "unavailable"
+		return "plugin_incompatible"
 	return str(installer.installApk(ProjectSettings.globalize_path(DOWNLOADED_APK)))
 
 
