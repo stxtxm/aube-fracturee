@@ -29,10 +29,10 @@ func _init(data: Dictionary = {}) -> void:
     tier = clampi(int(data.get("tier", 1)), 1, 3)
     foe_name = str(data.get("foe_name", foe_name))
     foe_kind = str(data.get("foe_kind", "gobelin"))
-    foe_max_hp = maxi(1, int(data.get("foe_max_hp", 20 + tier * 9)))
+    foe_max_hp = maxi(1, int(data.get("foe_max_hp", 16 + tier * 7)))
     foe_hp = foe_max_hp
-    foe_atk = int(data.get("foe_atk", 5 + tier * 2))
-    foe_def = int(data.get("foe_def", tier))
+    foe_atk = int(data.get("foe_atk", 3 + tier * 2))
+    foe_def = int(data.get("foe_def", maxi(tier - 1, 0)))
     heals_left = int(data.get("heals", 3))
     if data.has("seed"):
         rng.seed = int(data["seed"])

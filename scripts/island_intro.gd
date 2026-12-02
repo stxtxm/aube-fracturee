@@ -46,6 +46,18 @@ func update_progress(wins: int, goal_count: int) -> void:
         _update_objective()
 
 
+func restore_progress(wins: int, goal_count: int, has_sent_signal: bool) -> void:
+    _wins = maxi(wins, 0)
+    _goal_count = maxi(goal_count, 1)
+    phase = Phase.COMPLETE
+    signal_sent = has_sent_signal
+    _camera.offset = Vector2.ZERO
+    _scene.hide()
+    _shade.color.a = 0.0
+    set_process_input(false)
+    _update_objective()
+
+
 func show_signal_scene() -> void:
     if phase != Phase.COMPLETE or signal_sent:
         return

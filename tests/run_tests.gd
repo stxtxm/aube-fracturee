@@ -7,6 +7,7 @@ const MapView = preload("res://scripts/map_view.gd")
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
 const BootScript = preload("res://scripts/boot.gd")
+const SaveStore = preload("res://scripts/save_store.gd")
 const MainScene = preload("res://scenes/Main.tscn")
 const BootScene = preload("res://scenes/Boot.tscn")
 const BattleScene = preload("res://scenes/Battle.tscn")
@@ -21,6 +22,7 @@ func _initialize() -> void:
 
 func _run() -> void:
     _test_battle_model()
+    _test_save_store()
     _test_updater()
     await _test_world()
     await _test_battle_scene()
@@ -61,7 +63,8 @@ func _test_battle_model() -> void:
         "foe_kind": "loup",
         "seed": 4242,
     })
-    check(battle.foe_max_hp == 38, "PV max de l'ennemi selon le palier")
+    check(battle.foe_max_hp == 30, "PV max ennemis réduits pour des combats plus accessibles")
+    check(battle.foe_atk == 7 and battle.foe_def == 1, "attaque et défense ennemies adaptées au palier")
     check(battle.hero_hp == 20, "PV du héros repris de la carte")
 
     var before: int = battle.foe_hp
@@ -98,8 +101,37 @@ func _test_battle_model() -> void:
     check(battle.xp_reward() == 14, "récompense d'XP selon le palier")
 
 
+func _test_save_store() -> void:
+    const path := "user://run-save-store-test.json"
+    if FileAccess.file_exists(path):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+    var first := {
+        "format_version": SaveStore.FORMAT_VERSION,
+        "level": 1,
+        "xp": 2,
+        "wins": 1,
+        "hp": 30,
+        "hero_x": 9,
+        "hero_y": 9,
+        "signal_sent": false,
+    }
+    check(SaveStore.write_data(path, first), "la stèle écrit une sauvegarde")
+    var replacement := first.duplicate()
+    replacement["level"] = 2
+    replacement["wins"] = 3
+    check(SaveStore.write_data(path, replacement), "une sauvegarde remplace l'emplacement unique")
+    var loaded := SaveStore.read_data(path)
+    check(int(loaded.get("level", 0)) == 2 and int(loaded.get("wins", 0)) == 3, "la dernière sauvegarde est récupérée")
+    var invalid := replacement.duplicate()
+    invalid["format_version"] = 1.5
+    check(not SaveStore.is_valid(invalid), "une version fractionnaire est rejetée")
+    check(SaveStore.read_data("user://missing-save-test.json").is_empty(), "une partie sans sauvegarde démarre normalement")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
 func _test_world() -> void:
     var world = MainScene.instantiate()
+    world.save_path = "user://run-world-save-test.json"
     root.add_child(world)
     await process_frame
     await process_frame
@@ -107,6 +139,8 @@ func _test_world() -> void:
 
     check(world.map_width == 48 and world.map_height == 36, "carte 48x36")
     check(world.hero != null, "héros présent")
+    check(world.hp == world._max_hp(), "la barre de vie démarre pleine")
+    check(world.ENCOUNTER_CHANCE == 0.12, "fréquence des rencontres aléatoires réduite")
     check(world.hp_bar != null, "HUD présent")
     check(world.tile_at(Vector2i(0, 0)) == MapView.Tile.WATER, "océan en bordure de carte")
     check(world.tile_at(Vector2i(9, 9)) == MapView.Tile.PATH, "départ sur le chemin")
@@ -236,7 +270,7 @@ func _test_battle_scene() -> void:
     await process_frame
     check(battle.model != null, "modèle de combat créé")
     check(battle._foe_name.text == "Spectre d'aube", "nom de l'ennemi affiché")
-    check(battle._foe_bar.max_value == 47.0, "barre de PV ennemie configurée")
+    check(battle._foe_bar.max_value == 37.0, "barre de PV ennemie configurée")
     check(battle._hero_bar.value == 40.0, "barre de PV du héros configurée")
     check(not battle._attack_button.disabled, "boutons actifs au départ")
     check(battle._message.text.length() > 0, "message d'introduction")

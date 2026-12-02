@@ -3,6 +3,8 @@ extends SceneTree
 # Parcours simple : une carte, rencontres aléatoires et objectif de six victoires.
 
 const MainScene = preload("res://scenes/Main.tscn")
+const SaveStore = preload("res://scripts/save_store.gd")
+const SAVE_TEST_PATH := "user://ui-smoke-save-test.json"
 
 var failures := 0
 var checks := 0
@@ -30,21 +32,30 @@ func _finish_dialogue(intro) -> void:
 
 
 func _run() -> void:
+    if FileAccess.file_exists(SAVE_TEST_PATH):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_TEST_PATH))
     var world = MainScene.instantiate()
+    world.save_path = SAVE_TEST_PATH
     root.add_child(world)
     await process_frame
     await process_frame
 
     check(world.state == world.State.CINEMATIC, "l’introduction courte s’ouvre au naufrage")
     check(world.intro._line.text.contains("6 créatures"), "l’objectif est expliqué en une phrase")
+    check(world.hp == world._max_hp() and world.hp_bar.value == world.hp, "Kael commence avec la barre de vie pleine")
+    check(world.ENCOUNTER_CHANCE == 0.12, "les rencontres sont moins fréquentes")
+    check(world.save_stele != null and world._is_walkable(world.STELE_CELL), "une stèle est placée près du départ")
+    check(not world.save_button.visible, "la sauvegarde attend la fin de l'introduction")
     world._build_touch_controls(true)
     check(world.touch_hint.text.contains("Touchez"), "le déplacement tactile reste annoncé")
     check(world.touch_layer.get_node_or_null("AnalogStick") == null, "aucun joystick n’est réapparu")
     await _finish_dialogue(world.intro)
+    await process_frame
     check(world.state == world.State.EXPLORE, "le joueur reprend rapidement la main")
     check(world.intro.phase == world.intro.Phase.COMPLETE, "les rencontres aléatoires sont activées")
     check(world.intro._goal.text.contains("0/6"), "l’objectif affiche la progression")
     check(world.map_width == 48 and world.map_height == 36 and world.map_view.visible, "une seule carte reste active")
+    check(world.save_button.visible, "le bouton de sauvegarde apparaît près de la stèle")
 
     var grass_cell := Vector2i.ZERO
     var start_cell := Vector2i.ZERO
@@ -101,8 +112,39 @@ func _run() -> void:
     check(world.state == world.State.EXPLORE and world.intro.signal_sent, "l’île reste explorable après le signal")
     check(world.intro._goal.text.contains("terminé"), "l’objectif est marqué comme terminé")
 
+    world.hero_cell = world.START_CELL
+    world.hero.position = world._cell_center(world.START_CELL)
+    world.moving = false
+    world.level = 2
+    world.xp = 3
+    world.wins = 4
+    world.hp = 41
+    world._update_hud(false)
+    world.save_button.emit_signal("pressed")
+    var first_save := SaveStore.read_data(SAVE_TEST_PATH)
+    check(int(first_save.get("level", 0)) == 2 and int(first_save.get("wins", 0)) == 4, "la stèle sauvegarde la progression")
+    world.level = 3
+    world.xp = 5
+    world.wins = 5
+    world.hp = 47
+    world.save_button.emit_signal("pressed")
+    var overwritten_save := SaveStore.read_data(SAVE_TEST_PATH)
+    check(int(overwritten_save.get("level", 0)) == 3 and int(overwritten_save.get("wins", 0)) == 5, "la nouvelle sauvegarde remplace l'unique fichier")
+
+    var loaded_world = MainScene.instantiate()
+    loaded_world.save_path = SAVE_TEST_PATH
+    root.add_child(loaded_world)
+    await process_frame
+    await process_frame
+    check(loaded_world.state == loaded_world.State.EXPLORE, "une partie sauvegardée reprend sans rejouer l'intro")
+    check(loaded_world.level == 3 and loaded_world.wins == 5 and loaded_world.hp == 47, "la progression et les PV sont restaurés")
+    check(loaded_world.hero_cell == world.START_CELL and loaded_world.intro.signal_sent, "position et signal sont restaurés")
+
+    loaded_world.queue_free()
     world.queue_free()
     await process_frame
+    if FileAccess.file_exists(SAVE_TEST_PATH):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_TEST_PATH))
     if failures == 0:
         print("UI SMOKE: PASS (%d vérifications)" % checks)
     else:

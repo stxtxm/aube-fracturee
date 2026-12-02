@@ -10,14 +10,16 @@ const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
 const IslandIntro = preload("res://scripts/island_intro.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
+const SaveStore = preload("res://scripts/save_store.gd")
+const SaveStele = preload("res://scripts/save_stele.gd")
 const HERO_TEX := preload("res://assets/hero_overworld.png")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
-const START_HP := 24
+const STELE_CELL := Vector2i(10, 9)
 # Zoom entier 3x : pixel-art parfaitement net sur mobile et desktop sans scintillement.
 const CAMERA_ZOOM := 3.0
-const ENCOUNTER_CHANCE := 0.24
+const ENCOUNTER_CHANCE := 0.12
 const GOAL_WINS := 6
 const XP_BASE := 10
 const STEP_DURATION := 0.118
@@ -54,6 +56,7 @@ var game_theme: Theme
 
 var map_view
 var hero
+var save_stele
 var camera: Camera2D
 var atmosphere_layer: CanvasLayer
 var hud_layer: CanvasLayer
@@ -69,6 +72,7 @@ var xp_bar: ProgressBar
 var name_label: Label
 var hp_text: Label
 var wins_label: Label
+var save_button: Button
 var toast_panel: PanelContainer
 var toast: Label
 var toast_tween: Tween
@@ -83,6 +87,8 @@ var update_button: Button
 var version_label: Label
 var _startup_check_done := false
 var _intro_pending := false
+var _saved_signal_sent := false
+var save_path := SaveStore.SAVE_PATH
 
 
 func _ready() -> void:
@@ -95,17 +101,20 @@ func _ready() -> void:
     map_view.name = "MapView"
     add_child(map_view)
     map_view.setup(tiles, map_width, map_height)
+    var save_loaded := _restore_saved_game(save_path)
 
     _build_dust_pool()
+    _build_save_stele()
 
     hero = HeroSprite.new()
     hero.name = "Hero"
-    hero.position = _cell_center(START_CELL)
+    hero.position = _cell_center(hero_cell)
     add_child(hero)
     hero.set_facing(facing)
     hero.footstep.connect(_spawn_dust)
     _build_tap_target_marker()
-    hp = START_HP
+    if not save_loaded:
+        hp = _max_hp()
 
     camera = Camera2D.new()
     camera.name = "Camera"
@@ -132,10 +141,16 @@ func _ready() -> void:
     intro.scene_changed.connect(_set_cinematic)
     update_panel.panel_closed.connect(_begin_intro)
     _update_hud(false)
-    _intro_pending = true
-    _set_cinematic(true)
+    if save_loaded:
+        intro.restore_progress(wins, GOAL_WINS, _saved_signal_sent)
+        _intro_pending = false
+        _set_cinematic(false)
+    else:
+        _intro_pending = true
+        _set_cinematic(true)
     _confirm_boot()
-    _begin_intro.call_deferred()
+    if _intro_pending:
+        _begin_intro.call_deferred()
     call_deferred("_startup_update_check")
 
 
@@ -196,6 +211,31 @@ func _parse_map() -> void:
         tiles.append(row)
 
 
+func _restore_saved_game(path: String) -> bool:
+    var data := SaveStore.read_data(path)
+    if data.is_empty():
+        return false
+    var saved_cell := Vector2i(int(data["hero_x"]), int(data["hero_y"]))
+    var saved_level := int(data["level"])
+    var saved_xp := int(data["xp"])
+    if not _is_walkable(saved_cell) or saved_level > 99:
+        push_warning("Position ou niveau de sauvegarde invalide; une nouvelle partie sera lancée.")
+        return false
+    level = saved_level
+    xp_needed = XP_BASE + (level - 1) * 6
+    if saved_xp >= xp_needed:
+        push_warning("Progression d'expérience invalide; une nouvelle partie sera lancée.")
+        level = 1
+        xp_needed = XP_BASE
+        return false
+    xp = saved_xp
+    wins = int(data["wins"])
+    hp = mini(int(data["hp"]), _max_hp())
+    hero_cell = saved_cell
+    _saved_signal_sent = bool(data["signal_sent"])
+    return true
+
+
 func _max_hp() -> int:
     return 30 + level * 6
 
@@ -247,6 +287,10 @@ func _unhandled_input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
         return
     if event is InputEventKey and not event.echo:
+        if event.pressed and event.keycode == KEY_E:
+            _save_at_stele()
+            get_viewport().set_input_as_handled()
+            return
         var dir := _dir_from_keycode(event.keycode)
         if dir != Vector2i.ZERO:
             if event.pressed:
@@ -333,6 +377,38 @@ func _build_tap_target_marker() -> void:
     add_child(_tap_target_marker)
 
 
+func _build_save_stele() -> void:
+    save_stele = SaveStele.new()
+    save_stele.name = "SaveStele"
+    save_stele.position = _cell_center(STELE_CELL)
+    add_child(save_stele)
+
+
+func _near_save_stele() -> bool:
+    return absi(hero_cell.x - STELE_CELL.x) + absi(hero_cell.y - STELE_CELL.y) <= 1
+
+
+func _save_at_stele(path: String = "") -> bool:
+    if state != State.EXPLORE or moving or not _near_save_stele():
+        return false
+    var target_path := save_path if path.is_empty() else path
+    var data := {
+        "format_version": SaveStore.FORMAT_VERSION,
+        "level": level,
+        "xp": xp,
+        "wins": wins,
+        "hp": hp,
+        "hero_x": hero_cell.x,
+        "hero_y": hero_cell.y,
+        "signal_sent": intro.signal_sent if intro != null else false,
+    }
+    if not SaveStore.write_data(target_path, data):
+        _toast("Impossible d'écrire la sauvegarde.")
+        return false
+    _toast("Partie sauvegardée à la stèle.")
+    return true
+
+
 func _update_tap_target_marker() -> void:
     if _tap_target_marker == null:
         return
@@ -366,6 +442,8 @@ func _dir_from_keycode(keycode: int) -> Vector2i:
 func _process(delta: float) -> void:
     _enforce_camera_zoom()
     var gameplay_blocked: bool = update_panel != null and update_panel.blocks_gameplay()
+    if save_button != null:
+        save_button.visible = not gameplay_blocked and state == State.EXPLORE and _near_save_stele()
     if touch_layer != null:
         touch_layer.visible = not gameplay_blocked and state == State.EXPLORE
     if gameplay_blocked:
@@ -860,6 +938,15 @@ func _build_hud() -> void:
     version_label.add_theme_constant_override("outline_size", 3)
     _place(version_label, 1, 0, 1, 0, -240, 82, -22, 102)
     root.add_child(version_label)
+
+    save_button = Button.new()
+    save_button.text = "SAUVEGARDER"
+    save_button.custom_minimum_size = Vector2(190, 48)
+    save_button.focus_mode = Control.FOCUS_ALL
+    save_button.visible = false
+    save_button.pressed.connect(func() -> void: _save_at_stele())
+    _place(save_button, 1, 0, 1, 0, -210, 112, -20, 160)
+    root.add_child(save_button)
 
     # Bannière toast centrée
     toast_panel = PanelContainer.new()
