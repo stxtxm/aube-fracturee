@@ -46,6 +46,14 @@ static func is_valid(data: Dictionary) -> bool:
             return false
     if typeof(data.get("signal_sent", null)) != TYPE_BOOL:
         return false
+    if data.has("gold") and (not _is_integer(data["gold"]) or int(data["gold"]) < 0):
+        return false
+    if data.has("equipment"):
+        if typeof(data["equipment"]) != TYPE_ARRAY:
+            return false
+        for item_id in data["equipment"]:
+            if typeof(item_id) != TYPE_STRING:
+                return false
     return (
         int(data["level"]) >= 1
         and int(data["level"]) <= 99

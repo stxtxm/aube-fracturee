@@ -62,4 +62,9 @@ public final class ApkInstallerPlugin extends GodotPlugin {
         });
         return "started";
     }
+
+    @UsedByGodot
+    public String install_apk(String absolutePath) {
+        return installApk(absolutePath);
+    }
 }

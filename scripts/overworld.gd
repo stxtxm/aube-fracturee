@@ -12,11 +12,14 @@ const IslandIntro = preload("res://scripts/island_intro.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
 const SaveStore = preload("res://scripts/save_store.gd")
 const SaveStele = preload("res://scripts/save_stele.gd")
+const ShopPanel = preload("res://scripts/shop_panel.gd")
+const Shopkeeper = preload("res://scripts/shopkeeper.gd")
 const HERO_TEX := preload("res://assets/hero_overworld.png")
 
 const TILE := 32
 const START_CELL := Vector2i(9, 9)
 const STELE_CELL := Vector2i(10, 9)
+const SHOP_CELL := Vector2i(8, 9)
 # Zoom entier 3x : pixel-art parfaitement net sur mobile et desktop sans scintillement.
 const CAMERA_ZOOM := 3.0
 const ENCOUNTER_CHANCE := 0.12
@@ -51,6 +54,8 @@ var xp := 0
 var xp_needed := XP_BASE
 var wins := 0
 var hp := 36
+var gold := 0
+var equipment: Array[String] = []
 
 var rng := RandomNumberGenerator.new()
 var game_theme: Theme
@@ -58,6 +63,7 @@ var game_theme: Theme
 var map_view
 var hero
 var save_stele
+var shopkeeper
 var camera: Camera2D
 var atmosphere_layer: CanvasLayer
 var hud_layer: CanvasLayer
@@ -74,6 +80,7 @@ var name_label: Label
 var hp_text: Label
 var wins_label: Label
 var save_button: Button
+var shop_button: Button
 var toast_panel: PanelContainer
 var toast: Label
 var toast_tween: Tween
@@ -86,6 +93,7 @@ var update_service
 var update_panel
 var update_button: Button
 var version_label: Label
+var shop_panel
 var _startup_check_done := false
 var _intro_pending := false
 var _saved_signal_sent := false
@@ -106,6 +114,7 @@ func _ready() -> void:
 
     _build_dust_pool()
     _build_save_stele()
+    _build_shopkeeper()
 
     hero = HeroSprite.new()
     hero.name = "Hero"
@@ -135,6 +144,7 @@ func _ready() -> void:
     _build_hud()
     _build_touch_controls()
     _build_updater()
+    _build_shop_panel()
     intro = IslandIntro.new()
     intro.name = "IslandIntro"
     add_child(intro)
@@ -219,18 +229,32 @@ func _restore_saved_game(path: String) -> bool:
     var saved_cell := Vector2i(int(data["hero_x"]), int(data["hero_y"]))
     var saved_level := int(data["level"])
     var saved_xp := int(data["xp"])
-    if not _is_walkable(saved_cell) or saved_level > 99:
+    var saved_xp_needed := _xp_required_for_level(saved_level)
+    if not _is_walkable(saved_cell):
         push_warning("Position ou niveau de sauvegarde invalide; une nouvelle partie sera lancée.")
         return false
-    level = saved_level
-    xp_needed = _xp_required_for_level(level)
-    if saved_xp >= xp_needed:
+    if saved_xp >= saved_xp_needed:
         push_warning("Progression d'expérience invalide; une nouvelle partie sera lancée.")
-        level = 1
-        xp_needed = XP_BASE
         return false
+
+    var saved_equipment: Array[String] = []
+    var equipped_slots: Dictionary = {}
+    for saved_item_id in data.get("equipment", []):
+        var item_id := str(saved_item_id)
+        var item := ShopPanel.item_by_id(item_id)
+        var slot := str(item.get("slot", ""))
+        if item.is_empty() or equipped_slots.has(slot):
+            push_warning("Équipement de sauvegarde invalide; une nouvelle partie sera lancée.")
+            return false
+        equipped_slots[slot] = true
+        saved_equipment.append(item_id)
+
+    level = saved_level
     xp = saved_xp
+    xp_needed = saved_xp_needed
     wins = int(data["wins"])
+    gold = int(data.get("gold", 0))
+    equipment = saved_equipment
     hp = mini(int(data["hp"]), _max_hp())
     hero_cell = saved_cell
     _saved_signal_sent = bool(data["signal_sent"])
@@ -238,7 +262,7 @@ func _restore_saved_game(path: String) -> bool:
 
 
 func _max_hp() -> int:
-    return 30 + level * 6
+    return 30 + level * 6 + _equipment_bonus("max_hp")
 
 
 func _xp_required_for_level(target_level: int) -> int:
@@ -246,11 +270,11 @@ func _xp_required_for_level(target_level: int) -> int:
 
 
 func _atk() -> int:
-    return 9 + level * 2
+    return 9 + level * 2 + _equipment_bonus("atk")
 
 
 func _defense() -> int:
-    return 2 + level
+    return 2 + level + _equipment_bonus("defense")
 
 
 func _cell_center(cell: Vector2i) -> Vector2:
@@ -270,13 +294,13 @@ func _is_tall_grass(cell: Vector2i) -> bool:
 func _is_walkable(cell: Vector2i) -> bool:
     if cell.x < 0 or cell.y < 0 or cell.x >= map_width or cell.y >= map_height:
         return false
-    if cell == STELE_CELL:
+    if cell == STELE_CELL or cell == SHOP_CELL:
         return false
     return not MapView.solid(tile_at(cell))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-    if state != State.EXPLORE or (update_panel != null and update_panel.blocks_gameplay()):
+    if state != State.EXPLORE or (update_panel != null and update_panel.blocks_gameplay()) or (shop_panel != null and shop_panel.is_open()):
         return
     if event is InputEventScreenTouch:
         var touch := event as InputEventScreenTouch
@@ -295,7 +319,10 @@ func _unhandled_input(event: InputEvent) -> void:
         return
     if event is InputEventKey and not event.echo:
         if event.pressed and event.keycode == KEY_E:
-            _save_at_stele()
+            if _near_shop():
+                _open_shop()
+            else:
+                _save_at_stele()
             get_viewport().set_input_as_handled()
             return
         var dir := _dir_from_keycode(event.keycode)
@@ -391,8 +418,59 @@ func _build_save_stele() -> void:
     add_child(save_stele)
 
 
+func _build_shopkeeper() -> void:
+    shopkeeper = Shopkeeper.new()
+    shopkeeper.name = "Shopkeeper"
+    shopkeeper.position = _cell_center(SHOP_CELL)
+    add_child(shopkeeper)
+
+
 func _near_save_stele() -> bool:
     return absi(hero_cell.x - STELE_CELL.x) + absi(hero_cell.y - STELE_CELL.y) <= 1
+
+
+func _near_shop() -> bool:
+    return absi(hero_cell.x - SHOP_CELL.x) + absi(hero_cell.y - SHOP_CELL.y) <= 1
+
+
+func _open_shop() -> void:
+    if state != State.EXPLORE or not _near_shop() or shop_panel == null:
+        return
+    _clear_tap_navigation()
+    shop_panel.open_shop(gold, equipment)
+
+
+func _buy_shop_item(item_id: String) -> void:
+    var item := ShopPanel.item_by_id(item_id)
+    if item.is_empty() or not shop_panel.is_open() or not _near_shop():
+        return
+    var slot := str(item["slot"])
+    var item_tier := int(item["tier"])
+    var current_tier := 0
+    for owned_id in equipment:
+        var owned := ShopPanel.item_by_id(owned_id)
+        if str(owned.get("slot", "")) == slot:
+            current_tier = maxi(current_tier, int(owned.get("tier", 0)))
+    var price := int(item["price"])
+    if gold < price or current_tier >= item_tier:
+        shop_panel.refresh_shop(gold, equipment)
+        return
+    gold -= price
+    for index in range(equipment.size() - 1, -1, -1):
+        var owned_item := ShopPanel.item_by_id(equipment[index])
+        if str(owned_item.get("slot", "")) == slot:
+            equipment.remove_at(index)
+    equipment.append(item_id)
+    shop_panel.refresh_shop(gold, equipment)
+    _update_hud()
+    _toast("%s équipé." % str(item["name"]))
+
+
+func _equipment_bonus(stat: String) -> int:
+    var bonus := 0
+    for item_id in equipment:
+        bonus += int(ShopPanel.item_by_id(item_id).get(stat, 0))
+    return bonus
 
 
 func _save_at_stele(path: String = "") -> bool:
@@ -408,6 +486,8 @@ func _save_at_stele(path: String = "") -> bool:
         "hero_x": hero_cell.x,
         "hero_y": hero_cell.y,
         "signal_sent": intro.signal_sent if intro != null else false,
+        "gold": gold,
+        "equipment": equipment.duplicate(),
     }
     if not SaveStore.write_data(target_path, data):
         _toast("Impossible d'écrire la sauvegarde.")
@@ -448,9 +528,12 @@ func _dir_from_keycode(keycode: int) -> Vector2i:
 
 func _process(delta: float) -> void:
     _enforce_camera_zoom()
-    var gameplay_blocked: bool = update_panel != null and update_panel.blocks_gameplay()
+    var shop_open: bool = shop_panel != null and shop_panel.is_open()
+    var gameplay_blocked: bool = (update_panel != null and update_panel.blocks_gameplay()) or shop_open
     if save_button != null:
         save_button.visible = not gameplay_blocked and state == State.EXPLORE and _near_save_stele()
+    if shop_button != null:
+        shop_button.visible = not gameplay_blocked and state == State.EXPLORE and _near_shop()
     if touch_layer != null:
         touch_layer.visible = not gameplay_blocked and state == State.EXPLORE
     if gameplay_blocked:
@@ -768,7 +851,9 @@ func _on_battle_finished(result: Dictionary) -> void:
     step_cooldown = 0.18
     hp = clampi(int(result.get("hp", hp)), 0, _max_hp())
     if bool(result.get("won", false)):
+        var earned_gold := 8 + _tier_for_wins() * 4
         wins += 1
+        gold += earned_gold
         xp += int(result.get("xp", 0))
         hp = mini(_max_hp(), hp + 6)
         var leveled := false
@@ -778,25 +863,43 @@ func _on_battle_finished(result: Dictionary) -> void:
             xp_needed = _xp_required_for_level(level)
             leveled = true
         if leveled:
-            _toast("Niveau %d ! Pense à sauvegarder à la stèle." % level)
+            _toast("Niveau %d · +%d G · Pense à sauvegarder." % [level, earned_gold])
+        else:
+            _toast("Victoire ! +%d G" % earned_gold)
         intro.update_progress(wins, GOAL_WINS)
         _update_hud()
         if wins >= GOAL_WINS:
             intro.show_signal_scene()
-        elif not leveled:
-            _toast("Victoire !")
     elif bool(result.get("lost", false)):
-        hp = _max_hp()
-        hero_cell = START_CELL
+        if _restore_saved_game(save_path):
+            intro.restore_progress(wins, GOAL_WINS, _saved_signal_sent)
+            _set_cinematic(false)
+            _toast("Défaite : partie restaurée. L'or et l'équipement non sauvegardés sont perdus.")
+        else:
+            _reset_new_game()
+            intro.update_progress(0, GOAL_WINS)
+            intro.start()
+            _toast("Défaite : aucune sauvegarde. La partie recommence au début.")
         hero.position = _cell_center(hero_cell)
-        hero.set_in_tall_grass(false)
+        hero.set_in_tall_grass(_is_tall_grass(hero_cell))
         if camera != null:
             camera.reset_smoothing()
-        _toast("Kael reprend ses esprits près de l'épave.")
-        _update_hud()
+        _update_hud(false)
     else:
         _toast("Kael s'échappe.")
         _update_hud()
+
+
+func _reset_new_game() -> void:
+    level = 1
+    xp = 0
+    xp_needed = XP_BASE
+    wins = 0
+    gold = 0
+    equipment.clear()
+    hero_cell = START_CELL
+    hp = _max_hp()
+    _saved_signal_sent = false
 
 
 func _build_atmosphere() -> void:
@@ -955,6 +1058,15 @@ func _build_hud() -> void:
     _place(save_button, 1, 0, 1, 0, -210, 112, -20, 160)
     root.add_child(save_button)
 
+    shop_button = Button.new()
+    shop_button.text = "SHOP"
+    shop_button.custom_minimum_size = Vector2(190, 48)
+    shop_button.focus_mode = Control.FOCUS_ALL
+    shop_button.visible = false
+    shop_button.pressed.connect(_open_shop)
+    _place(shop_button, 1, 0, 1, 0, -210, 166, -20, 214)
+    root.add_child(shop_button)
+
     # Bannière toast centrée
     toast_panel = PanelContainer.new()
     toast_panel.add_theme_stylebox_override("panel", UiTheme.ff_panel_style(Color(0.08, 0.11, 0.22, 0.88), UiTheme.FF_BORDER_GOLD, 14, 2))
@@ -990,7 +1102,7 @@ func _update_hud(animate: bool = true) -> void:
         xp_bar.value = xp
     name_label.text = "Kael  ·  Nv. %d" % level
     hp_text.text = "%d / %d PV" % [hp, max_hp]
-    wins_label.text = "Victoires : %d/%d   ·   XP %d/%d" % [wins, GOAL_WINS, xp, xp_needed]
+    wins_label.text = "%d G   ·   V %d/%d   ·   XP %d/%d" % [gold, wins, GOAL_WINS, xp, xp_needed]
 
 
 func _toast(text: String) -> void:
@@ -1079,6 +1191,17 @@ func _build_updater() -> void:
     update_panel.apk_install_requested.connect(_on_update_apk_install_requested)
     update_panel.quit_requested.connect(_on_update_quit_requested)
     _refresh_version_badge()
+
+
+func _build_shop_panel() -> void:
+    shop_panel = ShopPanel.new()
+    shop_panel.name = "ShopPanel"
+    var shop_layer := CanvasLayer.new()
+    shop_layer.name = "ShopLayer"
+    shop_layer.layer = 11
+    add_child(shop_layer)
+    shop_layer.add_child(shop_panel)
+    shop_panel.item_requested.connect(_buy_shop_item)
 
 
 func _refresh_version_badge() -> void:

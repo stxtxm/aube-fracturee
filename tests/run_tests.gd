@@ -124,9 +124,12 @@ func _test_save_store() -> void:
     var replacement := first.duplicate()
     replacement["level"] = 2
     replacement["wins"] = 3
+    replacement["gold"] = 42
+    replacement["equipment"] = ["bronze_blade"]
     check(SaveStore.write_data(path, replacement), "une sauvegarde remplace l'emplacement unique")
     var loaded := SaveStore.read_data(path)
     check(int(loaded.get("level", 0)) == 2 and int(loaded.get("wins", 0)) == 3, "la dernière sauvegarde est récupérée")
+    check(int(loaded.get("gold", 0)) == 42 and loaded.get("equipment", []).has("bronze_blade"), "or et équipement sont enregistrés")
     var invalid := replacement.duplicate()
     invalid["format_version"] = 1.5
     check(not SaveStore.is_valid(invalid), "une version fractionnaire est rejetée")
@@ -150,6 +153,7 @@ func _test_world() -> void:
     check(world.hp_bar != null, "HUD présent")
     check(world.tile_at(Vector2i(0, 0)) == MapView.Tile.WATER, "océan en bordure de carte")
     check(world.tile_at(Vector2i(9, 9)) == MapView.Tile.PATH, "départ sur le chemin")
+    check(not world._is_walkable(world.SHOP_CELL), "l'étal bloque une case de déplacement")
     check(world._is_walkable(Vector2i(9, 10)), "chemin praticable")
     check(not world._is_walkable(Vector2i(0, 10)), "océan infranchissable")
 
@@ -200,10 +204,10 @@ func _test_world() -> void:
     screen_tap.position = screen_target
     world._unhandled_input(screen_tap)
     check(world._tap_navigation_active, "un toucher définit une destination")
-    check(world._tap_path.size() == 3, "le cheminement par toucher est conservé")
+    check(world._tap_path.size() > 3 and not world._tap_path.has(world.SHOP_CELL), "le cheminement par toucher contourne l'étal")
     check(world.get_node_or_null("TapPath") == null, "aucune ligne de trajet affichée sur la carte")
     check(world._tap_target_marker.visible, "marqueur de destination visible")
-    await create_timer(world.STEP_DURATION * 4.0).timeout
+    await create_timer(world.STEP_DURATION * 10.0).timeout
     check(world.hero_cell == tap_target and not world._tap_navigation_active, "Kael suit le chemin jusqu'à la destination puis s'arrête")
     check(not world._request_path_to_cell(Vector2i(0, 10)), "une destination dans l'eau est refusée")
     check(not world._tap_target_marker.visible, "destination invalide annule l'itinéraire")

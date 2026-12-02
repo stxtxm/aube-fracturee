@@ -275,9 +275,12 @@ func install_downloaded_apk() -> String:
 	if not Engine.has_singleton("ApkInstaller"):
 		return "plugin_missing"
 	var installer: Object = Engine.get_singleton("ApkInstaller")
-	if not installer.has_method("installApk"):
+	var method_name := "installApk"
+	if not installer.has_method(method_name):
+		method_name = "install_apk"
+	if not installer.has_method(method_name):
 		return "plugin_incompatible"
-	return str(installer.installApk(ProjectSettings.globalize_path(DOWNLOADED_APK)))
+	return str(installer.call(method_name, ProjectSettings.globalize_path(DOWNLOADED_APK)))
 
 
 func clear_pending() -> void:

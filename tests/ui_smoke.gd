@@ -46,6 +46,7 @@ func _run() -> void:
     check(world.ENCOUNTER_CHANCE == 0.12, "les rencontres sont moins fréquentes")
     check(world.save_stele != null and world._near_save_stele(), "une stèle est placée près du départ")
     check(not world._is_walkable(world.STELE_CELL), "la stèle occupe une case physique infranchissable")
+    check(world.shopkeeper != null and not world._is_walkable(world.SHOP_CELL), "une marchande et son étal occupent le départ")
     check(world.hero.sprite.scale.x >= 1.05, "Kael est légèrement agrandi pour mieux se lire")
     check(not world.save_button.visible, "la sauvegarde attend la fin de l'introduction")
     world._build_touch_controls(true)
@@ -58,10 +59,13 @@ func _run() -> void:
     check(world.intro._goal.text.contains("0/6"), "l’objectif affiche la progression")
     check(world.map_width == 48 and world.map_height == 36 and world.map_view.visible, "une seule carte reste active")
     check(world.save_button.visible, "le bouton de sauvegarde apparaît près de la stèle")
+    check(world.shop_button.visible, "le bouton SHOP apparaît près de l'étal")
     var before_stele_bump: Vector2i = world.hero_cell
     world._try_step(Vector2i.RIGHT)
     check(world.hero_cell == before_stele_bump, "Kael bute contre la stèle au lieu de la traverser")
     check(not world._find_walk_path(world.START_CELL, Vector2i(11, 9)).has(world.STELE_CELL), "le chemin tactile contourne la stèle")
+    world.save_button.emit_signal("pressed")
+    check(SaveStore.read_data(SAVE_TEST_PATH).has("equipment"), "la sauvegarde conserve le format d'inventaire")
 
     world.xp = world.XP_BASE - 1
     world.xp_needed = world.XP_BASE
@@ -70,14 +74,22 @@ func _run() -> void:
     world._on_battle_finished({"won": true, "hp": 8, "xp": 8})
     check(world.level == 2 and world.xp_needed == 42, "un niveau demande davantage d'expérience")
     check(world.hp == 14 and world.hp < world._max_hp(), "un niveau ne restaure plus toute la vie")
-    world.level = 1
-    world.xp = 0
-    world.xp_needed = world.XP_BASE
-    world.wins = 0
-    world.hp = world._max_hp()
-    world.state = world.State.EXPLORE
-    world.intro.update_progress(0, world.GOAL_WINS)
-    world._update_hud(false)
+
+    world.state = world.State.BATTLE
+    world._on_battle_finished({"won": true, "hp": world.hp, "xp": 0})
+    check(world.gold == 24 and world.wins == 2, "les victoires rapportent de l'or")
+    world.shop_button.emit_signal("pressed")
+    check(world.shop_panel.is_open(), "la marchande ouvre son étal")
+    world.shop_panel.item_buttons["bronze_blade"].emit_signal("pressed")
+    check(world.gold == 0 and world.equipment.has("bronze_blade"), "l'achat équipe une arme contre de l'or")
+    check(world._atk() == 16, "l'arme augmente l'attaque du héros")
+    world.shop_panel.close_shop()
+
+    world.state = world.State.BATTLE
+    world._on_battle_finished({"won": false, "lost": true, "hp": 0})
+    check(world.state == world.State.EXPLORE, "une défaite restaure la dernière sauvegarde")
+    check(world.gold == 0 and world.equipment.is_empty() and world.wins == 0, "la défaite annule l'or, l'équipement et les victoires non sauvegardés")
+    check(world.level == 1 and world.hp == world._max_hp(), "la progression revient à l'état sauvegardé")
 
     var grass_cell := Vector2i.ZERO
     var start_cell := Vector2i.ZERO
@@ -141,17 +153,22 @@ func _run() -> void:
     world.xp = 3
     world.wins = 4
     world.hp = 41
+    world.gold = 55
+    world.equipment.append("bronze_blade")
     world._update_hud(false)
     world.save_button.emit_signal("pressed")
     var first_save := SaveStore.read_data(SAVE_TEST_PATH)
-    check(int(first_save.get("level", 0)) == 2 and int(first_save.get("wins", 0)) == 4, "la stèle sauvegarde la progression")
+    check(int(first_save.get("level", 0)) == 2 and int(first_save.get("wins", 0)) == 4 and int(first_save.get("gold", 0)) == 55, "la stèle sauvegarde la progression et l'or")
     world.level = 3
     world.xp = 5
     world.wins = 5
     world.hp = 47
+    world.gold = 13
+    world.equipment.clear()
+    world.equipment.append_array(["warden_coat", "heart_charm"])
     world.save_button.emit_signal("pressed")
     var overwritten_save := SaveStore.read_data(SAVE_TEST_PATH)
-    check(int(overwritten_save.get("level", 0)) == 3 and int(overwritten_save.get("wins", 0)) == 5, "la nouvelle sauvegarde remplace l'unique fichier")
+    check(int(overwritten_save.get("level", 0)) == 3 and int(overwritten_save.get("wins", 0)) == 5 and int(overwritten_save.get("gold", 0)) == 13, "la nouvelle sauvegarde remplace l'unique fichier")
 
     var loaded_world = MainScene.instantiate()
     loaded_world.save_path = SAVE_TEST_PATH
@@ -159,7 +176,8 @@ func _run() -> void:
     await process_frame
     await process_frame
     check(loaded_world.state == loaded_world.State.EXPLORE, "une partie sauvegardée reprend sans rejouer l'intro")
-    check(loaded_world.level == 3 and loaded_world.wins == 5 and loaded_world.hp == 47, "la progression et les PV sont restaurés")
+    check(loaded_world.level == 3 and loaded_world.wins == 5 and loaded_world.hp == 47 and loaded_world.gold == 13, "progression, PV et or sont restaurés")
+    check(loaded_world.equipment.has("warden_coat") and loaded_world._defense() == 9, "l'équipement et ses bonus sont restaurés")
     check(loaded_world.hero_cell == world.START_CELL and loaded_world.intro.signal_sent, "position et signal sont restaurés")
 
     loaded_world.queue_free()
