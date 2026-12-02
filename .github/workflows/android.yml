@@ -43,8 +43,7 @@ jobs:
           unzip -q templates.tpz -d .ci/templates
           mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           cp -a .ci/templates/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
-          mkdir -p android/build
-          unzip -q "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip" -d android/build
+          .ci/godot-bin --headless --path . --install-android-build-template
 
       - name: Vérifier le SDK Android du runner
         run: |
