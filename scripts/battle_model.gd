@@ -10,12 +10,12 @@ var hero_atk := 11
 var hero_def := 3
 var foe_name := "Gobelin mousse"
 var foe_kind := "gobelin"
-var foe_max_hp := 29
+var foe_max_hp := 44
 var foe_hp := 29
-var foe_atk := 7
-var foe_def := 1
+var foe_atk := 8
+var foe_def := 2
 var tier := 1
-var heals_left := 3
+var heals_left := 2
 var rng := RandomNumberGenerator.new()
 
 
@@ -29,11 +29,11 @@ func _init(data: Dictionary = {}) -> void:
     tier = clampi(int(data.get("tier", 1)), 1, 3)
     foe_name = str(data.get("foe_name", foe_name))
     foe_kind = str(data.get("foe_kind", "gobelin"))
-    foe_max_hp = maxi(1, int(data.get("foe_max_hp", 16 + tier * 7)))
+    foe_max_hp = maxi(1, int(data.get("foe_max_hp", 36 + tier * 8)))
     foe_hp = foe_max_hp
-    foe_atk = int(data.get("foe_atk", 3 + tier * 2))
-    foe_def = int(data.get("foe_def", maxi(tier - 1, 0)))
-    heals_left = int(data.get("heals", 3))
+    foe_atk = int(data.get("foe_atk", 6 + tier * 2))
+    foe_def = int(data.get("foe_def", tier + 1))
+    heals_left = int(data.get("heals", 2))
     if data.has("seed"):
         rng.seed = int(data["seed"])
     else:
@@ -70,4 +70,4 @@ func try_flee() -> Dictionary:
 
 
 func xp_reward() -> int:
-    return 6 + tier * 4
+    return 6 + tier * 2

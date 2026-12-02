@@ -44,7 +44,9 @@ func _run() -> void:
     check(world.intro._line.text.contains("6 créatures"), "l’objectif est expliqué en une phrase")
     check(world.hp == world._max_hp() and world.hp_bar.value == world.hp, "Kael commence avec la barre de vie pleine")
     check(world.ENCOUNTER_CHANCE == 0.12, "les rencontres sont moins fréquentes")
-    check(world.save_stele != null and world._is_walkable(world.STELE_CELL), "une stèle est placée près du départ")
+    check(world.save_stele != null and world._near_save_stele(), "une stèle est placée près du départ")
+    check(not world._is_walkable(world.STELE_CELL), "la stèle occupe une case physique infranchissable")
+    check(world.hero.sprite.scale.x >= 1.05, "Kael est légèrement agrandi pour mieux se lire")
     check(not world.save_button.visible, "la sauvegarde attend la fin de l'introduction")
     world._build_touch_controls(true)
     check(world.touch_hint.text.contains("Touchez"), "le déplacement tactile reste annoncé")
@@ -56,6 +58,26 @@ func _run() -> void:
     check(world.intro._goal.text.contains("0/6"), "l’objectif affiche la progression")
     check(world.map_width == 48 and world.map_height == 36 and world.map_view.visible, "une seule carte reste active")
     check(world.save_button.visible, "le bouton de sauvegarde apparaît près de la stèle")
+    var before_stele_bump: Vector2i = world.hero_cell
+    world._try_step(Vector2i.RIGHT)
+    check(world.hero_cell == before_stele_bump, "Kael bute contre la stèle au lieu de la traverser")
+    check(not world._find_walk_path(world.START_CELL, Vector2i(11, 9)).has(world.STELE_CELL), "le chemin tactile contourne la stèle")
+
+    world.xp = world.XP_BASE - 1
+    world.xp_needed = world.XP_BASE
+    world.hp = 8
+    world.state = world.State.BATTLE
+    world._on_battle_finished({"won": true, "hp": 8, "xp": 8})
+    check(world.level == 2 and world.xp_needed == 42, "un niveau demande davantage d'expérience")
+    check(world.hp == 14 and world.hp < world._max_hp(), "un niveau ne restaure plus toute la vie")
+    world.level = 1
+    world.xp = 0
+    world.xp_needed = world.XP_BASE
+    world.wins = 0
+    world.hp = world._max_hp()
+    world.state = world.State.EXPLORE
+    world.intro.update_progress(0, world.GOAL_WINS)
+    world._update_hud(false)
 
     var grass_cell := Vector2i.ZERO
     var start_cell := Vector2i.ZERO

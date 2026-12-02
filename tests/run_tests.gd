@@ -63,8 +63,9 @@ func _test_battle_model() -> void:
         "foe_kind": "loup",
         "seed": 4242,
     })
-    check(battle.foe_max_hp == 30, "PV max ennemis réduits pour des combats plus accessibles")
-    check(battle.foe_atk == 7 and battle.foe_def == 1, "attaque et défense ennemies adaptées au palier")
+    check(battle.foe_max_hp == 52, "les ennemis ont davantage de PV")
+    check(battle.foe_atk == 10 and battle.foe_def == 3, "attaque et défense ennemies adaptées au palier")
+    check(battle.heals_left == 2, "les combats donnent deux soins")
     check(battle.hero_hp == 20, "PV du héros repris de la carte")
 
     var before: int = battle.foe_hp
@@ -75,7 +76,7 @@ func _test_battle_model() -> void:
 
     var heal: Dictionary = battle.player_heal()
     check(bool(heal.ok), "le soin est utilisable")
-    check(battle.heals_left == 2, "le soin est consommé")
+    check(battle.heals_left == 1, "le soin est consommé")
     check(battle.hero_hp <= battle.hero_max_hp, "le soin ne dépasse pas les PV max")
 
     battle.heals_left = 0
@@ -98,7 +99,11 @@ func _test_battle_model() -> void:
     var flee = Model.new({"seed": 99})
     var flee_result: Dictionary = flee.try_flee()
     check(flee_result.has("ok"), "la fuite renvoie un résultat")
-    check(battle.xp_reward() == 14, "récompense d'XP selon le palier")
+    check(battle.xp_reward() == 10, "récompense d'XP ralentie selon le palier")
+    var early_foe = Model.new({"tier": 1, "seed": 12})
+    early_foe.player_attack()
+    early_foe.player_attack()
+    check(early_foe.foe_hp > 0 and early_foe.foe_atk == 8, "le premier monstre résiste aux premières attaques et riposte")
 
 
 func _test_save_store() -> void:
@@ -141,6 +146,7 @@ func _test_world() -> void:
     check(world.hero != null, "héros présent")
     check(world.hp == world._max_hp(), "la barre de vie démarre pleine")
     check(world.ENCOUNTER_CHANCE == 0.12, "fréquence des rencontres aléatoires réduite")
+    check(world.xp_needed == 24 and world._xp_required_for_level(2) == 42, "la courbe d'expérience ralentit les niveaux")
     check(world.hp_bar != null, "HUD présent")
     check(world.tile_at(Vector2i(0, 0)) == MapView.Tile.WATER, "océan en bordure de carte")
     check(world.tile_at(Vector2i(9, 9)) == MapView.Tile.PATH, "départ sur le chemin")
@@ -270,7 +276,7 @@ func _test_battle_scene() -> void:
     await process_frame
     check(battle.model != null, "modèle de combat créé")
     check(battle._foe_name.text == "Spectre d'aube", "nom de l'ennemi affiché")
-    check(battle._foe_bar.max_value == 37.0, "barre de PV ennemie configurée")
+    check(battle._foe_bar.max_value == 60.0, "barre de PV ennemie configurée")
     check(battle._hero_bar.value == 40.0, "barre de PV du héros configurée")
     check(not battle._attack_button.disabled, "boutons actifs au départ")
     check(battle._message.text.length() > 0, "message d'introduction")

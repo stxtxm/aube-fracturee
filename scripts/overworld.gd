@@ -21,7 +21,8 @@ const STELE_CELL := Vector2i(10, 9)
 const CAMERA_ZOOM := 3.0
 const ENCOUNTER_CHANCE := 0.12
 const GOAL_WINS := 6
-const XP_BASE := 10
+const XP_BASE := 24
+const XP_LEVEL_GROWTH := 18
 const STEP_DURATION := 0.118
 const STEP_SPEED := float(TILE) / STEP_DURATION
 const INPUT_BUFFER_DURATION := 0.12
@@ -222,7 +223,7 @@ func _restore_saved_game(path: String) -> bool:
         push_warning("Position ou niveau de sauvegarde invalide; une nouvelle partie sera lancée.")
         return false
     level = saved_level
-    xp_needed = XP_BASE + (level - 1) * 6
+    xp_needed = _xp_required_for_level(level)
     if saved_xp >= xp_needed:
         push_warning("Progression d'expérience invalide; une nouvelle partie sera lancée.")
         level = 1
@@ -238,6 +239,10 @@ func _restore_saved_game(path: String) -> bool:
 
 func _max_hp() -> int:
     return 30 + level * 6
+
+
+func _xp_required_for_level(target_level: int) -> int:
+    return XP_BASE + maxi(target_level - 1, 0) * XP_LEVEL_GROWTH
 
 
 func _atk() -> int:
@@ -264,6 +269,8 @@ func _is_tall_grass(cell: Vector2i) -> bool:
 
 func _is_walkable(cell: Vector2i) -> bool:
     if cell.x < 0 or cell.y < 0 or cell.x >= map_width or cell.y >= map_height:
+        return false
+    if cell == STELE_CELL:
         return false
     return not MapView.solid(tile_at(cell))
 
@@ -650,7 +657,7 @@ func _spawn_dust(pos: Vector2) -> void:
 
 
 func _tier_for_wins() -> int:
-    if wins >= 4:
+    if wins >= 5:
         return 3
     if wins >= 2:
         return 2
@@ -745,6 +752,7 @@ func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow") -
         "foe_name": foe["name"],
         "foe_kind": foe["kind"],
         "biome": biome,
+        "heals": 2,
         "seed": rng.randi(),
     })
 
@@ -767,11 +775,10 @@ func _on_battle_finished(result: Dictionary) -> void:
         while xp >= xp_needed:
             xp -= xp_needed
             level += 1
-            xp_needed += 6
+            xp_needed = _xp_required_for_level(level)
             leveled = true
         if leveled:
-            hp = _max_hp()
-            _toast("Niveau %d ! PV restaurés." % level)
+            _toast("Niveau %d ! Pense à sauvegarder à la stèle." % level)
         intro.update_progress(wins, GOAL_WINS)
         _update_hud()
         if wins >= GOAL_WINS:

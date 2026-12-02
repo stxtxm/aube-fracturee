@@ -21,6 +21,7 @@ const IDLE_BREATH_SPEED := 2.4
 const WALK_BOB_AMOUNT := 1.25
 const WALK_SWAY_AMOUNT := 0.045
 const LEAN_AMOUNT := 0.065
+const VISUAL_SCALE := Vector2(1.08, 1.08)
 
 var _direction: Vector2 = Vector2.DOWN
 var _moving := false
@@ -44,9 +45,9 @@ var shadow: Polygon2D
 func _ready() -> void:
 	z_index = 1
 	shadow = Polygon2D.new()
-	shadow.polygon = _ellipse_pts(8.5, 3.2)
+	shadow.polygon = _ellipse_pts(10.0, 3.8)
 	shadow.color = Color(0.05, 0.09, 0.04, 0.28)
-	shadow.position = Vector2(0, 10)
+	shadow.position = Vector2(0, 10.5)
 	add_child(shadow)
 
 	sprite = Sprite2D.new()
@@ -162,7 +163,7 @@ func _process(delta: float) -> void:
 		shadow.scale = Vector2.ONE
 		shadow.modulate.a = 1.0
 
-	sprite.scale = anim_scale * _impulse_scale
+	sprite.scale = anim_scale * _impulse_scale * VISUAL_SCALE
 
 
 func _update_blink(delta: float) -> void:
