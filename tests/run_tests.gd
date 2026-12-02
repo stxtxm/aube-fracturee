@@ -138,16 +138,10 @@ func _test_world() -> void:
     await create_timer(0.25).timeout
     check(not world.moving, "le pas se termine")
 
-    # Tap-to-move previews a route, follows walkable cells, then stops at target.
+    # Tap-to-move follows walkable cells without drawing the route on the map.
     world._build_touch_controls(true)
     check(world.touch_hint != null and world.touch_hint.text.contains("Touchez"), "aide tactile au déplacement affichée")
-    check(world.analog_stick != null and world.analog_stick.custom_minimum_size.x >= 170.0, "pad analogique tactile assez large")
-    world.analog_stick._set_value(Vector2.RIGHT)
-    check(world._desired_dir() == Vector2i.RIGHT, "le pad analogique commande le déplacement")
-    world.analog_stick._set_value(Vector2.ZERO)
-    world.analog_stick._set_value(Vector2(0.1, 0.1))
-    check(world._desired_dir() == Vector2i.ZERO, "la zone morte du pad évite les déplacements involontaires")
-    world.analog_stick._set_value(Vector2.ZERO)
+    check(world.touch_layer.get_node_or_null("AnalogStick") == null, "aucun joystick n'est affiché")
     var detour_target := Vector2i(22, 9)
     check(world._request_path_to_cell(detour_target), "le chemin contourne les obstacles")
     check(world._tap_path.size() > absi(detour_target.x - world.hero_cell.x), "l'itinéraire évite le mur au lieu de le traverser")
@@ -159,7 +153,8 @@ func _test_world() -> void:
     screen_tap.position = screen_target
     world._unhandled_input(screen_tap)
     check(world._tap_navigation_active, "un toucher définit une destination")
-    check(world._tap_path.size() == 3 and world._tap_path_line.get_point_count() == 4, "itinéraire et aperçu affichés")
+    check(world._tap_path.size() == 3, "le cheminement par toucher est conservé")
+    check(world.get_node_or_null("TapPath") == null, "aucune ligne de trajet affichée sur la carte")
     check(world._tap_target_marker.visible, "marqueur de destination visible")
     await create_timer(world.STEP_DURATION * 4.0).timeout
     check(world.hero_cell == tap_target and not world._tap_navigation_active, "Kael suit le chemin jusqu'à la destination puis s'arrête")

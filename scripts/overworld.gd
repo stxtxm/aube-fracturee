@@ -10,7 +10,6 @@ const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
 const IslandIntro = preload("res://scripts/island_intro.gd")
 const IslandMap = preload("res://scripts/island_map.gd")
-const VirtualAnalogStick = preload("res://scripts/virtual_analog_stick.gd")
 const HERO_TEX := preload("res://assets/hero_overworld.png")
 
 const TILE := 32
@@ -60,9 +59,6 @@ var atmosphere_layer: CanvasLayer
 var hud_layer: CanvasLayer
 var touch_layer: CanvasLayer
 var touch_hint: Label
-var analog_stick: VirtualAnalogStick
-var _analog_vector := Vector2.ZERO
-var _tap_path_line: Line2D
 var _tap_target_marker: Polygon2D
 var battle_layer: CanvasLayer
 var battle
@@ -109,7 +105,7 @@ func _ready() -> void:
     add_child(hero)
     hero.set_facing(facing)
     hero.footstep.connect(_spawn_dust)
-    _build_navigation_feedback()
+    _build_tap_target_marker()
     hp = START_HP
 
     camera = Camera2D.new()
@@ -158,9 +154,6 @@ func _set_cinematic(active: bool) -> void:
         _buffer_timer = 0.0
         _key_stack.clear()
         _clear_tap_navigation()
-        _set_analog_vector(Vector2.ZERO)
-        if analog_stick != null:
-            analog_stick.cancel_input()
         hero.set_walking(false)
         hud_layer.hide()
         if touch_layer != null:
@@ -294,7 +287,7 @@ func _request_path_to_cell(target: Vector2i) -> bool:
     _tap_path = path
     _tap_navigation_active = true
     _tap_target_cell = target
-    _update_tap_path_visuals()
+    _update_tap_target_marker()
     return true
 
 
@@ -329,15 +322,7 @@ func _find_walk_path(start: Vector2i, target: Vector2i) -> Array[Vector2i]:
     return path
 
 
-func _build_navigation_feedback() -> void:
-    _tap_path_line = Line2D.new()
-    _tap_path_line.name = "TapPath"
-    _tap_path_line.width = 4.0
-    _tap_path_line.default_color = Color(1.0, 0.84, 0.35, 0.82)
-    _tap_path_line.antialiased = true
-    _tap_path_line.z_index = 4
-    add_child(_tap_path_line)
-
+func _build_tap_target_marker() -> void:
     _tap_target_marker = Polygon2D.new()
     _tap_target_marker.name = "TapTarget"
     _tap_target_marker.polygon = PackedVector2Array([
@@ -349,19 +334,12 @@ func _build_navigation_feedback() -> void:
     add_child(_tap_target_marker)
 
 
-func _update_tap_path_visuals() -> void:
-    if _tap_path_line == null or _tap_target_marker == null:
+func _update_tap_target_marker() -> void:
+    if _tap_target_marker == null:
         return
-    _tap_path_line.clear_points()
     if not _tap_navigation_active:
         _tap_target_marker.hide()
         return
-
-    _tap_path_line.add_point(hero.position)
-    if moving:
-        _tap_path_line.add_point(_move_target_pos)
-    for cell in _tap_path:
-        _tap_path_line.add_point(_cell_center(cell))
     _tap_target_marker.position = _cell_center(_tap_target_cell)
     _tap_target_marker.show()
 
@@ -369,7 +347,7 @@ func _update_tap_path_visuals() -> void:
 func _clear_tap_navigation() -> void:
     _tap_navigation_active = false
     _tap_path.clear()
-    _update_tap_path_visuals()
+    _update_tap_target_marker()
 
 
 func _dir_from_keycode(keycode: int) -> Vector2i:
@@ -411,7 +389,6 @@ func _process(delta: float) -> void:
             _buffered_dir = Vector2i.ZERO
     step_cooldown = maxf(0.0, step_cooldown - delta)
     if moving:
-        _update_tap_path_visuals()
         _advance_move(delta)
         return
     if step_cooldown > 0.0:
@@ -430,9 +407,6 @@ func _desired_dir() -> Vector2i:
     var k := _keyboard_dir()
     if k != Vector2i.ZERO:
         return k
-    var analog_dir := _analog_direction()
-    if analog_dir != Vector2i.ZERO:
-        return analog_dir
     if _buffer_timer > 0.0 and _buffered_dir != Vector2i.ZERO:
         var b := _buffered_dir
         _buffered_dir = Vector2i.ZERO
@@ -445,27 +419,6 @@ func _desired_dir() -> Vector2i:
         return delta
     _clear_tap_navigation()
     return Vector2i.ZERO
-
-
-func _analog_direction() -> Vector2i:
-    if _analog_vector.length() < 0.2:
-        return Vector2i.ZERO
-    var horizontal := absf(_analog_vector.x)
-    var vertical := absf(_analog_vector.y)
-    if horizontal > vertical:
-        return Vector2i.RIGHT if _analog_vector.x > 0.0 else Vector2i.LEFT
-    return Vector2i.DOWN if _analog_vector.y > 0.0 else Vector2i.UP
-
-
-func _set_analog_vector(value: Vector2) -> void:
-    _analog_vector = value.limit_length(1.0)
-    if _analog_vector != Vector2.ZERO:
-        _clear_tap_navigation()
-        _buffered_dir = Vector2i.ZERO
-        _buffer_timer = 0.0
-        var direction := _analog_direction()
-        if not moving and direction != Vector2i.ZERO and direction != facing:
-            step_cooldown = 0.0
 
 
 func _advance_move(delta: float) -> void:
@@ -557,7 +510,7 @@ func _try_step(dir: Vector2i) -> void:
     hero.set_walking(true, dir)
     if _tap_navigation_active and not _tap_path.is_empty() and _tap_path[0] == target:
         _tap_path.pop_front()
-        _update_tap_path_visuals()
+        _update_tap_target_marker()
 
 
 func _on_step_finished() -> void:
@@ -907,7 +860,7 @@ func _build_hud() -> void:
     top_right.add_child(hint)
     var hint_label := Label.new()
     if _touch_device():
-        hint_label.text = "Pad analogique · touchez pour viser"
+        hint_label.text = "Touchez pour déplacer"
     else:
         hint_label.text = "Clic pour déplacer · Flèches / ZQSD / WASD"
     hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1002,19 +955,13 @@ func _build_touch_controls(force: bool = false) -> void:
     overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
     touch_layer.add_child(overlay)
 
-    analog_stick = VirtualAnalogStick.new()
-    analog_stick.name = "AnalogStick"
-    _place(analog_stick, 0.0, 1.0, 0.0, 1.0, 24.0, -212.0, 200.0, -24.0)
-    analog_stick.vector_changed.connect(_set_analog_vector)
-    overlay.add_child(analog_stick)
-
     var hint_panel := PanelContainer.new()
     hint_panel.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.08, 0.11, 0.22, 0.78), UiTheme.FF_BORDER_GOLD, 12, 2))
     _place(hint_panel, 0.5, 1.0, 0.5, 1.0, -180, -68, 180, -18)
     hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     overlay.add_child(hint_panel)
     touch_hint = Label.new()
-    touch_hint.text = "Touchez pour viser · glissez le pad pour avancer"
+    touch_hint.text = "Touchez un endroit accessible pour déplacer Kael"
     touch_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     touch_hint.add_theme_font_size_override("font_size", 15)
     touch_hint.add_theme_color_override("font_color", UiTheme.CREAM)
@@ -1120,9 +1067,6 @@ func _notification(what: int) -> void:
         _buffer_timer = 0.0
         _key_stack.clear()
         _clear_tap_navigation()
-        _set_analog_vector(Vector2.ZERO)
-        if analog_stick != null:
-            analog_stick.cancel_input()
 
 
 func _build_updater() -> void:

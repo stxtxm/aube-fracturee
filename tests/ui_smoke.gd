@@ -34,7 +34,7 @@ func _play_intro(world) -> void:
     world._set_cinematic(true)
     check(world.touch_layer != null and not world.touch_layer.visible, "les contrôles tactiles sont masqués pendant le réveil")
     check(world.touch_hint != null and world.touch_hint.text.contains("Touchez"), "le guide mobile annonce les contrôles tactiles")
-    check(world.analog_stick != null, "le pad analogique mobile est présent")
+    check(world.touch_layer.get_node_or_null("AnalogStick") == null, "le joystick a été retiré")
     world._try_step(Vector2i.LEFT)
     check(world.hero_cell == Vector2i(9, 9) and not world.moving, "Kael reste immobile pendant le réveil")
     var opening_tap := InputEventScreenTouch.new()
