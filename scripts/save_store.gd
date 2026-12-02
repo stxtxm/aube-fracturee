@@ -48,6 +48,8 @@ static func is_valid(data: Dictionary) -> bool:
         return false
     if data.has("gold") and (not _is_integer(data["gold"]) or int(data["gold"]) < 0):
         return false
+    if data.has("heals") and (not _is_integer(data["heals"]) or int(data["heals"]) < 0 or int(data["heals"]) > 2):
+        return false
     if data.has("equipment"):
         if typeof(data["equipment"]) != TYPE_ARRAY:
             return false

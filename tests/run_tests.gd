@@ -125,14 +125,18 @@ func _test_save_store() -> void:
     replacement["level"] = 2
     replacement["wins"] = 3
     replacement["gold"] = 42
+    replacement["heals"] = 1
     replacement["equipment"] = ["bronze_blade"]
     check(SaveStore.write_data(path, replacement), "une sauvegarde remplace l'emplacement unique")
     var loaded := SaveStore.read_data(path)
     check(int(loaded.get("level", 0)) == 2 and int(loaded.get("wins", 0)) == 3, "la dernière sauvegarde est récupérée")
-    check(int(loaded.get("gold", 0)) == 42 and loaded.get("equipment", []).has("bronze_blade"), "or et équipement sont enregistrés")
+    check(int(loaded.get("gold", 0)) == 42 and loaded.get("heals", 0) == 1 and loaded.get("equipment", []).has("bronze_blade"), "or, soins et équipement sont enregistrés")
     var invalid := replacement.duplicate()
     invalid["format_version"] = 1.5
     check(not SaveStore.is_valid(invalid), "une version fractionnaire est rejetée")
+    invalid = replacement.duplicate()
+    invalid["heals"] = 3
+    check(not SaveStore.is_valid(invalid), "une réserve de soins hors limites est rejetée")
     check(SaveStore.read_data("user://missing-save-test.json").is_empty(), "une partie sans sauvegarde démarre normalement")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 

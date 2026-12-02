@@ -450,6 +450,8 @@ func _defeat() -> void:
 func _finish(result: Dictionary) -> void:
     busy = true
     _set_buttons(false)
+    if model != null:
+        result["heals"] = model.heals_left
     finished.emit(result)
 
 

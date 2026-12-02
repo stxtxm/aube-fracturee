@@ -33,6 +33,8 @@ var _blink_time := 0.0
 var _bump_tween: Tween
 var _squash_tween: Tween
 var _spawn_tween: Tween
+var _rest_tween: Tween
+var _rest_ring: Line2D
 var _bump_offset := Vector2.ZERO
 var _impulse_scale := Vector2.ONE
 var _last_footstep_idx := -1
@@ -121,6 +123,37 @@ func play_spawn() -> void:
 	_spawn_tween.tween_property(self, "_impulse_scale", Vector2(1.08, 0.92), 0.12).set_ease(Tween.EASE_OUT)
 	_spawn_tween.tween_property(sprite, "modulate:a", 1.0, 0.1)
 	_spawn_tween.chain().tween_property(self, "_impulse_scale", Vector2.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+
+
+func play_rest() -> void:
+	if sprite == null:
+		return
+	if _rest_tween != null and _rest_tween.is_valid():
+		_rest_tween.kill()
+	if _rest_ring != null and is_instance_valid(_rest_ring):
+		_rest_ring.queue_free()
+
+	_squash(0.86, 1.16, 0.28)
+	_rest_tween = create_tween()
+	_rest_tween.tween_property(sprite, "modulate", Color("#b9f4d0"), 0.14)
+	_rest_tween.tween_property(sprite, "modulate", Color.WHITE, 0.32)
+
+	_rest_ring = Line2D.new()
+	_rest_ring.width = 1.5
+	_rest_ring.default_color = Color("#ffe28a")
+	_rest_ring.closed = true
+	_rest_ring.z_index = 3
+	for i in 24:
+		var angle := TAU * float(i) / 24.0
+		_rest_ring.add_point(Vector2(cos(angle), sin(angle)) * 9.0)
+	_rest_ring.scale = Vector2.ONE * 0.65
+	add_child(_rest_ring)
+
+	var ring_tween := create_tween()
+	ring_tween.set_parallel(true)
+	ring_tween.tween_property(_rest_ring, "scale", Vector2.ONE * 2.0, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	ring_tween.tween_property(_rest_ring, "modulate:a", 0.0, 0.48)
+	ring_tween.chain().tween_callback(_rest_ring.queue_free)
 
 
 func _process(delta: float) -> void:

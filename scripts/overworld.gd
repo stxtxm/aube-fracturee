@@ -26,6 +26,7 @@ const ENCOUNTER_CHANCE := 0.12
 const GOAL_WINS := 6
 const XP_BASE := 24
 const XP_LEVEL_GROWTH := 18
+const HEALS_PER_REST := 2
 const STEP_DURATION := 0.118
 const STEP_SPEED := float(TILE) / STEP_DURATION
 const INPUT_BUFFER_DURATION := 0.12
@@ -54,6 +55,7 @@ var xp := 0
 var xp_needed := XP_BASE
 var wins := 0
 var hp := 36
+var heals := HEALS_PER_REST
 var gold := 0
 var equipment: Array[String] = []
 
@@ -253,6 +255,7 @@ func _restore_saved_game(path: String) -> bool:
     xp = saved_xp
     xp_needed = saved_xp_needed
     wins = int(data["wins"])
+    heals = clampi(int(data.get("heals", HEALS_PER_REST)), 0, HEALS_PER_REST)
     gold = int(data.get("gold", 0))
     equipment = saved_equipment
     hp = mini(int(data["hp"]), _max_hp())
@@ -477,12 +480,17 @@ func _save_at_stele(path: String = "") -> bool:
     if state != State.EXPLORE or moving or not _near_save_stele():
         return false
     var target_path := save_path if path.is_empty() else path
+    var previous_hp := hp
+    var previous_heals := heals
+    hp = _max_hp()
+    heals = HEALS_PER_REST
     var data := {
         "format_version": SaveStore.FORMAT_VERSION,
         "level": level,
         "xp": xp,
         "wins": wins,
         "hp": hp,
+        "heals": heals,
         "hero_x": hero_cell.x,
         "hero_y": hero_cell.y,
         "signal_sent": intro.signal_sent if intro != null else false,
@@ -490,9 +498,14 @@ func _save_at_stele(path: String = "") -> bool:
         "equipment": equipment.duplicate(),
     }
     if not SaveStore.write_data(target_path, data):
+        hp = previous_hp
+        heals = previous_heals
         _toast("Impossible d'écrire la sauvegarde.")
         return false
-    _toast("Partie sauvegardée à la stèle.")
+    if hero != null:
+        hero.play_rest()
+    _update_hud(false)
+    _toast("Sauvegarde · PV et soins restaurés.")
     return true
 
 
@@ -835,7 +848,7 @@ func _spawn_battle_layer(tier: int, foe: Dictionary, biome: String = "meadow") -
         "foe_name": foe["name"],
         "foe_kind": foe["kind"],
         "biome": biome,
-        "heals": 2,
+        "heals": heals,
         "seed": rng.randi(),
     })
 
@@ -850,6 +863,7 @@ func _on_battle_finished(result: Dictionary) -> void:
     state = State.EXPLORE
     step_cooldown = 0.18
     hp = clampi(int(result.get("hp", hp)), 0, _max_hp())
+    heals = clampi(int(result.get("heals", heals)), 0, HEALS_PER_REST)
     if bool(result.get("won", false)):
         var earned_gold := 8 + _tier_for_wins() * 4
         wins += 1
@@ -895,6 +909,7 @@ func _reset_new_game() -> void:
     xp = 0
     xp_needed = XP_BASE
     wins = 0
+    heals = HEALS_PER_REST
     gold = 0
     equipment.clear()
     hero_cell = START_CELL
