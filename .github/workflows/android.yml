@@ -43,7 +43,6 @@ jobs:
           unzip -q templates.tpz -d .ci/templates
           mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           cp -a .ci/templates/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
-          .ci/godot-bin --headless --path . --install-android-build-template
 
       - name: Vérifier le SDK Android du runner
         run: |
@@ -137,7 +136,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          .ci/godot-bin --headless --path . --export-debug "Android" build/aube-fracturee.apk
+          .ci/godot-bin --headless --path . --install-android-build-template --export-debug "Android" build/aube-fracturee.apk
           ls -lh build
           test -s build/aube-fracturee.apk
 
