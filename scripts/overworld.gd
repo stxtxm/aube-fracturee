@@ -5,7 +5,6 @@ extends Node2D
 const MapView = preload("res://scripts/map_view.gd")
 const HeroSprite = preload("res://scripts/hero_sprite.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")
-const VirtualJoystickScript = preload("res://scripts/virtual_joystick.gd")
 const BattleScene = preload("res://scenes/Battle.tscn")
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
@@ -34,12 +33,14 @@ var tiles: Array = []
 var hero_cell := START_CELL
 var facing := Vector2i.DOWN
 var moving := false
-var held_dir := Vector2i.ZERO
 var step_cooldown := 0.0
 var _move_target_pos := Vector2.ZERO
 var _buffered_dir := Vector2i.ZERO
 var _buffer_timer := 0.0
 var _key_stack: Array[Vector2i] = []
+var _tap_path: Array[Vector2i] = []
+var _tap_navigation_active := false
+var _tap_target_cell := Vector2i.ZERO
 var state := State.EXPLORE
 
 var level := 1
@@ -57,7 +58,9 @@ var camera: Camera2D
 var atmosphere_layer: CanvasLayer
 var hud_layer: CanvasLayer
 var touch_layer: CanvasLayer
-var joystick: Control
+var touch_hint: Label
+var _tap_path_line: Line2D
+var _tap_target_marker: Polygon2D
 var battle_layer: CanvasLayer
 var battle
 var intro: IslandIntro
@@ -103,6 +106,7 @@ func _ready() -> void:
     add_child(hero)
     hero.set_facing(facing)
     hero.footstep.connect(_spawn_dust)
+    _build_navigation_feedback()
     hp = START_HP
 
     camera = Camera2D.new()
@@ -147,10 +151,10 @@ func _set_cinematic(active: bool) -> void:
     if active:
         state = State.CINEMATIC
         moving = false
-        held_dir = Vector2i.ZERO
         _buffered_dir = Vector2i.ZERO
         _buffer_timer = 0.0
         _key_stack.clear()
+        _clear_tap_navigation()
         hero.set_walking(false)
         hud_layer.hide()
         if touch_layer != null:
@@ -227,10 +231,28 @@ func _is_walkable(cell: Vector2i) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-    if state == State.EXPLORE and event is InputEventKey and not event.echo:
+    if state != State.EXPLORE or (update_panel != null and update_panel.blocks_gameplay()):
+        return
+    if event is InputEventScreenTouch:
+        var touch := event as InputEventScreenTouch
+        if touch.pressed:
+            _request_tap_move(touch.position)
+            get_viewport().set_input_as_handled()
+        return
+    if event is InputEventMouseButton:
+        var mouse := event as InputEventMouseButton
+        if mouse.button_index == MOUSE_BUTTON_LEFT and mouse.pressed:
+            _request_tap_move(mouse.position)
+            get_viewport().set_input_as_handled()
+        elif mouse.button_index == MOUSE_BUTTON_RIGHT and mouse.pressed:
+            _clear_tap_navigation()
+            get_viewport().set_input_as_handled()
+        return
+    if event is InputEventKey and not event.echo:
         var dir := _dir_from_keycode(event.keycode)
         if dir != Vector2i.ZERO:
             if event.pressed:
+                _clear_tap_navigation()
                 _key_stack.erase(dir)
                 _key_stack.append(dir)
                 if moving:
@@ -240,6 +262,108 @@ func _unhandled_input(event: InputEvent) -> void:
                     step_cooldown = 0.0
             else:
                 _key_stack.erase(dir)
+
+
+func _request_tap_move(screen_position: Vector2) -> bool:
+    var local_position := get_global_transform_with_canvas().affine_inverse() * screen_position
+    var cell := Vector2i(floori(local_position.x / float(TILE)), floori(local_position.y / float(TILE)))
+    return _request_path_to_cell(cell)
+
+
+func _request_path_to_cell(target: Vector2i) -> bool:
+    if state != State.EXPLORE or not _is_walkable(target):
+        _clear_tap_navigation()
+        _toast("Kael ne peut pas atteindre cet endroit.")
+        return false
+    if target == hero_cell:
+        _clear_tap_navigation()
+        return true
+
+    var path := _find_walk_path(hero_cell, target)
+    if path.is_empty():
+        _clear_tap_navigation()
+        _toast("Aucun chemin accessible.")
+        return false
+
+    _tap_path = path
+    _tap_navigation_active = true
+    _tap_target_cell = target
+    _update_tap_path_visuals()
+    return true
+
+
+func _find_walk_path(start: Vector2i, target: Vector2i) -> Array[Vector2i]:
+    var path: Array[Vector2i] = []
+    if not _is_walkable(start) or not _is_walkable(target):
+        return path
+
+    var frontier: Array[Vector2i] = [start]
+    var came_from: Dictionary = {start: start}
+    var cursor := 0
+    var directions := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+    while cursor < frontier.size():
+        var current := frontier[cursor]
+        cursor += 1
+        if current == target:
+            break
+        for direction: Vector2i in directions:
+            var next := current + direction
+            if not _is_walkable(next) or came_from.has(next):
+                continue
+            came_from[next] = current
+            frontier.append(next)
+
+    if not came_from.has(target):
+        return path
+    var step := target
+    while step != start:
+        path.push_front(step)
+        var previous: Vector2i = came_from[step]
+        step = previous
+    return path
+
+
+func _build_navigation_feedback() -> void:
+    _tap_path_line = Line2D.new()
+    _tap_path_line.name = "TapPath"
+    _tap_path_line.width = 4.0
+    _tap_path_line.default_color = Color(1.0, 0.84, 0.35, 0.82)
+    _tap_path_line.antialiased = true
+    _tap_path_line.z_index = 4
+    add_child(_tap_path_line)
+
+    _tap_target_marker = Polygon2D.new()
+    _tap_target_marker.name = "TapTarget"
+    _tap_target_marker.polygon = PackedVector2Array([
+        Vector2(0, -11), Vector2(11, 0), Vector2(0, 11), Vector2(-11, 0)
+    ])
+    _tap_target_marker.color = Color(1.0, 0.91, 0.53, 0.95)
+    _tap_target_marker.z_index = 5
+    _tap_target_marker.visible = false
+    add_child(_tap_target_marker)
+
+
+func _update_tap_path_visuals() -> void:
+    if _tap_path_line == null or _tap_target_marker == null:
+        return
+    _tap_path_line.clear_points()
+    if not _tap_navigation_active:
+        _tap_target_marker.hide()
+        return
+
+    _tap_path_line.add_point(hero.position)
+    if moving:
+        _tap_path_line.add_point(_move_target_pos)
+    for cell in _tap_path:
+        _tap_path_line.add_point(_cell_center(cell))
+    _tap_target_marker.position = _cell_center(_tap_target_cell)
+    _tap_target_marker.show()
+
+
+func _clear_tap_navigation() -> void:
+    _tap_navigation_active = false
+    _tap_path.clear()
+    _update_tap_path_visuals()
 
 
 func _dir_from_keycode(keycode: int) -> Vector2i:
@@ -262,9 +386,9 @@ func _process(delta: float) -> void:
     if touch_layer != null:
         touch_layer.visible = not gameplay_blocked and state == State.EXPLORE
     if gameplay_blocked:
-        held_dir = Vector2i.ZERO
         _buffered_dir = Vector2i.ZERO
         _buffer_timer = 0.0
+        _clear_tap_navigation()
         if not moving and hero != null:
             hero.set_walking(false)
         return
@@ -281,6 +405,7 @@ func _process(delta: float) -> void:
             _buffered_dir = Vector2i.ZERO
     step_cooldown = maxf(0.0, step_cooldown - delta)
     if moving:
+        _update_tap_path_visuals()
         _advance_move(delta)
         return
     if step_cooldown > 0.0:
@@ -296,8 +421,6 @@ func _process(delta: float) -> void:
 
 
 func _desired_dir() -> Vector2i:
-    if held_dir != Vector2i.ZERO:
-        return held_dir
     var k := _keyboard_dir()
     if k != Vector2i.ZERO:
         return k
@@ -306,24 +429,20 @@ func _desired_dir() -> Vector2i:
         _buffered_dir = Vector2i.ZERO
         _buffer_timer = 0.0
         return b
+    if _tap_path.is_empty():
+        return Vector2i.ZERO
+    var delta := _tap_path[0] - hero_cell
+    if absi(delta.x) + absi(delta.y) == 1:
+        return delta
+    _clear_tap_navigation()
     return Vector2i.ZERO
-
-
-func _current_speed_factor() -> float:
-    if held_dir != Vector2i.ZERO and joystick != null and is_instance_valid(joystick):
-        var s: float = float(joystick.get("strength"))
-        if s > 0.0:
-            return lerpf(0.72, 1.0, s)
-    return 1.0
 
 
 func _advance_move(delta: float) -> void:
     if hero == null or not is_instance_valid(hero):
         moving = false
         return
-    var speed_factor := _current_speed_factor()
-    hero.set_move_speed_scale(speed_factor)
-    var speed := STEP_SPEED * speed_factor
+    var speed := STEP_SPEED
     var remaining := delta
     for _i in range(4):
         if not moving or state != State.EXPLORE:
@@ -391,19 +510,13 @@ func _is_dir_key_pressed(dir: Vector2i) -> bool:
 func _try_step(dir: Vector2i) -> void:
     if state != State.EXPLORE or dir == Vector2i.ZERO:
         return
-    var actual_dir := dir
-    var target := hero_cell + actual_dir
+    var target := hero_cell + dir
+    facing = dir
+    hero.set_facing(dir)
     if not _is_walkable(target):
-        # Assistance de virage : si l'axe secondaire du joystick est engagé et libre, glisser proprement.
-        if joystick != null and is_instance_valid(joystick) and held_dir == dir:
-            var sec: Vector2i = joystick.get("secondary_direction")
-            if sec != Vector2i.ZERO and _is_walkable(hero_cell + sec):
-                actual_dir = sec
-                target = hero_cell + actual_dir
-    facing = actual_dir
-    hero.set_facing(actual_dir)
-    if not _is_walkable(target):
-        hero.bump(actual_dir)
+        if _tap_navigation_active:
+            _clear_tap_navigation()
+        hero.bump(dir)
         step_cooldown = 0.11
         return
     hero_cell = target
@@ -411,7 +524,10 @@ func _try_step(dir: Vector2i) -> void:
     step_cooldown = 0.0
     _move_target_pos = _cell_center(target)
     hero.set_in_tall_grass(_is_tall_grass(target))
-    hero.set_walking(true, actual_dir)
+    hero.set_walking(true, dir)
+    if _tap_navigation_active and not _tap_path.is_empty() and _tap_path[0] == target:
+        _tap_path.pop_front()
+        _update_tap_path_visuals()
 
 
 func _on_step_finished() -> void:
@@ -423,9 +539,13 @@ func _on_step_finished() -> void:
             hero.set_walking(false)
         return
     var can_encounter := intro.phase == IslandIntro.Phase.COMPLETE
-    if not can_encounter and intro.on_step(hero_cell):
-        _rest_at_camp(false)
-        return
+    if not can_encounter:
+        var previous_phase: int = intro.phase
+        if intro.on_step(hero_cell):
+            _rest_at_camp(false)
+            return
+        if previous_phase == IslandIntro.Phase.WOOD and intro.phase == IslandIntro.Phase.CAMP:
+            _toast("Bois flotté récupéré ! Rejoins le feu.")
     if can_encounter and hero_cell == IslandIntro.CAMP_CELL:
         _rest_at_camp()
     if _is_tall_grass(hero_cell):
@@ -442,6 +562,8 @@ func _on_step_finished() -> void:
         _try_step(dir)
         if moving:
             return
+    elif _tap_navigation_active:
+        _clear_tap_navigation()
     if hero != null:
         hero.set_walking(false)
 
@@ -530,9 +652,9 @@ func _start_battle() -> void:
     if state != State.EXPLORE:
         return
     state = State.BATTLE
-    held_dir = Vector2i.ZERO
     _buffered_dir = Vector2i.ZERO
     _buffer_timer = 0.0
+    _clear_tap_navigation()
     moving = false
     hero.set_walking(false)
     var tier := _tier_for_wins()
@@ -755,9 +877,9 @@ func _build_hud() -> void:
     top_right.add_child(hint)
     var hint_label := Label.new()
     if _touch_device():
-        hint_label.text = "Joystick en bas à gauche"
+        hint_label.text = "Touchez la destination"
     else:
-        hint_label.text = "Flèches / ZQSD / WASD"
+        hint_label.text = "Clic pour déplacer · Flèches / ZQSD / WASD"
     hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     hint_label.add_theme_font_size_override("font_size", 14)
     hint_label.add_theme_color_override("font_color", UiTheme.INK_SOFT)
@@ -837,53 +959,38 @@ func _build_touch_controls(force: bool = false) -> void:
     if touch_layer != null:
         touch_layer.queue_free()
         touch_layer = null
-        joystick = null
+        touch_hint = null
     if not force and not _touch_device():
         return
     touch_layer = CanvasLayer.new()
     touch_layer.name = "TouchControls"
-    touch_layer.layer = 1
+    touch_layer.layer = 3
     add_child(touch_layer)
 
-    joystick = VirtualJoystickScript.new()
-    var visual_side: float = float(joystick.get("base_radius")) * 2.0
-    var hit_padding := 20.0
-    var side: float = visual_side + hit_padding * 2.0
-    var margin := 16.0
-    joystick.anchor_left = 0.0
-    joystick.anchor_top = 1.0
-    joystick.anchor_right = 0.0
-    joystick.anchor_bottom = 1.0
-    joystick.offset_left = margin
-    joystick.offset_top = -(side + margin)
-    joystick.offset_right = margin + side
-    joystick.offset_bottom = -margin
-    joystick.connect("direction_changed", _on_joystick_direction_changed)
-    touch_layer.add_child(joystick)
+    var overlay := Control.new()
+    overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    touch_layer.add_child(overlay)
 
-
-func _on_joystick_direction_changed(dir: Vector2i) -> void:
-    if state != State.EXPLORE:
-        if dir == Vector2i.ZERO:
-            held_dir = Vector2i.ZERO
-        return
-    held_dir = dir
-    if dir != Vector2i.ZERO:
-        if moving:
-            _buffered_dir = dir
-            _buffer_timer = INPUT_BUFFER_DURATION
-        elif dir != facing:
-            step_cooldown = 0.0
-        if hero != null and is_instance_valid(hero):
-            facing = dir
-            hero.set_facing(dir)
+    var hint_panel := PanelContainer.new()
+    hint_panel.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.08, 0.11, 0.22, 0.78), UiTheme.FF_BORDER_GOLD, 12, 2))
+    _place(hint_panel, 0.5, 1.0, 0.5, 1.0, -180, -68, 180, -18)
+    hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    overlay.add_child(hint_panel)
+    touch_hint = Label.new()
+    touch_hint.text = "Touchez un endroit accessible pour déplacer Kael"
+    touch_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    touch_hint.add_theme_font_size_override("font_size", 15)
+    touch_hint.add_theme_color_override("font_color", UiTheme.CREAM)
+    touch_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hint_panel.add_child(touch_hint)
 
 
 func _show_ending() -> void:
     state = State.ENDING
-    held_dir = Vector2i.ZERO
     _buffered_dir = Vector2i.ZERO
     _buffer_timer = 0.0
+    _clear_tap_navigation()
     if touch_layer != null:
         touch_layer.visible = false
 
@@ -973,10 +1080,10 @@ func _place(control: Control, al: float, at: float, ar: float, ab: float, ol: fl
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-        held_dir = Vector2i.ZERO
         _buffered_dir = Vector2i.ZERO
         _buffer_timer = 0.0
         _key_stack.clear()
+        _clear_tap_navigation()
 
 
 func _build_updater() -> void:

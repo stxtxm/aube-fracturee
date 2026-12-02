@@ -20,6 +20,7 @@ var _title: Label
 var _line: Label
 var _objective: PanelContainer
 var _goal: Label
+var _continue_button: Button
 var _transition: Tween
 
 
@@ -34,7 +35,7 @@ func start() -> void:
     phase = Phase.OPENING
     _lit = false
     _camera.offset = Vector2(-74, -12)
-    _show_scene("Après le naufrage", "Kael reprend ses esprits sur la plage. Il est seul, trempé et blessé. Il lui faut un feu avant la nuit.")
+    _show_scene("À toi de jouer, Kael", "Le naufrage t'a laissé seul et blessé sur une île inconnue. Touche « Se relever », puis touche un endroit accessible pour rejoindre le bois flotté. Kael trouvera son chemin sans traverser l'eau.")
 
 
 func on_step(cell: Vector2i) -> bool:
@@ -43,7 +44,7 @@ func on_step(cell: Vector2i) -> bool:
     if phase == Phase.CAMP and cell == CAMP_CELL:
         _lit = true
         _camera.offset = Vector2(10, -5)
-        _show_scene("Le feu prend", "Reviens au feu pour récupérer tes PV. Des créatures rôdent dans les herbes hautes. En combat, tu peux attaquer, te soigner ou tenter de fuir.")
+        _show_scene("Le feu prend", "Les flammes chassent le froid. Reviens près du feu pour récupérer tes PV. Des créatures rôdent dans les herbes hautes : bats-les pour gagner de l'expérience et sécuriser le camp.")
         return true
     if phase == Phase.WOOD or phase == Phase.CAMP:
         _update_objective(cell)
@@ -75,6 +76,7 @@ func _show_scene(title: String, line: String) -> void:
     _objective.hide()
     _title.text = title
     _line.text = line
+    _continue_button.text = "Se relever" if phase == Phase.OPENING else "Explorer l'île"
     _scene.modulate.a = 1.0
     _shade.color.a = 1.0 if phase == Phase.OPENING else 0.62
     _scene.show()
@@ -85,6 +87,20 @@ func _show_scene(title: String, line: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+    if not _scene.visible:
+        return
+    if event is InputEventScreenTouch:
+        var touch := event as InputEventScreenTouch
+        if touch.pressed:
+            get_viewport().set_input_as_handled()
+            advance()
+        return
+    if event is InputEventMouseButton:
+        var mouse := event as InputEventMouseButton
+        if mouse.button_index == MOUSE_BUTTON_LEFT and mouse.pressed:
+            get_viewport().set_input_as_handled()
+            advance()
+        return
     if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
         get_viewport().set_input_as_handled()
         advance()
@@ -99,9 +115,9 @@ func _update_objective(cell: Vector2i) -> void:
     elif delta.y != 0:
         arrow = "↑  " if delta.y < 0 else "↓  "
     if phase == Phase.WOOD:
-        _goal.text = arrow + "Ramasser du bois flotté"
+        _goal.text = "1/2  ·  " + arrow + "Touche le bois flotté"
     else:
-        _goal.text = arrow + "Allumer le feu au camp"
+        _goal.text = "2/2  ·  " + arrow + "Le bois est trouvé : rejoins le feu"
 
 
 func _build_interface() -> void:
@@ -176,19 +192,14 @@ func _build_interface() -> void:
     _line = Label.new()
     _line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(_line)
-    var next := Button.new()
-    next.text = "Continuer"
-    next.tooltip_text = "Entrée ou Espace"
-    next.focus_mode = Control.FOCUS_NONE
-    next.size_flags_horizontal = Control.SIZE_SHRINK_END
-    next.custom_minimum_size = Vector2(138, 46)
-    next.pressed.connect(advance)
-    next.gui_input.connect(func(event: InputEvent):
-        if event is InputEventScreenTouch and not event.pressed and Rect2(Vector2.ZERO, next.size).has_point(event.position):
-            next.accept_event()
-            advance()
-    )
-    body.add_child(next)
+    _continue_button = Button.new()
+    _continue_button.text = "Se relever"
+    _continue_button.tooltip_text = "Touche l'écran ou appuie sur Entrée"
+    _continue_button.focus_mode = Control.FOCUS_NONE
+    _continue_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    _continue_button.custom_minimum_size = Vector2(190, 50)
+    _continue_button.pressed.connect(advance)
+    body.add_child(_continue_button)
 
 
 func _process(delta: float) -> void:

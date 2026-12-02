@@ -138,33 +138,26 @@ func _test_world() -> void:
     await create_timer(0.25).timeout
     check(not world.moving, "le pas se termine")
 
-    # Updated for joystick: test touch controls are available
+    # Tap-to-move previews a route, follows walkable cells, then stops at target.
     world._build_touch_controls(true)
-    check(world.joystick != null, "joystick tactile créé")
-    check(world.joystick.base_radius > 0, "joystick a une base visible")
-    check(world.joystick.has_signal("direction_changed"), "joystick expose direction_changed")
-
-    world._on_joystick_direction_changed(Vector2i.LEFT)
-    check(world.held_dir == Vector2i.LEFT, "direction joystick prise en compte")
-    check(world.facing == Vector2i.LEFT, "facing mis à jour depuis le joystick")
-    world._on_joystick_direction_changed(Vector2i.ZERO)
-    check(world.held_dir == Vector2i.ZERO, "relâchement joystick réinitialisé")
-
-    # Précision du joystick : deadzone, hystérésis angulaire et axe secondaire
-    world.joystick.size = Vector2(176, 176)
-    var jcenter: Vector2 = world.joystick._center()
-    world.joystick._update_from_local(jcenter + Vector2(6, 0))
-    check(world.joystick.direction == Vector2i.ZERO and world.joystick.strength == 0.0, "zone morte joystick respectée")
-    world.joystick._update_from_local(jcenter + Vector2(45, 0))
-    check(world.joystick.direction == Vector2i.RIGHT and world.joystick.strength > 0.5, "joystick pousse à droite")
-    world.joystick._update_from_local(jcenter + Vector2(40, 42))
-    check(world.joystick.direction == Vector2i.RIGHT, "hystérésis angulaire évite le zig-zag diagonal")
-    world.joystick._update_from_local(jcenter + Vector2(18, 52))
-    check(world.joystick.direction == Vector2i.DOWN, "virage net quand l'axe perpendiculaire domine")
-    world.joystick._update_from_local(jcenter + Vector2(44, 24))
-    world.joystick._update_from_local(jcenter + Vector2(44, 24))
-    check(world.joystick.secondary_direction == Vector2i.DOWN or world.joystick.direction == Vector2i.DOWN, "axe secondaire détecté pour assistance de virage")
-    world.joystick._release()
+    check(world.touch_hint != null and world.touch_hint.text.contains("Touchez"), "aide tactile au déplacement affichée")
+    var detour_target := Vector2i(22, 9)
+    check(world._request_path_to_cell(detour_target), "le chemin contourne les obstacles")
+    check(world._tap_path.size() > absi(detour_target.x - world.hero_cell.x), "l'itinéraire évite le mur au lieu de le traverser")
+    world._clear_tap_navigation()
+    var tap_target := Vector2i(6, 9)
+    var screen_target: Vector2 = world.get_global_transform_with_canvas() * world._cell_center(tap_target)
+    var screen_tap := InputEventScreenTouch.new()
+    screen_tap.pressed = true
+    screen_tap.position = screen_target
+    world._unhandled_input(screen_tap)
+    check(world._tap_navigation_active, "un toucher définit une destination")
+    check(world._tap_path.size() == 3 and world._tap_path_line.get_point_count() == 4, "itinéraire et aperçu affichés")
+    check(world._tap_target_marker.visible, "marqueur de destination visible")
+    await create_timer(world.STEP_DURATION * 4.0).timeout
+    check(world.hero_cell == tap_target and not world._tap_navigation_active, "Kael suit le chemin jusqu'à la destination puis s'arrête")
+    check(not world._request_path_to_cell(Vector2i(0, 10)), "une destination dans l'eau est refusée")
+    check(not world._tap_target_marker.visible, "destination invalide annule l'itinéraire")
 
     # Couches TileMapLayer et sprite héros 8 frames
     check(world.map_view.get_node_or_null("GroundLayer") is TileMapLayer, "GroundLayer TileMapLayer présent")

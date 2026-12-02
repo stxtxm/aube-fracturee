@@ -33,15 +33,19 @@ func _play_intro(world) -> void:
     world._build_touch_controls(true)
     world._set_cinematic(true)
     check(world.touch_layer != null and not world.touch_layer.visible, "les contrôles tactiles sont masqués pendant le réveil")
+    check(world.touch_hint != null and world.touch_hint.text.contains("Touchez"), "le guide mobile annonce le déplacement au toucher")
     world._try_step(Vector2i.LEFT)
     check(world.hero_cell == Vector2i(9, 9) and not world.moving, "Kael reste immobile pendant le réveil")
-    world.intro.advance()
+    var opening_tap := InputEventScreenTouch.new()
+    opening_tap.pressed = true
+    world.intro._input(opening_tap)
     await create_timer(0.45).timeout
     check(world.state == world.State.EXPLORE and world.intro.phase == world.intro.Phase.WOOD, "le réveil rend la main et demande de ramasser du bois")
     check(world.touch_layer.visible, "les contrôles tactiles reviennent après le réveil")
 
     await _walk(world, Vector2i.LEFT, 3)
     check(world.hero_cell == Vector2i(6, 9) and world.intro.phase == world.intro.Phase.CAMP, "le bois ramassé débloque le camp")
+    check(world.toast.text.contains("Bois flotté récupéré"), "la récupération du bois est signalée")
     await _walk(world, Vector2i.RIGHT, 3)
     await _walk(world, Vector2i.DOWN, 2)
     check(world.hero_cell == Vector2i(9, 11) and world.state == world.State.CINEMATIC, "l’arrivée au camp lance la scène du premier feu")
@@ -64,11 +68,10 @@ func _run() -> void:
     await _play_intro(world)
 
     await _walk(world, Vector2i.UP, 2)
-    var start: Vector2i = world.hero_cell
-    world.held_dir = Vector2i.DOWN
-    await create_timer(0.45).timeout
-    world.held_dir = Vector2i.ZERO
-    check(world.hero_cell.y > start.y, "le héros avance en bas")
+    var target: Vector2i = world.hero_cell + Vector2i.DOWN * 3
+    check(world._request_path_to_cell(target), "un tap planifie un trajet sur la carte")
+    await create_timer(world.STEP_DURATION * 4.0).timeout
+    check(world.hero_cell == target, "le héros atteint la destination demandée")
     var stopped: Vector2i = world.hero_cell
     await create_timer(0.35).timeout
     check(world.hero_cell == stopped, "le héros s'arrête au relâchement")
