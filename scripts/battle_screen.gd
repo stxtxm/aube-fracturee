@@ -35,6 +35,7 @@ var _hero_anim_offset := Vector2.ZERO
 var _foe_anim_offset := Vector2.ZERO
 var _screen_shake := 0.0
 var _foe_dead := false
+var _allow_flee := true
 
 var _stage: Control
 var _bg_rect: TextureRect
@@ -77,6 +78,7 @@ func _ready() -> void:
 func setup(data: Dictionary) -> void:
     model = Model.new(data)
     _biome = str(data.get("biome", "meadow"))
+    _allow_flee = bool(data.get("allow_flee", true))
     _foe_dead = false
     _hero_pose_override = -1
     _foe_frame_override = -1
@@ -330,7 +332,7 @@ func _set_buttons(enabled: bool) -> void:
         return
     _attack_button.disabled = not enabled
     _heal_button.disabled = not enabled
-    _flee_button.disabled = not enabled
+    _flee_button.disabled = not enabled or not _allow_flee
 
 
 func _on_attack() -> void:
@@ -379,7 +381,7 @@ func _on_heal() -> void:
 
 
 func _on_flee() -> void:
-    if busy or model == null:
+    if busy or model == null or not _allow_flee:
         return
     busy = true
     _set_buttons(false)

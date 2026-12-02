@@ -40,6 +40,14 @@ func check(condition: bool, label: String) -> void:
     printerr("  FAIL " + label)
 
 
+func _finish_dialogue(intro) -> void:
+    var steps := 0
+    while intro._scene.visible and steps < 20:
+        intro.advance()
+        await create_timer(0.36).timeout
+        steps += 1
+
+
 func _test_battle_model() -> void:
     var battle = Model.new({
         "hero_name": "Kael",
@@ -95,8 +103,7 @@ func _test_world() -> void:
     root.add_child(world)
     await process_frame
     await process_frame
-    world.intro.advance()
-    await create_timer(0.42).timeout
+    await _finish_dialogue(world.intro)
 
     check(world.map_width == 48 and world.map_height == 36, "carte 48x36")
     check(world.hero != null, "héros présent")

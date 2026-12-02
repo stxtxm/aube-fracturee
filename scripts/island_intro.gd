@@ -1,22 +1,43 @@
 extends Node2D
 
 signal scene_changed(active: bool)
+signal boss_requested
+signal time_skip_requested
 
 const UI := preload("res://scripts/ui_theme.gd")
-const WOOD_CELL := Vector2i(6, 9)
-const CAMP_CELL := Vector2i(9, 11)
+const StoryMap := preload("res://scripts/story_map_view.gd")
+const DUNGEON_ENTRANCE_CELL := Vector2i(16, 12)
 const TILE_SIZE := 32.0
 
-enum Phase { OPENING, WOOD, CAMP, COMPLETE }
+enum Phase {
+    OPENING,
+    FIND_DUNGEON,
+    DUNGEON_INTRO,
+    EXPLORE_DUNGEON,
+    RELIC_FOUND,
+    BOSS_INTRO,
+    BOSS_AFTERMATH,
+    INN_WAKE,
+    INNKEEPER,
+    COMPLETE,
+}
 
 var phase := Phase.OPENING
-var _camera: Camera2D
-var _lit := false
+var relic_found := false
+var innkeeper_spoken := false
+var _woke_at_inn := false
 var _closing := false
 var _time := 0.0
+var _player_cell := Vector2i.ZERO
+var _objective_text := ""
+var _dialogue_pages: Array[Dictionary] = []
+var _dialogue_index := 0
+var _camera: Camera2D
 var _scene: Control
 var _shade: ColorRect
+var _flash: ColorRect
 var _title: Label
+var _speaker: Label
 var _line: Label
 var _objective: PanelContainer
 var _goal: Label
@@ -33,57 +54,236 @@ func setup(camera: Camera2D) -> void:
 
 func start() -> void:
     phase = Phase.OPENING
-    _lit = false
+    relic_found = false
+    innkeeper_spoken = false
+    _woke_at_inn = false
+    _player_cell = Vector2i(9, 9)
     _camera.offset = Vector2(-74, -12)
-    _show_scene("À toi de jouer, Kael", "Le naufrage t'a laissé seul et blessé sur une île inconnue. Touche « Se relever », puis touche un endroit accessible pour rejoindre le bois flotté. Kael trouvera son chemin sans traverser l'eau.")
+    _show_scene("Le signal sous la mer", [
+        {"speaker": "Narration", "text": "L’épave grince contre les rochers. Kael reprend conscience, la radio de sa sœur Nora serrée dans la main."},
+        {"speaker": "Kael", "text": "Nora ? Réponds-moi. Le signal vient de quelque part sous l’île…"},
+        {"speaker": "Nora — radio", "text": "Kael… l’ancien observatoire. Le sceau cède. Trouve la salle du cœur avant que le Veilleur ne l’ouvre."},
+        {"speaker": "Kael", "text": "Je vais te retrouver. Et je refermerai cette brèche."},
+    ])
 
 
-func on_step(cell: Vector2i) -> bool:
-    if phase == Phase.WOOD and cell == WOOD_CELL:
-        phase = Phase.CAMP
-    if phase == Phase.CAMP and cell == CAMP_CELL:
-        _lit = true
-        _camera.offset = Vector2(10, -5)
-        _show_scene("Le feu prend", "Les flammes chassent le froid. Reviens près du feu pour récupérer tes PV. Des créatures rôdent dans les herbes hautes : bats-les pour gagner de l'expérience et sécuriser le camp.")
-        return true
-    if phase == Phase.WOOD or phase == Phase.CAMP:
-        _update_objective(cell)
-    return false
+func entered_dungeon() -> void:
+    if phase != Phase.FIND_DUNGEON:
+        return
+    phase = Phase.DUNGEON_INTRO
+    _show_scene("Sous l’ancien observatoire", [
+        {"speaker": "Narration", "text": "Derrière les ruines du phare, un escalier plonge sous la roche. La radio se rallume à chaque pulsation du sceau."},
+        {"speaker": "Nora — enregistrement", "text": "J’ai trouvé le fragment qui commande la grille. Il est dans la salle des archives. Le Veilleur garde le cœur, tout au fond."},
+        {"speaker": "Kael", "text": "Tiens bon, Nora. J’arrive."},
+    ])
+
+
+func found_relic() -> void:
+    if phase != Phase.EXPLORE_DUNGEON or relic_found:
+        return
+    relic_found = true
+    phase = Phase.RELIC_FOUND
+    _show_scene("Le fragment du sceau", [
+        {"speaker": "Narration", "text": "Dans les archives, un éclat bleu répond à la radio. Sa chaleur referme tes blessures; les glyphes de la grille s’éteignent un à un."},
+        {"speaker": "Nora — enregistrement", "text": "Le Veilleur n’est pas la brèche. Il la retient. Si le cœur tombe, quelque chose devra prendre sa place…"},
+        {"speaker": "Kael", "text": "Alors je trouverai une autre solution. Je ne t’abandonne pas."},
+    ])
+
+
+func start_boss_scene() -> void:
+    if phase != Phase.EXPLORE_DUNGEON or not relic_found:
+        return
+    phase = Phase.BOSS_INTRO
+    _show_scene("La chambre du cœur", [
+        {"speaker": "Narration", "text": "Une masse de pierre se détache du mur. Sous son armure, une lumière noire bat comme un cœur."},
+        {"speaker": "Le Veilleur", "text": "Je garde la dernière porte. Derrière elle, le temps se déchire. Tu ne passeras pas."},
+        {"speaker": "Nora — radio", "text": "Kael, écoute-moi ! Le sceau est déjà brisé. Arrête-le, ou la brèche atteindra le monde entier !"},
+        {"speaker": "Kael", "text": "Je suis venu pour toi, Nora. Je ne reculerai pas."},
+    ])
+
+
+func boss_defeated() -> void:
+    phase = Phase.BOSS_AFTERMATH
+    _show_scene("Le dernier éclat", [
+        {"speaker": "Le Veilleur", "text": "Tu as gagné… mais le cœur n’a jamais fermé la brèche. Il la contenait."},
+        {"speaker": "Nora — radio", "text": "Kael, cours ! La lumière… elle nous emporte tous les deux !"},
+        {"speaker": "Narration", "text": "Le cœur explose. Une onde blanche engloutit la salle, l’île, puis le ciel. Kael disparaît dans la déchirure."},
+    ])
+
+
+func boss_failed(cell: Vector2i) -> void:
+    phase = Phase.EXPLORE_DUNGEON
+    update_objective(cell)
+
+
+func woke_at_inn() -> void:
+    _woke_at_inn = true
+    _player_cell = StoryMap.INN_START_CELL
+
+
+func show_innkeeper_scene() -> void:
+    if phase != Phase.COMPLETE or not _woke_at_inn or innkeeper_spoken:
+        return
+    phase = Phase.INNKEEPER
+    _show_scene("La voix dans les ruines", [
+        {"speaker": "Aubergiste", "text": "Tu as dormi sept ans, étranger. Depuis l’explosion du phare, la Fracture a dévoré les villes et le ciel ne s’est jamais refermé."},
+        {"speaker": "Kael", "text": "Nora était avec moi. Où est-elle ?"},
+        {"speaker": "Aubergiste", "text": "Je n’ai trouvé que ta radio. Si elle a survécu, quelqu’un dans les ruines saura où chercher."},
+        {"speaker": "Kael", "text": "Alors je vais la retrouver. Cette fois, je découvrirai ce qui est arrivé au monde."},
+    ])
+
+
+func update_objective(cell: Vector2i) -> void:
+    _player_cell = cell
+    var target := Vector2i(-1, -1)
+    match phase:
+        Phase.FIND_DUNGEON:
+            _objective_text = "Retrouver Nora · trouver l’Observatoire enfoui"
+            target = DUNGEON_ENTRANCE_CELL
+        Phase.EXPLORE_DUNGEON:
+            if relic_found:
+                _objective_text = "Ouvrir la grille · atteindre le Veilleur"
+                target = StoryMap.BOSS_CELL
+            else:
+                _objective_text = "Explorer l’Observatoire · trouver le fragment du sceau"
+                target = StoryMap.RELIC_CELL
+        Phase.COMPLETE:
+            if _woke_at_inn and not innkeeper_spoken:
+                _objective_text = "Comprendre le monde dévasté · parler à l’aubergiste"
+                target = StoryMap.INNKEEPER_CELL
+            elif innkeeper_spoken:
+                _objective_text = "Nouvel objectif · retrouver Nora dans les ruines"
+    if _objective_text.is_empty():
+        _objective.hide()
+        return
+    _goal.text = _objective_text + _direction_hint(cell, target)
+    _objective.show()
 
 
 func advance() -> void:
     if not _scene.visible or _closing:
         return
+    if _dialogue_index + 1 < _dialogue_pages.size():
+        _dialogue_index += 1
+        _update_dialogue_page()
+        return
+    if phase == Phase.BOSS_AFTERMATH:
+        _play_time_skip()
+        return
+    _finish_scene()
+
+
+func _finish_scene() -> void:
     _closing = true
-    _transition.kill()
+    if _transition != null and _transition.is_valid():
+        _transition.kill()
     _transition = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-    _transition.tween_property(_camera, "offset", Vector2.ZERO, 0.32)
-    _transition.tween_property(_scene, "modulate:a", 0.0, 0.32)
+    _transition.tween_property(_scene, "modulate:a", 0.0, 0.28)
+    _transition.tween_property(_shade, "color:a", 0.0, 0.28)
+    _transition.tween_property(_camera, "offset", Vector2.ZERO, 0.28)
     await _transition.finished
     _scene.hide()
     set_process_input(false)
-    if phase == Phase.OPENING:
-        phase = Phase.WOOD
-        _update_objective(Vector2i((_camera.global_position / TILE_SIZE).floor()))
-        _objective.show()
-    else:
-        phase = Phase.COMPLETE
-    scene_changed.emit(false)
-
-
-func _show_scene(title: String, line: String) -> void:
     _closing = false
-    _objective.hide()
-    _title.text = title
-    _line.text = line
-    _continue_button.text = "Se relever" if phase == Phase.OPENING else "Explorer l'île"
+    match phase:
+        Phase.OPENING:
+            phase = Phase.FIND_DUNGEON
+            update_objective(_player_cell)
+            scene_changed.emit(false)
+        Phase.DUNGEON_INTRO, Phase.RELIC_FOUND:
+            phase = Phase.EXPLORE_DUNGEON
+            update_objective(_player_cell)
+            scene_changed.emit(false)
+        Phase.BOSS_INTRO:
+            phase = Phase.EXPLORE_DUNGEON
+            scene_changed.emit(false)
+            boss_requested.emit()
+        Phase.INN_WAKE:
+            phase = Phase.COMPLETE
+            update_objective(_player_cell)
+            scene_changed.emit(false)
+        Phase.INNKEEPER:
+            phase = Phase.COMPLETE
+            innkeeper_spoken = true
+            update_objective(_player_cell)
+            scene_changed.emit(false)
+
+
+func _play_time_skip() -> void:
+    _closing = true
+    if _transition != null and _transition.is_valid():
+        _transition.kill()
+    _continue_button.disabled = true
+    _flash.color.a = 0.0
+    var flash_tween := create_tween().set_parallel()
+    flash_tween.tween_property(_flash, "color:a", 1.0, 0.08)
+    flash_tween.tween_property(_camera, "offset", Vector2(9, -5), 0.12)
+    await flash_tween.finished
+    var fade_tween := create_tween().set_parallel()
+    fade_tween.tween_property(_flash, "color:a", 0.0, 0.24)
+    fade_tween.tween_property(_shade, "color:a", 1.0, 0.35)
+    await fade_tween.finished
+    time_skip_requested.emit()
+    await get_tree().create_timer(0.55).timeout
+    phase = Phase.INN_WAKE
+    _camera.offset = Vector2.ZERO
+    _title.text = "Sept ans après"
+    _dialogue_pages = [
+        {"speaker": "Narration", "text": "Une chambre d’auberge. La poussière couvre les fenêtres barricadées. Au-dehors, les toits sont crevés et les rues ensevelies sous les cendres."},
+        {"speaker": "Kael", "text": "Combien de temps… ? Nora !"},
+        {"speaker": "Narration", "text": "La radio est muette. Dans le lointain, une cloche sonne au milieu d’une ville morte. Le monde a continué sans lui."},
+    ]
+    _dialogue_index = 0
     _scene.modulate.a = 1.0
-    _shade.color.a = 1.0 if phase == Phase.OPENING else 0.62
+    _shade.color.a = 0.66
+    _flash.color.a = 0.0
+    _continue_button.disabled = false
+    _closing = false
+    _update_dialogue_page()
+    var reveal := create_tween()
+    reveal.tween_property(_shade, "color:a", 0.50, 0.55)
+
+
+func _show_scene(title: String, pages: Array[Dictionary]) -> void:
+    _closing = false
+    if _transition != null and _transition.is_valid():
+        _transition.kill()
+    _objective.hide()
+    _dialogue_pages = pages
+    _dialogue_index = 0
+    _title.text = title
+    _update_dialogue_page()
+    _continue_button.disabled = false
+    _continue_button.text = "Continuer"
+    _scene.modulate.a = 1.0
+    _shade.color.a = 0.82 if phase == Phase.OPENING else 0.62
+    _flash.color.a = 0.0
+    queue_redraw()
     _scene.show()
     set_process_input(true)
     _transition = create_tween()
-    _transition.tween_property(_shade, "color:a", 0.22, 0.65)
+    _transition.tween_property(_shade, "color:a", 0.48, 0.55)
     scene_changed.emit(true)
+
+
+func _update_dialogue_page() -> void:
+    if _dialogue_pages.is_empty():
+        return
+    var page: Dictionary = _dialogue_pages[_dialogue_index]
+    _speaker.text = str(page.get("speaker", "Narration"))
+    _line.text = str(page.get("text", ""))
+    _continue_button.text = "Continuer" if _dialogue_index + 1 < _dialogue_pages.size() else "Poursuivre"
+
+
+func _direction_hint(cell: Vector2i, target: Vector2i) -> String:
+    if target.x < 0:
+        return ""
+    var delta := target - cell
+    if absi(delta.x) >= absi(delta.y) and delta.x != 0:
+        return "     →" if delta.x > 0 else "     ←"
+    if delta.y != 0:
+        return "     ↓" if delta.y > 0 else "     ↑"
+    return ""
 
 
 func _input(event: InputEvent) -> void:
@@ -92,32 +292,22 @@ func _input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         var touch := event as InputEventScreenTouch
         if touch.pressed:
+            if _continue_button.get_global_rect().has_point(touch.position):
+                return
             get_viewport().set_input_as_handled()
             advance()
         return
     if event is InputEventMouseButton:
         var mouse := event as InputEventMouseButton
         if mouse.button_index == MOUSE_BUTTON_LEFT and mouse.pressed:
+            if _continue_button.get_global_rect().has_point(mouse.position):
+                return
             get_viewport().set_input_as_handled()
             advance()
         return
     if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
         get_viewport().set_input_as_handled()
         advance()
-
-
-func _update_objective(cell: Vector2i) -> void:
-    var target := WOOD_CELL if phase == Phase.WOOD else CAMP_CELL
-    var delta := target - cell
-    var arrow := ""
-    if absi(delta.x) >= absi(delta.y) and delta.x != 0:
-        arrow = "←  " if delta.x < 0 else "→  "
-    elif delta.y != 0:
-        arrow = "↑  " if delta.y < 0 else "↓  "
-    if phase == Phase.WOOD:
-        _goal.text = "1/2  ·  " + arrow + "Touche le bois flotté"
-    else:
-        _goal.text = "2/2  ·  " + arrow + "Le bois est trouvé : rejoins le feu"
 
 
 func _build_interface() -> void:
@@ -144,7 +334,7 @@ func _build_interface() -> void:
     _goal = Label.new()
     _goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    _goal.add_theme_font_size_override("font_size", 19)
+    _goal.add_theme_font_size_override("font_size", 18)
     _objective.add_child(_goal)
     _objective.hide()
 
@@ -173,14 +363,14 @@ func _build_interface() -> void:
     card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
     card.grow_vertical = Control.GROW_DIRECTION_BEGIN
     _scene.resized.connect(func():
-        var half_width := minf(396.0, _scene.size.x * 0.46)
+        var half_width := minf(430.0, _scene.size.x * 0.46)
         card.offset_left = -half_width
         card.offset_right = half_width
     )
-    card.offset_left = -396.0
-    card.offset_right = 396.0
-    card.offset_top = -170.0
-    card.offset_bottom = -26.0
+    card.offset_left = -430.0
+    card.offset_right = 430.0
+    card.offset_top = -224.0
+    card.offset_bottom = -22.0
 
     var body := VBoxContainer.new()
     body.add_theme_constant_override("separation", 6)
@@ -189,73 +379,50 @@ func _build_interface() -> void:
     _title.add_theme_font_size_override("font_size", 27)
     _title.add_theme_color_override("font_color", UI.GOLD)
     body.add_child(_title)
+    _speaker = Label.new()
+    _speaker.add_theme_font_size_override("font_size", 15)
+    _speaker.add_theme_color_override("font_color", Color("#a6c8dd"))
+    body.add_child(_speaker)
     _line = Label.new()
     _line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _line.add_theme_font_size_override("font_size", 19)
+    _line.custom_minimum_size.y = 68
     body.add_child(_line)
     _continue_button = Button.new()
-    _continue_button.text = "Se relever"
-    _continue_button.tooltip_text = "Touche l'écran ou appuie sur Entrée"
+    _continue_button.text = "Continuer"
+    _continue_button.tooltip_text = "Touche l’écran ou appuie sur Entrée"
     _continue_button.focus_mode = Control.FOCUS_NONE
     _continue_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     _continue_button.custom_minimum_size = Vector2(190, 50)
     _continue_button.pressed.connect(advance)
     body.add_child(_continue_button)
 
+    _flash = ColorRect.new()
+    _flash.color = Color(1.0, 0.98, 0.88, 0.0)
+    _flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _scene.add_child(_flash)
+    _flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 
 func _process(delta: float) -> void:
-    if phase != Phase.COMPLETE or _lit:
+    if phase == Phase.FIND_DUNGEON:
         _time += delta
         queue_redraw()
 
 
 func _draw() -> void:
-    var camp := _cell_center(CAMP_CELL) + Vector2(10, -4)
-    _draw_camp(camp)
-    if phase == Phase.OPENING or phase == Phase.WOOD:
-        var wood := _cell_center(WOOD_CELL)
-        draw_line(wood + Vector2(-7, 5), wood + Vector2(8, 0), Color("#5e422c"), 6)
-        draw_line(wood + Vector2(-7, 3), wood + Vector2(8, -2), Color("#9e6d44"), 4)
-        draw_line(wood + Vector2(0, 1), wood + Vector2(3, -5), Color("#9e6d44"), 3)
-        draw_rect(Rect2(wood + Vector2(-8, 2), Vector2(3, 3)), Color("#e5b47c"))
-        if phase == Phase.WOOD:
-            _draw_marker(wood)
-    elif phase == Phase.CAMP and not _lit:
-        _draw_marker(camp)
-
-
-func _draw_camp(camp: Vector2) -> void:
-    draw_circle(camp, 8.0, Color("#403328"))
-    for i in 7:
-        var angle := TAU * float(i) / 7.0
-        var stone := camp + Vector2(cos(angle) * 7.0, sin(angle) * 5.0)
-        draw_rect(Rect2(stone - Vector2(1, 1), Vector2(3, 2)), Color("#aea098"))
-    if not _lit:
+    if phase != Phase.FIND_DUNGEON:
         return
-    draw_line(camp + Vector2(-4, 2), camp + Vector2(5, -2), Color("#925939"), 2)
-    draw_line(camp + Vector2(-4, -2), camp + Vector2(5, 2), Color("#b37a4d"), 2)
-    var flame_height := 8.0 + floorf(sin(_time * 14.0) * 2.0)
-    draw_circle(camp - Vector2(0, 2), 14.0, Color(1.0, 0.6, 0.18, 0.11))
-    draw_circle(camp - Vector2(0, 2), 9.0, Color(1.0, 0.6, 0.18, 0.12))
-    draw_colored_polygon(PackedVector2Array([
-        camp + Vector2(-4, -1), camp + Vector2(-3, -5), camp + Vector2(1, -flame_height),
-        camp + Vector2(4, -5), camp + Vector2(4, -1),
-    ]), Color("#f58a34"))
-    draw_rect(Rect2(camp + Vector2(-2, -4), Vector2(4, 3)), Color("#ffe28b"))
-    for i in 3:
-        var rise := fposmod(_time * 9.0 + i * 5.0, 15.0)
-        var ember := camp + Vector2(sin(rise * 0.35 + i) * 3.0, -rise - 5.0).round()
-        draw_rect(Rect2(ember, Vector2.ONE), Color("#fff1b1", 1.0 - rise / 15.0))
-
-
-func _draw_marker(at: Vector2) -> void:
-    var arrow := at + Vector2(0, -17.0 - roundf(sin(_time * 4.0) * 2.0))
+    var entrance := (Vector2(DUNGEON_ENTRANCE_CELL) + Vector2(0.5, 0.5)) * TILE_SIZE
+    var pulse := 0.78 + 0.22 * sin(_time * 3.0)
+    draw_rect(Rect2(entrance + Vector2(-13, -2), Vector2(5, 18)), Color("#61534a"))
+    draw_rect(Rect2(entrance + Vector2(8, -2), Vector2(5, 18)), Color("#61534a"))
+    draw_arc(entrance + Vector2(0, -2), 13.0, PI, TAU, 16, Color("#b2a183"), 3.0, true)
+    draw_circle(entrance, 7.0 + pulse * 2.0, Color(0.54, 0.78, 0.92, 0.12))
+    var arrow := entrance + Vector2(0, -22.0 - roundf(sin(_time * 4.0) * 2.0))
     draw_colored_polygon(PackedVector2Array([
         arrow + Vector2(-5, -2), arrow + Vector2(5, -2), arrow + Vector2(0, 5),
     ]), UI.FF_BG_DARK)
     draw_colored_polygon(PackedVector2Array([
         arrow + Vector2(-3, -1), arrow + Vector2(3, -1), arrow + Vector2(0, 3),
     ]), UI.GOLD)
-
-
-func _cell_center(cell: Vector2i) -> Vector2:
-    return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE_SIZE
