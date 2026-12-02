@@ -275,12 +275,19 @@ func install_downloaded_apk() -> String:
 	if not Engine.has_singleton("ApkInstaller"):
 		return "plugin_missing"
 	var installer: Object = Engine.get_singleton("ApkInstaller")
-	var method_name := "installApk"
-	if not installer.has_method(method_name):
-		method_name = "install_apk"
-	if not installer.has_method(method_name):
+	var method_name := installer_method_name(installer)
+	if method_name.is_empty():
 		return "plugin_incompatible"
 	return str(installer.call(method_name, ProjectSettings.globalize_path(DOWNLOADED_APK)))
+
+
+static func installer_method_name(installer: Object) -> String:
+	# Android's JNISingleton stores Java methods separately from Object.has_method().
+	if bool(installer.call("has_java_method", "installApk")):
+		return "installApk"
+	if bool(installer.call("has_java_method", "install_apk")):
+		return "install_apk"
+	return ""
 
 
 func clear_pending() -> void:
