@@ -8,6 +8,7 @@ signal footstep(pos: Vector2)
 const TILE := 32
 const COLUMNS := 8
 const ROWS := 4
+const CHARACTER_SHADER := preload("res://assets/shaders/pixel_character.gdshader")
 const WALK_FRAMES := [3, 4, 5, 6]
 const ROW_OF := {Vector2i.DOWN: 0, Vector2i.UP: 1, Vector2i.LEFT: 2, Vector2i.RIGHT: 3}
 const Icons = preload("res://engine/ui/icons.gd")
@@ -47,6 +48,10 @@ func _init(sheet: Texture2D = null) -> void:
 	sprite.hframes = COLUMNS
 	sprite.vframes = ROWS
 	sprite.offset = Vector2(0, -8)
+	var material := ShaderMaterial.new()
+	material.shader = CHARACTER_SHADER
+	material.set_shader_parameter("frame_grid", Vector2(COLUMNS, ROWS))
+	sprite.material = material
 	add_child(sprite)
 	if sheet != null:
 		set_sheet(sheet)

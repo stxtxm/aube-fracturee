@@ -11,6 +11,7 @@ signal finished(result: String)
 const Model = preload("res://engine/battle/battle_model.gd")
 const UI = preload("res://engine/ui/ui_theme.gd")
 const Icons = preload("res://engine/ui/icons.gd")
+const CHARACTER_SHADER = preload("res://assets/shaders/pixel_character.gdshader")
 const HERO_TEX := preload("res://assets/hero_battle.png")
 const VFX_TEX := preload("res://assets/vfx_sheet.png")
 const BG_PATH := "res://assets/battle_bg_%s.png"
@@ -36,6 +37,10 @@ var _vfx: Sprite2D
 var _ring: Node2D
 var _aura: CPUParticles2D
 var _sparks: CPUParticles2D
+var _foe_panel: PanelContainer
+var _hero_panel: PanelContainer
+var _menu_panel: PanelContainer
+var _menu_scroll: ScrollContainer
 var _foe_name: Label
 var _foe_bar: ProgressBar
 var _foe_ghost: ProgressBar
@@ -127,6 +132,7 @@ func _build() -> void:
 	_foe.texture = load(sprite_path)
 	_foe.hframes = int(enemy.get("frames", 4))
 	_foe.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_foe.material = _character_material(Vector2(_foe.hframes, _foe.vframes))
 	_foe.offset.y = -_foe.texture.get_height() * 0.5
 	if enemy.has("tint"):
 		_foe.self_modulate = Color(str(enemy["tint"]))
@@ -135,6 +141,7 @@ func _build() -> void:
 	_hero.texture = HERO_TEX
 	_hero.hframes = 8
 	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hero.material = _character_material(Vector2(_hero.hframes, _hero.vframes))
 	_hero.offset.y = -HERO_TEX.get_height() * 0.5
 	_stage.add_child(_hero)
 	if enemy.has("aura"):
@@ -195,13 +202,19 @@ func _shadow(radius: float) -> Polygon2D:
 	return shadow
 
 
+func _character_material(frame_grid: Vector2) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = CHARACTER_SHADER
+	material.set_shader_parameter("frame_grid", frame_grid)
+	return material
+
+
 func _build_panels() -> void:
-	var foe_panel := PanelContainer.new()
-	foe_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER_SOFT, 10, 2, 0.88))
-	UI.place(foe_panel, Rect2(0, 0, 0, 0), Rect2(20, 18, 440, 18))
-	root.add_child(foe_panel)
+	_foe_panel = PanelContainer.new()
+	_foe_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER_SOFT, 12, 2, 0.9))
+	root.add_child(_foe_panel)
 	var foe_box := VBoxContainer.new()
-	foe_panel.add_child(foe_box)
+	_foe_panel.add_child(foe_box)
 	var foe_top := HBoxContainer.new()
 	foe_box.add_child(foe_top)
 	_foe_name = UI.label("", 21, UI.TEXT)
@@ -220,13 +233,12 @@ func _build_panels() -> void:
 	var transparent := StyleBoxEmpty.new()
 	_foe_bar.add_theme_stylebox_override("background", transparent)
 	bars.add_child(_foe_bar)
-	var hero_panel := PanelContainer.new()
-	hero_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 12, 2, 0.92))
-	UI.place(hero_panel, Rect2(1, 1, 1, 1), Rect2(-420, -150, -20, -18))
-	root.add_child(hero_panel)
+	_hero_panel = PanelContainer.new()
+	_hero_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 14, 2, 0.94))
+	root.add_child(_hero_panel)
 	var hero_box := VBoxContainer.new()
 	hero_box.add_theme_constant_override("separation", 6)
-	hero_panel.add_child(hero_box)
+	_hero_panel.add_child(hero_box)
 	var hero_top := HBoxContainer.new()
 	hero_box.add_child(hero_top)
 	_hero_name = UI.label("", 21, UI.TEXT)
@@ -250,11 +262,17 @@ func _build_panels() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-360, 92, 360, 170))
 	root.add_child(_message)
+	_menu_panel = PanelContainer.new()
+	_menu_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER, 12, 2, 0.94))
+	root.add_child(_menu_panel)
+	_menu_scroll = ScrollContainer.new()
+	_menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_menu_panel.add_child(_menu_scroll)
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 8)
-	UI.place(_menu, Rect2(0, 1, 0, 1), Rect2(20, -20, 330, -20))
-	_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	root.add_child(_menu)
+	_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_menu_scroll.add_child(_menu)
 	_info = UI.outlined(UI.label("", 18, UI.TEXT), 5)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UI.place(_info, Rect2(0, 1, 0, 1), Rect2(350, -110, 820, -20))
@@ -274,9 +292,16 @@ func _build_panels() -> void:
 
 func _layout() -> void:
 	var size := root.get_viewport_rect().size
-	var unit := size.y / 720.0
-	_foe_home = Vector2(size.x * 0.3, size.y * 0.62)
-	_hero_home = Vector2(size.x * 0.73, size.y * 0.66)
+	var insets := UI.safe_insets(size)
+	var left := maxf(16.0, insets.x)
+	var top := maxf(16.0, insets.y)
+	var right := maxf(16.0, insets.z)
+	var bottom := maxf(16.0, insets.w)
+	var compact := size.x < 800.0 or size.y < 500.0
+	var available_width := maxf(size.x - left - right, 220.0)
+	var unit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.72, 1.15)
+	_foe_home = Vector2(size.x * (0.32 if compact else 0.3), size.y * (0.5 if compact else 0.62))
+	_hero_home = Vector2(size.x * (0.7 if compact else 0.73), size.y * (0.54 if compact else 0.66))
 	_foe.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) * unit
 	_hero.scale = Vector2.ONE * 3.0 * unit
 	_foe.position = _foe_home
@@ -287,6 +312,26 @@ func _layout() -> void:
 	_vfx.scale = Vector2.ONE * 3.2 * unit
 	if _aura != null:
 		_aura.position = _foe_home + Vector2(0, -90 * unit)
+	var foe_width := minf(440.0, available_width)
+	UI.place(_foe_panel, Rect2(0, 0, 0, 0), Rect2(left, top, left + foe_width, top))
+	var hero_width := minf(400.0, available_width)
+	if compact:
+		var foe_bottom := top + _foe_panel.get_combined_minimum_size().y + 8.0
+		UI.place(_hero_panel, Rect2(0, 0, 0, 0), Rect2(left, foe_bottom, left + hero_width, foe_bottom))
+	else:
+		UI.place(_hero_panel, Rect2(1, 1, 1, 1), Rect2(-right - hero_width, -bottom - 150, -right, -bottom))
+	if compact:
+		var menu_height := minf(260.0, size.y * 0.34)
+		UI.place(_menu_panel, Rect2(0, 1, 1, 1), Rect2(left, -bottom - menu_height, -right, -bottom))
+		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left, -bottom - menu_height - 54, -right, -bottom - menu_height - 8))
+		UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-available_width * 0.46, size.y * 0.3, available_width * 0.46, size.y * 0.42))
+	else:
+		var menu_width := minf(310.0, available_width * 0.38)
+		var menu_height := maxf(size.y - top - bottom - 200.0, 220.0)
+		UI.place(_menu_panel, Rect2(0, 1, 0, 1), Rect2(left, -bottom - menu_height, left + menu_width, -bottom))
+		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left + menu_width + 16, -bottom - 110, -right, -bottom))
+		UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-360, 92, 360, 170))
+	UI.fit_center(_hint, Vector2(minf(660.0, available_width), minf(360.0, size.y * 0.6)), 16)
 
 
 func _refresh_panels(animate: bool = true) -> void:

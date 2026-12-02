@@ -77,12 +77,13 @@ func _notification(what: int) -> void:
 
 func _layout() -> void:
 	var size := _pad.get_viewport_rect().size
-	var inset := _safe_insets(size)
-	var right := size.x - inset.y
+	var inset := UI.safe_insets(size)
+	var right := size.x - inset.z
+	var bottom := size.y - inset.w
 	_buttons = {
-		"a": {"center": Vector2(right - 118, size.y - 150), "radius": 60.0, "action": "accept", "glyph": "A", "color": UI.GOLD},
-		"b": {"center": Vector2(right - 248, size.y - 84), "radius": 46.0, "action": "cancel", "glyph": "B", "color": Color("#8fb3ff")},
-		"menu": {"center": Vector2(right - 46, 46), "radius": 32.0, "action": "menu", "glyph": "≡", "color": UI.TEXT},
+		"a": {"center": Vector2(right - 118, bottom - 150), "radius": 60.0, "action": "accept", "glyph": "A", "color": UI.GOLD},
+		"b": {"center": Vector2(right - 248, bottom - 84), "radius": 46.0, "action": "cancel", "glyph": "B", "color": Color("#8fb3ff")},
+		"menu": {"center": Vector2(right - 46, inset.y + 46), "radius": 32.0, "action": "menu", "glyph": "≡", "color": UI.TEXT},
 	}
 	if _stick_index < 0:
 		_stick_origin = _idle_origin()
@@ -92,17 +93,8 @@ func _layout() -> void:
 
 func _idle_origin() -> Vector2:
 	var size := _pad.get_viewport_rect().size
-	return Vector2(_safe_insets(size).x + 150, size.y - 150)
-
-
-## Marges des encoches/bords arrondis (zone sûre de l'écran) en pixels du jeu.
-func _safe_insets(size: Vector2) -> Vector2:
-	var window := Vector2(DisplayServer.window_get_size())
-	var safe := DisplayServer.get_display_safe_area()
-	if window.x <= 0.0 or safe.size.x <= 0 or safe.size.x > window.x:
-		return Vector2.ZERO
-	var ratio := size.x / window.x
-	return Vector2(maxf(safe.position.x, 0) * ratio, maxf(window.x - safe.end.x, 0) * ratio)
+	var inset := UI.safe_insets(size)
+	return Vector2(inset.x + 150, size.y - inset.w - 150)
 
 
 func _input(event: InputEvent) -> void:

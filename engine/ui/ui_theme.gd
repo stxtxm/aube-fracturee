@@ -3,16 +3,16 @@ extends RefCounted
 ## texte crème) et petites fabriques de widgets. Toute l'interface passe par ici
 ## pour rester cohérente : changer une couleur ici la change partout.
 
-const NIGHT := Color("#0b0f24")
-const PANEL := Color("#141b3d")
-const PANEL_LIGHT := Color("#22306a")
-const PANEL_PRESSED := Color("#33458f")
-const BORDER := Color("#d9b45a")
-const BORDER_SOFT := Color("#6c6a8e")
-const GOLD := Color("#efc75e")
-const GOLD_LIGHT := Color("#ffe6a3")
-const TEXT := Color("#f8f1e0")
-const TEXT_DIM := Color("#aab3d4")
+const NIGHT := Color("#090f1c")
+const PANEL := Color("#141f32")
+const PANEL_LIGHT := Color("#223651")
+const PANEL_PRESSED := Color("#304b6a")
+const BORDER := Color("#b89962")
+const BORDER_SOFT := Color("#56677d")
+const GOLD := Color("#e8bf70")
+const GOLD_LIGHT := Color("#ffe8b5")
+const TEXT := Color("#f7f3e9")
+const TEXT_DIM := Color("#b4c0ce")
 const HP_GREEN := Color("#6fd37a")
 const HP_YELLOW := Color("#f2c14e")
 const HP_RED := Color("#e5534b")
@@ -27,15 +27,18 @@ static func panel_style(bg: Color = PANEL, border: Color = BORDER, radius: int =
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(bg.r, bg.g, bg.b, alpha)
 	style.border_color = border
-	style.set_border_width_all(width)
+	style.border_width_left = width
+	style.border_width_right = width
+	style.border_width_top = width + 1
+	style.border_width_bottom = width
 	style.set_corner_radius_all(radius)
 	style.content_margin_left = 14
 	style.content_margin_right = 14
 	style.content_margin_top = 10
 	style.content_margin_bottom = 10
-	style.shadow_color = Color(0, 0, 0, 0.45)
-	style.shadow_size = 6
-	style.shadow_offset = Vector2(0, 3)
+	style.shadow_color = Color(0, 0, 0, 0.52)
+	style.shadow_size = 9
+	style.shadow_offset = Vector2(0, 4)
 	style.anti_aliasing = true
 	return style
 
@@ -110,7 +113,7 @@ static func outlined(node: Label, outline: int = 6, color: Color = NIGHT) -> Lab
 static func button(text: String, min_size: Vector2 = Vector2(0, 52), font_size: int = 19) -> Button:
 	var node := Button.new()
 	node.text = text
-	node.custom_minimum_size = min_size
+	node.custom_minimum_size = Vector2(min_size.x, maxf(min_size.y, 54.0))
 	node.add_theme_font_size_override("font_size", font_size)
 	node.focus_mode = Control.FOCUS_ALL
 	return node
@@ -163,3 +166,37 @@ static func place(control: Control, anchors: Rect2, offsets: Rect2) -> void:
 	control.offset_top = offsets.position.y
 	control.offset_right = offsets.size.x
 	control.offset_bottom = offsets.size.y
+
+
+static func safe_insets(viewport_size: Vector2) -> Vector4:
+	if OS.get_name() not in ["Android", "iOS"]:
+		return Vector4.ZERO
+	var window_size := Vector2(DisplayServer.window_get_size())
+	var safe := DisplayServer.get_display_safe_area()
+	if window_size.x <= 0.0 or window_size.y <= 0.0 or safe.size.x <= 0 or safe.size.y <= 0:
+		return Vector4.ZERO
+	var ratio := viewport_size / window_size
+	return Vector4(
+		maxf(float(safe.position.x), 0.0) * ratio.x,
+		maxf(float(safe.position.y), 0.0) * ratio.y,
+		maxf(window_size.x - safe.end.x, 0.0) * ratio.x,
+		maxf(window_size.y - safe.end.y, 0.0) * ratio.y
+	)
+
+
+static func centered_rect(viewport_size: Vector2, desired_size: Vector2, margin: float = 16.0, insets: Vector4 = Vector4.ZERO) -> Rect2:
+	var left := maxf(margin, insets.x)
+	var top := maxf(margin, insets.y)
+	var right := maxf(margin, insets.z)
+	var bottom := maxf(margin, insets.w)
+	var area := Rect2(Vector2(left, top), Vector2(maxf(viewport_size.x - left - right, 0.0), maxf(viewport_size.y - top - bottom, 0.0)))
+	var size := Vector2(minf(desired_size.x, area.size.x), minf(desired_size.y, area.size.y))
+	return Rect2(area.position + (area.size - size) * 0.5, size)
+
+
+static func fit_center(control: Control, desired_size: Vector2, margin: float = 16.0) -> void:
+	var viewport_size := control.get_viewport_rect().size
+	var rect := centered_rect(viewport_size, desired_size, margin, safe_insets(viewport_size))
+	control.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	control.position = rect.position
+	control.size = rect.size

@@ -20,6 +20,7 @@ var name_plate: PanelContainer
 var name_label: Label
 var portrait: TextureRect
 var next_icon: Label
+var _choices_scroll: ScrollContainer
 var choices: VBoxContainer
 
 ## Tests : les répliques passent seules et les choix prennent `auto_choice`.
@@ -47,9 +48,9 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UI.build()
 	add_child(root)
+	root.resized.connect(_layout)
 	panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 14, 3, 0.96))
-	UI.place(panel, Rect2(0.5, 1.0, 0.5, 1.0), Rect2(-560, -198, 560, -22))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(panel)
 	var row := HBoxContainer.new()
@@ -82,12 +83,41 @@ func _ready() -> void:
 	name_plate.add_child(name_label)
 	next_icon = UI.label("▼", 20, UI.GOLD)
 	root.add_child(next_icon)
+	_choices_scroll = ScrollContainer.new()
+	_choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_choices_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	root.add_child(_choices_scroll)
 	choices = VBoxContainer.new()
 	choices.add_theme_constant_override("separation", 10)
-	UI.place(choices, Rect2(0.5, 1.0, 0.5, 1.0), Rect2(170, -210, 540, -210))
+	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	root.add_child(choices)
+	_choices_scroll.add_child(choices)
 	_hide_now()
+	_layout()
+
+
+func _layout() -> void:
+	if root == null or panel == null or choices == null or _choices_scroll == null or portrait == null or text_label == null:
+		return
+	var size := root.get_viewport_rect().size
+	var insets := UI.safe_insets(size)
+	var left := maxf(16.0, insets.x)
+	var top := maxf(16.0, insets.y)
+	var right := maxf(16.0, insets.z)
+	var bottom := maxf(20.0, insets.w)
+	var available := maxf(size.x - left - right, 220.0)
+	var compact := size.x < 800.0 or size.y < 500.0
+	var width := minf(1120.0, available)
+	var height := minf(220.0 if compact else 198.0, maxf(size.y * 0.38, 120.0))
+	UI.place(panel, Rect2(0.5, 1.0, 0.5, 1.0), Rect2(-width * 0.5, -bottom - height, width * 0.5, -bottom))
+	var portrait_size := minf(136.0, minf(width * 0.26, height - 24.0))
+	portrait.custom_minimum_size = Vector2(portrait_size, portrait_size)
+	text_label.add_theme_font_size_override("normal_font_size", 20 if compact else 25)
+	text_label.add_theme_font_size_override("bold_font_size", 20 if compact else 25)
+	text_label.add_theme_constant_override("line_separation", 4 if compact else 6)
+	var choice_width := minf(440.0, available)
+	var choice_height := minf(190.0, maxf(size.y - bottom - height - top - 12.0, 0.0))
+	UI.place(_choices_scroll, Rect2(0.5, 1.0, 0.5, 1.0), Rect2(-choice_width * 0.5, -bottom - height - 12.0 - choice_height, choice_width * 0.5, -bottom - height - 12.0))
 
 
 func is_open() -> bool:
@@ -117,7 +147,8 @@ func choose(labels: Array, text: String = "", speaker: Dictionary = {}) -> int:
 	for child in choices.get_children():
 		child.queue_free()
 	for i in labels.size():
-		var button := UI.button(str(labels[i]), Vector2(320, 56), 21)
+		var button_width := minf(320.0, root.get_viewport_rect().size.x - 32.0)
+		var button := UI.button(str(labels[i]), Vector2(button_width, 56), 19 if button_width < 360.0 else 21)
 		button.pressed.connect(func() -> void: _chosen.emit(i))
 		button.focus_entered.connect(func() -> void: Audio.play_sfx("ui_move", 1.0, -8.0))
 		choices.add_child(button)

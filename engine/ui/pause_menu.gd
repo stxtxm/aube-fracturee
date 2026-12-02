@@ -13,12 +13,18 @@ const SLOT_NAMES := {"weapon": "Arme", "armor": "Armure", "charm": "Talisman"}
 
 var root: Control
 var _panel: PanelContainer
-var _tabs: VBoxContainer
+var _row: BoxContainer
+var _tabs: BoxContainer
+var _tab_title: Label
+var _tab_spacer: Control
+var _resume_button: Button
+var _tab_buttons: Array[Button] = []
 var _content: VBoxContainer
 var _info: Label
 var _tab := 0
 var _open := false
 var _options_only := false
+var _compact := false
 
 
 func _ready() -> void:
@@ -28,25 +34,26 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.theme = UI.build()
 	add_child(root)
+	root.resized.connect(_layout)
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.03, 0.08, 0.72)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 16, 3, 0.97))
-	UI.place(_panel, Rect2(0.5, 0.5, 0.5, 0.5), Rect2(-540, -300, 540, 300))
 	root.add_child(_panel)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
-	_panel.add_child(row)
-	_tabs = VBoxContainer.new()
-	_tabs.custom_minimum_size.x = 230
+	_row = BoxContainer.new()
+	_row.vertical = false
+	_row.add_theme_constant_override("separation", 16)
+	_panel.add_child(_row)
+	_tabs = BoxContainer.new()
+	_tabs.vertical = true
 	_tabs.add_theme_constant_override("separation", 10)
-	row.add_child(_tabs)
+	_row.add_child(_tabs)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 10)
-	row.add_child(right)
+	_row.add_child(right)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -57,9 +64,36 @@ func _ready() -> void:
 	scroll.add_child(_content)
 	_info = UI.label("", 18, UI.TEXT_DIM)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.custom_minimum_size.y = 52
+	_info.custom_minimum_size.y = 48
 	right.add_child(_info)
 	root.hide()
+	_layout()
+
+
+func _layout() -> void:
+	if root == null or _panel == null or _row == null or _tabs == null:
+		return
+	var size := root.get_viewport_rect().size
+	_compact = size.x < 760.0 or size.y < 500.0
+	UI.fit_center(_panel, Vector2(1080, 620), 14)
+	_row.vertical = _compact
+	_row.add_theme_constant_override("separation", 8 if _compact else 16)
+	_tabs.vertical = not _compact
+	_tabs.add_theme_constant_override("separation", 5 if _compact else 10)
+	_tabs.custom_minimum_size = Vector2(0.0 if _compact else minf(230.0, _panel.size.x * 0.25), 0.0)
+	if _tab_title != null:
+		_tab_title.visible = not _compact
+	if _tab_spacer != null:
+		_tab_spacer.visible = not _compact
+		_tab_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL if not _compact else 0
+		_tab_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _compact else 0
+	if _resume_button != null:
+		_resume_button.text = "Fermer  ×" if not _compact else "×"
+		_resume_button.custom_minimum_size = Vector2(48 if _compact else 0, 48 if _compact else 56)
+	for i in _tab_buttons.size():
+		_tab_buttons[i].text = (["Sac", "Équip.", "Statut", "Options"][i] if _compact else TABS[i])
+		_tab_buttons[i].custom_minimum_size = Vector2(0, 48 if _compact else 56)
+		_tab_buttons[i].add_theme_font_size_override("font_size", 16 if _compact else 19)
 
 
 func is_open() -> bool:
@@ -100,19 +134,22 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_tabs() -> void:
 	_clear(_tabs)
-	var title := UI.outlined(UI.label("Menu" if not _options_only else "Options", 28, UI.GOLD_LIGHT), 6)
-	_tabs.add_child(title)
+	_tab_buttons.clear()
+	_tab_title = UI.outlined(UI.label("Menu" if not _options_only else "Options", 28, UI.GOLD_LIGHT), 6)
+	_tabs.add_child(_tab_title)
 	if not _options_only:
 		for i in TABS.size():
 			var button := UI.button(TABS[i], Vector2(0, 56))
 			button.pressed.connect(_show_tab.bind(i, true))
+			_tab_buttons.append(button)
 			_tabs.add_child(button)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tabs.add_child(spacer)
-	var resume := UI.button("Reprendre" if not _options_only else "Retour", Vector2(0, 56))
-	resume.pressed.connect(close)
-	_tabs.add_child(resume)
+	_tab_spacer = Control.new()
+	_tab_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tabs.add_child(_tab_spacer)
+	_resume_button = UI.button("Reprendre" if not _options_only else "Retour", Vector2(0, 56))
+	_resume_button.pressed.connect(close)
+	_tabs.add_child(_resume_button)
+	_layout()
 
 
 func _show_tab(index: int, focus_content: bool = false) -> void:
@@ -174,7 +211,20 @@ func _build_items() -> void:
 
 func _build_equipment() -> void:
 	for slot in Game.SLOTS:
-		_content.add_child(_header(SLOT_NAMES[slot]))
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER_SOFT, 12, 1, 0.78))
+		var group := VBoxContainer.new()
+		group.add_theme_constant_override("separation", 6)
+		card.add_child(group)
+		var heading := HBoxContainer.new()
+		heading.add_child(_header(SLOT_NAMES[slot]))
+		var equipped_id := Game.equipped(slot)
+		var equipped_text := "Porté · %s" % Content.item(equipped_id).get("name", equipped_id) if not equipped_id.is_empty() else "Aucun équipement"
+		var current := UI.label(equipped_text, 16, UI.TEXT_DIM)
+		current.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		current.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		heading.add_child(current)
+		group.add_child(heading)
 		var owned := false
 		for id in Content.items:
 			var item := Content.item(id)
@@ -195,9 +245,10 @@ func _build_equipment() -> void:
 				Controls.vibrate("light")
 				_show_tab(1, true)
 			)
-			_content.add_child(button)
+			group.add_child(button)
 		if not owned:
-			_content.add_child(UI.label("— rien —", 18, UI.TEXT_DIM))
+			group.add_child(UI.label("Aucun objet dans cette catégorie.", 17, UI.TEXT_DIM))
+		_content.add_child(card)
 
 
 func _build_status() -> void:
@@ -211,7 +262,9 @@ func _build_status() -> void:
 		"Temps de jeu  %s" % _time_text(int(Game.playtime)),
 	]
 	for line in lines:
-		_content.add_child(UI.label(line, 19, UI.TEXT))
+		var line_label := UI.label(line, 18 if _compact else 19, UI.TEXT)
+		line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_content.add_child(line_label)
 	_content.add_child(_header("Techniques"))
 	for id in Content.skills:
 		var skill := Content.skill(id)
@@ -226,48 +279,65 @@ func _build_status() -> void:
 
 
 func _build_options() -> void:
-	_content.add_child(_header("Son"))
-	_content.add_child(_slider("Musique", "music_volume"))
-	_content.add_child(_slider("Effets", "sfx_volume"))
-	_content.add_child(_header("Jeu"))
-	_content.add_child(_toggle("Vibrations", "vibration"))
-	_content.add_child(_toggle("Aide au timing (fenêtres élargies)", "timing_assist"))
+	var sound := _section("Son")
+	_add_to_section(sound, _slider("Musique", "music_volume"))
+	_add_to_section(sound, _slider("Effets", "sfx_volume"))
+	var gameplay := _section("Jeu")
+	_add_to_section(gameplay, _toggle("Vibrations", "vibration"))
+	_add_to_section(gameplay, _toggle("Aide au timing", "timing_assist"))
 	var modes := {"auto": "Auto", "on": "Toujours", "off": "Jamais"}
-	var touch := UI.button("Commandes tactiles : %s" % modes.get(str(Settings.get_value("touch_controls")), "Auto"), Vector2(0, 52))
+	var touch_prefix := "Tactile" if _compact else "Commandes tactiles"
+	var touch := UI.button("%s : %s" % [touch_prefix, modes.get(str(Settings.get_value("touch_controls")), "Auto")], Vector2(0, 52))
 	touch.pressed.connect(func() -> void:
 		var order := ["auto", "on", "off"]
 		var next: String = order[(order.find(str(Settings.get_value("touch_controls"))) + 1) % order.size()]
 		Settings.set_value("touch_controls", next)
-		touch.text = "Commandes tactiles : %s" % modes[next]
+		touch.text = "%s : %s" % [touch_prefix, modes[next]]
 		Audio.play_sfx("ui_confirm")
 	)
-	_content.add_child(touch)
-	_content.add_child(_header("Système"))
+	_add_to_section(gameplay, touch)
+	var system := _section("Système")
 	var update := UI.button("Mises à jour", Vector2(0, 52))
 	update.pressed.connect(func() -> void: update_requested.emit())
-	_content.add_child(update)
+	_add_to_section(system, update)
 	if not _options_only:
 		var title := UI.button("Retour à l'écran titre", Vector2(0, 52))
 		title.pressed.connect(func() -> void:
 			close()
 			title_requested.emit()
 		)
-		_content.add_child(title)
-		_info.text = "La partie se sauvegarde aux stèles d'aube et après chaque fissure refermée."
+		_add_to_section(system, title)
+	_info.text = "La partie se sauvegarde aux stèles d'aube et après chaque fissure refermée."
+
+
+func _section(text: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER_SOFT, 12, 1, 0.78))
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	content.add_child(_header(text))
+	panel.add_child(content)
+	_content.add_child(panel)
+	return panel
+
+
+func _add_to_section(section: PanelContainer, control: Control) -> void:
+	(section.get_child(0) as VBoxContainer).add_child(control)
 
 
 func _slider(text: String, key: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var label := UI.label(text, 19, UI.TEXT)
-	label.custom_minimum_size.x = 140
+	label.custom_minimum_size.x = 120 if _compact else 140
 	row.add_child(label)
 	var slider := HSlider.new()
 	slider.min_value = 0.0
 	slider.max_value = 1.0
 	slider.step = 0.05
 	slider.value = float(Settings.get_value(key))
-	slider.custom_minimum_size = Vector2(260, 44)
+	slider.custom_minimum_size = Vector2(110 if _compact else 200, 44)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.focus_mode = Control.FOCUS_ALL
 	slider.value_changed.connect(func(value: float) -> void:

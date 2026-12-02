@@ -571,12 +571,12 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
     CHEEK = rgba("#f2a488")
     HAIR = rgba("#633722")
     HAIR_L = rgba("#935736")
-    SCARF = rgba("#de4b43")
-    SCARF_D = rgba("#9c2b27")
-    SCARF_L = rgba("#f57c6e")
-    TUNIC = rgba("#3c72bd")
-    TUNIC_D = rgba("#264d88")
-    TUNIC_L = rgba("#6199de")
+    SCARF = rgba("#d97856")
+    SCARF_D = rgba("#a64c3c")
+    SCARF_L = rgba("#f6ad79")
+    TUNIC = rgba("#39747a")
+    TUNIC_D = rgba("#24515c")
+    TUNIC_L = rgba("#72aaa0")
     BELT = rgba("#6b4428")
     GOLD = rgba("#f2ca5c")
     PANTS = rgba("#32364a")
@@ -659,6 +659,12 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
         fill_rect(sprite, cx + 3, 21 + bob, 3, 10, TUNIC_D)
         fill_rect(sprite, cx - 6, 28 + bob, 12, 3, BELT)
         fill_rect(sprite, cx - 2, 28 + bob, 4, 3, GOLD)
+        fill_rect(sprite, cx - 1, 23 + bob, 2, 1, GOLD)
+        fill_rect(sprite, cx - 1, 24 + bob, 2, 3, TUNIC_D)
+        put_px(sprite, cx, 24 + bob, GOLD)
+        put_px(sprite, cx - 1, 25 + bob, GOLD)
+        put_px(sprite, cx + 1, 25 + bob, GOLD)
+        put_px(sprite, cx, 26 + bob, GOLD)
 
         arm_l = step_r // 2
         arm_r = step_l // 2
@@ -704,6 +710,11 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
 
         fill_rect(sprite, cx - 6, 20 + bob, 12, 12, TUNIC)
         fill_rect(sprite, cx - 6, 28 + bob, 12, 3, BELT)
+        fill_rect(sprite, cx - 1, 23 + bob, 2, 5, TUNIC_D)
+        put_px(sprite, cx, 24 + bob, GOLD)
+        put_px(sprite, cx - 1, 25 + bob, GOLD)
+        put_px(sprite, cx + 1, 25 + bob, GOLD)
+        put_px(sprite, cx, 26 + bob, GOLD)
 
         arm_l = step_r // 2
         arm_r = step_l // 2
@@ -763,6 +774,8 @@ def _draw_hero_frame(direction: int, frame: int) -> Image.Image:
 
         fill_rect(sprite, cx - 5, 20 + bob, 10, 12, TUNIC)
         fill_rect(sprite, cx - 5, 20 + bob, 4, 10, TUNIC_L)
+        fill_rect(sprite, cx + 2, 20 + bob, 3, 5, GOLD)
+        put_px(sprite, cx + 1, 25 + bob, GOLD)
         fill_rect(sprite, cx - 5, 28 + bob, 10, 3, BELT)
         fill_rect(sprite, cx - 5, 28 + bob, 3, 3, GOLD)
 

@@ -41,6 +41,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UI.build()
 	add_child(root)
+	root.resized.connect(_layout)
 	_build_card()
 	_build_objective()
 	_arrow = Control.new()
@@ -68,6 +69,7 @@ func _ready() -> void:
 	_prompt.add_theme_stylebox_override("panel", style)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_label = UI.label("", 18, UI.TEXT)
+	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.add_child(_prompt_label)
 	_prompt.hide()
 	root.add_child(_prompt)
@@ -75,6 +77,7 @@ func _ready() -> void:
 	Game.notified.connect(toast)
 	_shown_gold = Game.gold
 	_shown_hp = Game.hp
+	_layout()
 	refresh(false)
 
 
@@ -123,10 +126,34 @@ func _build_objective() -> void:
 	row.add_child(_icon("star"))
 	_objective_label = UI.label("", 18, UI.TEXT)
 	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_objective_label.custom_minimum_size.x = 480
 	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(_objective_label)
 	_objective_panel.hide()
+
+
+func _layout() -> void:
+	if root == null or _card == null or _objective_panel == null or _objective_label == null or _zone_label == null or _toasts == null:
+		return
+	var size := root.get_viewport_rect().size
+	var inset := UI.safe_insets(size)
+	var left := maxf(16.0, inset.x)
+	var top := maxf(16.0, inset.y)
+	var right := maxf(16.0, inset.z)
+	var bottom := maxf(16.0, inset.w)
+	var available := maxf(size.x - left - right, 220.0)
+	var compact := size.x < 800.0
+	var card_width := minf(316.0, available)
+	UI.place(_card, Rect2(0, 0, 0, 0), Rect2(left, top, left + card_width, top))
+	var objective_width := minf(600.0, available)
+	UI.place(_objective_panel, Rect2(0.5, 0, 0.5, 0), Rect2(-objective_width * 0.5, top + (128.0 if compact else 0.0), objective_width * 0.5, top + (128.0 if compact else 0.0)))
+	_objective_label.custom_minimum_size.x = maxf(objective_width - 72.0, 0.0)
+	var zone_width := minf(800.0, available)
+	var zone_y := top + (220.0 if compact else 130.0)
+	UI.place(_zone_label, Rect2(0.5, 0, 0.5, 0), Rect2(-zone_width * 0.5, zone_y, zone_width * 0.5, zone_y + 50.0))
+	var toast_width := minf(400.0, available)
+	var toast_y := minf(top + (card_width * 0.28 + 88.0 if compact else 80.0), maxf(size.y - bottom - 100.0, top))
+	var toast_height := maxf(minf(420.0, size.y - bottom - toast_y), 80.0)
+	UI.place(_toasts, Rect2(1, 0, 1, 0), Rect2(-right - toast_width, toast_y, -right, toast_y + toast_height))
 
 
 func _icon(name: String) -> TextureRect:
@@ -210,7 +237,8 @@ func toast(text: String, icon: String = "") -> void:
 		row.add_child(_icon(icon))
 	var label := UI.label(text, 18, UI.TEXT)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = 300
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.custom_minimum_size.x = 0
 	row.add_child(label)
 	_toasts.add_child(panel)
 	panel.modulate.a = 0.0
@@ -246,7 +274,11 @@ func _process(delta: float) -> void:
 	_prompt.visible = show_prompt
 	if show_prompt:
 		var at: Vector2 = world.cell_to_screen(world.facing_cell())
-		_prompt.position = at + Vector2(-_prompt.size.x * 0.5, -96.0 + sin(_time * 4.0) * 2.0)
+		var size := root.get_viewport_rect().size
+		var inset := UI.safe_insets(size)
+		var margin := Vector2(maxf(12.0, inset.x), maxf(12.0, inset.y))
+		var desired := at + Vector2(-_prompt.size.x * 0.5, -96.0 + sin(_time * 4.0) * 2.0)
+		_prompt.position = Vector2(clampf(desired.x, margin.x, size.x - _prompt.size.x - maxf(12.0, inset.z)), clampf(desired.y, margin.y, size.y - _prompt.size.y - maxf(12.0, inset.w)))
 
 
 ## Flèche de guidage : marqueur qui rebondit au-dessus de la cible si elle est

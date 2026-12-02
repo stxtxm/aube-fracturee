@@ -7,8 +7,12 @@ signal apk_install_requested
 signal quit_requested
 signal panel_closed
 
+const UI = preload("res://engine/ui/ui_theme.gd")
+
 var overlay: ColorRect
+var _center: CenterContainer
 var panel: PanelContainer
+var _column: VBoxContainer
 var eyebrow: Label
 var title: Label
 var info_label: Label
@@ -30,8 +34,11 @@ var _toast_tween: Tween = null
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UI.build()
+	resized.connect(_layout)
 	_build_overlay()
 	_build_toast()
+	_layout()
 
 
 func is_open() -> bool:
@@ -50,45 +57,36 @@ func _build_overlay() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(center)
+	_center = CenterContainer.new()
+	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(_center)
 
 	panel = PanelContainer.new()
-	var ps := StyleBoxFlat.new()
-	ps.bg_color = Color(0.02, 0.028, 0.05, 0.98)
-	ps.border_color = Color(0.81, 0.64, 0.30, 1.0)
-	ps.set_border_width_all(1)
-	ps.set_corner_radius_all(12)
-	ps.content_margin_left = 28
-	ps.content_margin_right = 28
-	ps.content_margin_top = 22
-	ps.content_margin_bottom = 20
-	panel.add_theme_stylebox_override("panel", ps)
-	center.add_child(panel)
+	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 16, 3, 0.98))
+	_center.add_child(panel)
 
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	column.custom_minimum_size.x = 560
-	panel.add_child(column)
+	_column = VBoxContainer.new()
+	_column.add_theme_constant_override("separation", 10)
+	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(_column)
 
 	eyebrow = _label("MISE À JOUR", 12, Color(0.94, 0.78, 0.37))
-	column.add_child(eyebrow)
+	_column.add_child(eyebrow)
 
-	title = _label("RECHERCHE…", 22, Color.WHITE)
-	column.add_child(title)
+	title = _label("RECHERCHE…", 26, UI.GOLD_LIGHT)
+	_column.add_child(title)
 
-	info_label = _label("", 10, Color(0.66, 0.71, 0.83))
-	column.add_child(info_label)
+	info_label = _label("", 14, UI.TEXT_DIM)
+	_column.add_child(info_label)
 
-	notes_label = _label("", 12, Color(0.97, 0.96, 0.91))
-	notes_label.custom_minimum_size = Vector2(560, 38)
-	column.add_child(notes_label)
+	notes_label = _label("", 16, UI.TEXT)
+	notes_label.custom_minimum_size.y = 42
+	_column.add_child(notes_label)
 
-	status_label = _label("", 10, Color(0.94, 0.78, 0.37))
-	status_label.custom_minimum_size = Vector2(560, 18)
-	column.add_child(status_label)
+	status_label = _label("", 14, UI.GOLD)
+	status_label.custom_minimum_size.y = 22
+	_column.add_child(status_label)
 
 	progress = ProgressBar.new()
 	progress.min_value = 0
@@ -104,19 +102,19 @@ func _build_overlay() -> void:
 	fill.set_corner_radius_all(4)
 	progress.add_theme_stylebox_override("background", bg)
 	progress.add_theme_stylebox_override("fill", fill)
-	column.add_child(progress)
+	_column.add_child(progress)
 
 	primary_button = _button("TÉLÉCHARGER")
 	primary_button.custom_minimum_size = Vector2(0, 44)
 	primary_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	primary_button.visible = false
 	primary_button.pressed.connect(_on_primary)
-	column.add_child(primary_button)
+	_column.add_child(primary_button)
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 8)
-	column.add_child(row)
+	_column.add_child(row)
 
 	check_button = _button("VÉRIFIER")
 	check_button.pressed.connect(func() -> void: check_requested.emit())
@@ -138,25 +136,30 @@ func _label(text: String, size: int, color: Color) -> Label:
 
 
 func _button(text: String) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(120, 40)
-	button.focus_mode = Control.FOCUS_ALL
+	var button := UI.button(text, Vector2(120, 52), 16)
 	return button
+
+
+func _layout() -> void:
+	if _column == null or toast == null:
+		return
+	var size := get_viewport_rect().size
+	var insets := UI.safe_insets(size)
+	var available := maxf(size.x - maxf(16.0, insets.x) - maxf(16.0, insets.z), 240.0)
+	_column.custom_minimum_size.x = minf(560.0, available - 40.0)
+	var button_width := minf(120.0, maxf(88.0, (_column.custom_minimum_size.x - 8.0) * 0.5))
+	check_button.custom_minimum_size.x = button_width
+	close_button.custom_minimum_size.x = button_width
+	var toast_width := minf(640.0, available)
+	toast.offset_left = -toast_width * 0.5
+	toast.offset_right = toast_width * 0.5
+	toast.offset_top = maxf(78.0, insets.y + 24.0)
+	toast.offset_bottom = toast.offset_top + 48.0
 
 
 func _build_toast() -> void:
 	toast = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.04, 0.065, 0.97)
-	style.border_color = Color(0.81, 0.64, 0.30, 0.8)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	toast.add_theme_stylebox_override("panel", style)
+	toast.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER, 12, 2, 0.97))
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.visible = false
 	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -166,7 +169,7 @@ func _build_toast() -> void:
 	toast.offset_bottom = 126
 	add_child(toast)
 
-	toast_label = _label("", 12, Color.WHITE)
+	toast_label = _label("", 14, UI.TEXT)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	toast.add_child(toast_label)
