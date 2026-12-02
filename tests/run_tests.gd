@@ -188,6 +188,8 @@ func _test_updater() -> void:
     var parsed := UpdateService.parse_manifest('{"build": 42, "version": "0.8.1", "engine": "4.7.2", "pck_url": "https://example.com/a.pck", "pck_size": 100}')
     check(int(parsed.get("build", 0)) == 42 and str(parsed.get("version", "")) == "0.8.1", "manifeste MAJ parsé")
     check(UpdateService.is_newer(42, 41) and not UpdateService.is_newer(42, 42), "comparaison build MAJ")
+    check(not UpdateService.pck_compatible_for_platform(parsed, true), "Android exige l'APK complet pour appliquer tous les changements")
+    check(UpdateService.pck_compatible_for_platform(parsed, false), "les autres plateformes gardent la mise à jour PCK")
     var panel := UpdatePanel.new()
     root.add_child(panel)
     panel.show_available(parsed, "Build 41", false)

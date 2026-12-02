@@ -298,6 +298,12 @@ static func engine_matches(manifest_engine: String) -> bool:
 
 
 static func pck_compatible(remote: Dictionary) -> bool:
+	return pck_compatible_for_platform(remote, OS.has_feature("android"))
+
+
+static func pck_compatible_for_platform(remote: Dictionary, is_android: bool) -> bool:
+	if is_android:
+		return false
 	if str(remote.get("pck_url", "")).is_empty():
 		return false
 	return engine_matches(str(remote.get("engine", "")))

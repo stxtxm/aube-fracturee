@@ -271,8 +271,8 @@ func show_available(remote: Dictionary, installed: String, compatible: bool) -> 
 		primary_button.disabled = false
 	else:
 		state = "incompatible"
-		notes_label.text = "Cette mise à jour nécessite l'APK complet.\n" + _remote_message(remote)
-		status_label.text = "Moteur différent : télécharge et installe le nouvel APK."
+		notes_label.text = "L'APK complet est nécessaire pour appliquer tous les changements.\n" + _remote_message(remote)
+		status_label.text = "Télécharge puis installe l'APK pour mettre le jeu à jour."
 		primary_button.text = "TÉLÉCHARGER L'APK"
 		primary_button.visible = true
 		primary_button.disabled = false
