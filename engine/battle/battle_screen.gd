@@ -51,7 +51,7 @@ var _hero_hp: Label
 var _hero_status: Label
 var _ap_box: HBoxContainer
 var _message: Label
-var _menu: VBoxContainer
+var _menu: GridContainer
 var _info: Label
 var _hint: PanelContainer
 var _hint_label: Label
@@ -63,6 +63,9 @@ var _foe_scale0 := Vector2.ONE
 var _hero_shadow_scale0 := Vector2.ONE
 var _foe_shadow_scale0 := Vector2.ONE
 var _squash_tweens: Dictionary = {}
+var _hero_foot := 0.0
+var _foe_foot := 0.0
+var _portrait := false
 var _unit := 1.0
 var _hero_pose := "idle"
 var _foe_frame := -1
@@ -139,7 +142,8 @@ func _build() -> void:
 	_foe.hframes = int(enemy.get("frames", 4))
 	_foe.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_foe.material = _character_material(Vector2(_foe.hframes, _foe.vframes))
-	_foe.offset.y = -_foe.texture.get_height() * 0.5
+	_foe_foot = _foot_offset(_foe.texture, _foe.vframes)
+	_foe.offset.y = _foe_foot
 	if enemy.has("tint"):
 		_foe.self_modulate = Color(str(enemy["tint"]))
 	_stage.add_child(_foe)
@@ -148,7 +152,8 @@ func _build() -> void:
 	_hero.hframes = 8
 	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_hero.material = _character_material(Vector2(_hero.hframes, _hero.vframes))
-	_hero.offset.y = -HERO_TEX.get_height() * 0.5
+	_hero_foot = _foot_offset(HERO_TEX, _hero.vframes)
+	_hero.offset.y = _hero_foot
 	_stage.add_child(_hero)
 	if enemy.has("aura"):
 		_aura = CPUParticles2D.new()
@@ -215,6 +220,16 @@ func _character_material(frame_grid: Vector2) -> ShaderMaterial:
 	return material
 
 
+## Décalage vertical pour poser le bas du dessin (pieds) sur l'origine du sprite
+## plutôt que de centrer la texture : sans ça les personnages semblent flotter.
+func _foot_offset(texture: Texture2D, vframes: int) -> float:
+	var frame_height := float(texture.get_height()) / maxf(float(vframes), 1.0)
+	var image := texture.get_image()
+	if image == null or image.is_empty():
+		return -frame_height * 0.5
+	return frame_height * 0.5 - float(image.get_used_rect().end.y)
+
+
 func _build_panels() -> void:
 	_foe_panel = PanelContainer.new()
 	_foe_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER_SOFT, 12, 2, 0.9))
@@ -275,8 +290,10 @@ func _build_panels() -> void:
 	_menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_menu_panel.add_child(_menu_scroll)
-	_menu = VBoxContainer.new()
-	_menu.add_theme_constant_override("separation", 8)
+	_menu = GridContainer.new()
+	_menu.columns = 1
+	_menu.add_theme_constant_override("h_separation", 8)
+	_menu.add_theme_constant_override("v_separation", 8)
 	_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_menu_scroll.add_child(_menu)
 	_info = UI.outlined(UI.label("", 18, UI.TEXT), 5)
@@ -303,14 +320,22 @@ func _layout() -> void:
 	var top := maxf(16.0, insets.y)
 	var right := maxf(16.0, insets.z)
 	var bottom := maxf(16.0, insets.w)
-	var compact := size.x < size.y or size.x < 800.0 or size.y < 500.0
+	_portrait = size.y >= size.x
+	var compact := _portrait or size.x < 800.0 or size.y < 500.0
 	var available_width := maxf(size.x - left - right, 220.0)
 	var unit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.72, 1.15)
+	if _portrait:
+		# En portrait, la largeur décide : les personnages doivent occuper la scène.
+		unit = clampf(size.x / 520.0, 1.0, 2.3)
 	# Un redimensionnement pendant un écrasement laisserait une échelle de base périmée.
 	_kill_squash(_hero)
 	_kill_squash(_foe)
-	_foe_home = Vector2(size.x * (0.32 if compact else 0.3), size.y * (0.5 if compact else 0.62))
-	_hero_home = Vector2(size.x * (0.7 if compact else 0.73), size.y * (0.54 if compact else 0.66))
+	if _portrait:
+		_foe_home = Vector2(size.x * 0.29, size.y * 0.36)
+		_hero_home = Vector2(size.x * 0.71, size.y * 0.47)
+	else:
+		_foe_home = Vector2(size.x * 0.3, size.y * 0.6)
+		_hero_home = Vector2(size.x * 0.73, size.y * 0.64)
 	_foe.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) * unit
 	_hero.scale = Vector2.ONE * 3.0 * unit
 	_foe_scale0 = _foe.scale
@@ -318,35 +343,59 @@ func _layout() -> void:
 	_unit = unit
 	_foe.position = _foe_home
 	_hero.position = _hero_home
-	_foe_shadow.position = _foe_home + Vector2(0, -4)
-	_hero_shadow.position = _hero_home + Vector2(0, -6)
+	_foe_shadow.position = _foe_home
+	_hero_shadow.position = _hero_home
 	_foe_shadow.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) / 3.0 * unit
 	_hero_shadow.scale = Vector2.ONE * unit
 	_foe_shadow_scale0 = _foe_shadow.scale
 	_hero_shadow_scale0 = _hero_shadow.scale
 	_vfx.scale = Vector2.ONE * 3.2 * unit
 	if _aura != null:
-		_aura.position = _foe_home + Vector2(0, -90 * unit)
-	var foe_width := minf(440.0, available_width)
-	UI.place(_foe_panel, Rect2(0, 0, 0, 0), Rect2(left, top, left + foe_width, top))
-	var hero_width := minf(400.0, available_width)
-	if compact:
+		_aura.position = _foe_home + Vector2(0, -70 * unit)
+	var foe_width := minf(560.0 if _portrait else 440.0, available_width)
+	var hero_width := minf(560.0 if _portrait else 400.0, available_width)
+	if _portrait:
+		# HUD en deux bandeaux fins en haut, pour laisser la scène libre.
+		UI.place(_foe_panel, Rect2(0.5, 0, 0.5, 0), Rect2(-foe_width * 0.5, top, foe_width * 0.5, top))
 		var foe_bottom := top + _foe_panel.get_combined_minimum_size().y + 8.0
-		UI.place(_hero_panel, Rect2(0, 0, 0, 0), Rect2(left, foe_bottom, left + hero_width, foe_bottom))
+		UI.place(_hero_panel, Rect2(0.5, 0, 0.5, 0), Rect2(-hero_width * 0.5, foe_bottom, hero_width * 0.5, foe_bottom))
 	else:
+		UI.place(_foe_panel, Rect2(0, 0, 0, 0), Rect2(left, top, left + foe_width, top))
 		UI.place(_hero_panel, Rect2(1, 1, 1, 1), Rect2(-right - hero_width, -bottom - 150, -right, -bottom))
-	if compact:
-		var menu_height := minf(260.0, size.y * 0.34)
+	# 5 commandes tiennent en ~320 px : au-delà on ne fait que masquer la scène.
+	var menu_height := minf(maxf(size.y - top - bottom - 200.0, 220.0), 340.0)
+	var menu_width := minf(310.0, available_width * 0.38)
+	if _portrait:
+		menu_height = minf(250.0, size.y * 0.26)
+		var strip := menu_height + 44.0
 		UI.place(_menu_panel, Rect2(0, 1, 1, 1), Rect2(left, -bottom - menu_height, -right, -bottom))
-		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left, -bottom - menu_height - 54, -right, -bottom - menu_height - 8))
-		UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-available_width * 0.46, size.y * 0.3, available_width * 0.46, size.y * 0.42))
+		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left, -bottom - strip, -right, -bottom - menu_height - 4))
+		var message_height := minf(110.0, size.y * 0.1)
+		UI.place(_message, Rect2(0.5, 1, 0.5, 1), Rect2(-available_width * 0.48, -bottom - strip - message_height, available_width * 0.48, -bottom - strip))
 	else:
-		var menu_width := minf(310.0, available_width * 0.38)
-		var menu_height := minf(maxf(size.y - top - bottom - 200.0, 220.0), 600.0)
 		UI.place(_menu_panel, Rect2(0, 1, 0, 1), Rect2(left, -bottom - menu_height, left + menu_width, -bottom))
 		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left + menu_width + 16, -bottom - 110, -right, -bottom))
 		UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-360, 92, 360, 170))
-	UI.fit_center(_hint, Vector2(minf(660.0, available_width), minf(360.0, size.y * 0.6)), 16)
+	_menu.columns = 2 if _portrait else 1
+	if _portrait:
+		var hint_width := minf(660.0, available_width)
+		var hint_height := minf(220.0, size.y * 0.18)
+		UI.place(_hint, Rect2(0.5, 1, 0.5, 1), Rect2(-hint_width * 0.5, -bottom - menu_height - 44 - hint_height, hint_width * 0.5, -bottom - menu_height - 44))
+	else:
+		# Entre le menu (gauche) et le bandeau héros (droite), sans masquer la scène.
+		var hint_left := left + menu_width + 12.0
+		var hint_right := -right - hero_width - 12.0
+		if hint_right - hint_left >= 300.0:
+			UI.place(_hint, Rect2(0, 1, 1, 1), Rect2(hint_left, -bottom - 170, hint_right, -bottom - 10))
+		else:
+			UI.fit_center(_hint, Vector2(minf(660.0, available_width), minf(300.0, size.y * 0.5)), 16)
+	var small := 16 if _portrait else 18
+	_foe_name.add_theme_font_size_override("font_size", small + 2)
+	_foe_status.add_theme_font_size_override("font_size", small)
+	_hero_name.add_theme_font_size_override("font_size", small + 2)
+	_hero_status.add_theme_font_size_override("font_size", small)
+	_hero_hp.add_theme_font_size_override("font_size", small + 1)
+	_message.add_theme_font_size_override("font_size", 22 if _portrait else 26)
 
 
 func _refresh_panels(animate: bool = true) -> void:
@@ -846,7 +895,8 @@ func _show_items() -> void:
 
 
 func _add_command(text: String, icon: String, action: Dictionary, desc: String, disabled: bool) -> void:
-	var button := UI.button(text, Vector2(310, 54), 20)
+	var button := UI.button(text, Vector2(0 if _portrait else 310, 50), 18 if _portrait else 20)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.icon = Icons.texture(icon) if not icon.is_empty() else null
 	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -979,9 +1029,8 @@ func _process(delta: float) -> void:
 	_hero.frame = POSE.get(_hero_pose, 0) if _hero_pose != "idle" else (0 if int(_time * 2.2) % 2 == 0 else 1)
 	var foe_frames: int = _foe.hframes
 	_foe.frame = clampi(_foe_frame, 0, foe_frames - 1) if _foe_frame >= 0 else (0 if int(_time * 2.4) % 2 == 0 else 1)
-	if _foe_frame < 0 and result.is_empty():
-		_foe.offset.y = -_foe.texture.get_height() * 0.5 + sin(_time * 3.0) * 1.5
-	_hero.offset.y = -HERO_TEX.get_height() * 0.5 + (sin(_time * 2.2 + 1.3) * 1.2 if _hero_pose == "idle" and result.is_empty() else 0.0)
+	_foe.offset.y = _foe_foot + (sin(_time * 3.0) * 1.5 if _foe_frame < 0 and result.is_empty() else 0.0)
+	_hero.offset.y = _hero_foot + (sin(_time * 2.2 + 1.3) * 1.2 if _hero_pose == "idle" and result.is_empty() else 0.0)
 	_update_shadow(_foe_shadow, _foe, _foe_home, _foe_shadow_scale0)
 	_update_shadow(_hero_shadow, _hero, _hero_home, _hero_shadow_scale0)
 	_ring.queue_redraw()
@@ -1028,7 +1077,7 @@ func _kill_squash(sprite: Sprite2D) -> void:
 ## et rétrécit quand le personnage est en l'air.
 func _update_shadow(shadow: Polygon2D, sprite: Sprite2D, home: Vector2, base_scale: Vector2) -> void:
 	var lift := maxf(home.y - sprite.position.y, 0.0)
-	shadow.position = Vector2(sprite.position.x, home.y - 5.0)
+	shadow.position = Vector2(sprite.position.x, home.y)
 	shadow.scale = base_scale * (1.0 - 0.45 * clampf(lift / 160.0, 0.0, 1.0))
 
 

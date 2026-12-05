@@ -21,10 +21,16 @@ var _resume_button: Button
 var _tab_buttons: Array[Button] = []
 var _content: VBoxContainer
 var _info: Label
+var _scroll: ScrollContainer
 var _tab := 0
 var _open := false
 var _options_only := false
 var _compact := false
+# Glissement tactile sur le contenu : le ScrollContainer ne le reçoit pas
+# quand le doigt démarre sur un bouton.
+var _drag_touch := -1
+var _drag_from := Vector2.ZERO
+var _drag_scroll := 0
 
 
 func _ready() -> void:
@@ -52,16 +58,18 @@ func _ready() -> void:
 	_row.add_child(_tabs)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 10)
 	_row.add_child(right)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	right.add_child(_scroll)
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 8)
-	scroll.add_child(_content)
+	_scroll.add_child(_content)
 	_info = UI.label("", 18, UI.TEXT_DIM)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.custom_minimum_size.y = 48
@@ -74,8 +82,10 @@ func _layout() -> void:
 	if root == null or _panel == null or _row == null or _tabs == null:
 		return
 	var size := root.get_viewport_rect().size
-	_compact = size.x < 760.0 or size.y < 500.0
-	UI.fit_center(_panel, Vector2(1080, 620), 14)
+	var portrait := size.y > size.x
+	_compact = portrait or size.x < 760.0 or size.y < 500.0
+	# En portrait on prend toute la hauteur utile : moins de contenu à faire défiler.
+	UI.fit_center(_panel, Vector2(1080, minf(920.0, size.y) if portrait else 620), 14)
 	_row.vertical = _compact
 	_row.add_theme_constant_override("separation", 8 if _compact else 16)
 	_tabs.vertical = not _compact
@@ -130,6 +140,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cancel") or event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
 		close()
+
+
+## Fait défiler le contenu au doigt, même quand le glissement démarre sur un
+## bouton ou un curseur. Les événements ne sont pas consommés : les boutons
+## continuent de réagir au toucher.
+func _input(event: InputEvent) -> void:
+	if not _open or _scroll == null:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and _drag_touch < 0 and _scroll.get_global_rect().has_point(event.position):
+			_drag_touch = event.index
+			_drag_from = event.position
+			_drag_scroll = _scroll.scroll_vertical
+		elif not event.pressed and event.index == _drag_touch:
+			_drag_touch = -1
+	elif event is InputEventScreenDrag and event.index == _drag_touch:
+		_scroll.scroll_vertical = drag_scroll(_drag_scroll, _drag_from.y, event.position.y)
+
+
+## Position de défilement après un glissement vertical (pure, testable).
+static func drag_scroll(start: int, from_y: float, to_y: float) -> int:
+	return maxi(start - int(round(to_y - from_y)), 0)
 
 
 func _build_tabs() -> void:
@@ -330,28 +362,35 @@ func _slider(text: String, key: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var label := UI.label(text, 19, UI.TEXT)
-	label.custom_minimum_size.x = 120 if _compact else 140
+	label.custom_minimum_size.x = 110 if _compact else 140
 	row.add_child(label)
 	var slider := HSlider.new()
 	slider.min_value = 0.0
 	slider.max_value = 1.0
 	slider.step = 0.05
 	slider.value = float(Settings.get_value(key))
-	slider.custom_minimum_size = Vector2(110 if _compact else 200, 44)
+	slider.custom_minimum_size = Vector2(110 if _compact else 200, 48)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.focus_mode = Control.FOCUS_ALL
+	var value_label := UI.label("%d %%" % roundi(slider.value * 100.0), 18, UI.GOLD_LIGHT)
+	value_label.custom_minimum_size.x = 52
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	slider.value_changed.connect(func(value: float) -> void:
 		Settings.set_value(key, value)
+		value_label.text = "%d %%" % roundi(value * 100.0)
 		Audio.play_sfx("ui_move")
 	)
 	row.add_child(slider)
+	row.add_child(value_label)
 	return row
 
 
 func _toggle(text: String, key: String) -> Button:
 	var button := UI.button("", Vector2(0, 52))
 	var update := func() -> void:
-		button.text = "%s : %s" % [text, "Oui" if bool(Settings.get_value(key)) else "Non"]
+		var on := bool(Settings.get_value(key))
+		button.text = "%s : %s" % [text, "Oui" if on else "Non"]
+		button.add_theme_color_override("font_color", UI.GOOD if on else UI.TEXT_DIM)
 	update.call()
 	button.pressed.connect(func() -> void:
 		Settings.set_value(key, not bool(Settings.get_value(key)))

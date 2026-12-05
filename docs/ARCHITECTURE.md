@@ -75,6 +75,9 @@ d'**hôte** au lecteur de scripts. Cet hôte expose `world`, `dialogue`, `start_
   pastilles d'Élan, aura de boss, bulles de tutoriel, écran de résultats animé (XP, or, butin,
   niveaux, techniques apprises). Les sprites s'écrasent ou s'étirent aux impacts et leurs ombres
   au sol suivent les sauts ; un seul écrasement à la fois par sprite, interrompu au redimensionnement.
+  Les pieds des personnages sont posés sur l'origine du sprite (calculés depuis les pixels opaques),
+  donc l'ombre marque bien le sol. En portrait, le HUD tient en deux bandeaux fins en haut, la scène
+  garde le milieu de l'écran et le menu de commandes passe en deux colonnes en bas.
 
 ## Entrées et commandes tactiles
 
@@ -88,6 +91,9 @@ d'**hôte** au lecteur de scripts. Cet hôte expose `world`, `dialogue`, `start_
   - Les commandes injectent des `InputEventAction` : le reste du jeu ne voit pas la différence.
 - Les commandes tactiles ne sont visibles qu'en exploration. Pendant un dialogue, toucher l'écran
   fait avancer. En combat, toucher n'importe où vaut A.
+- Menu de pause : le contenu défile au glissement du doigt (`pause_menu.gd › _input`), même quand
+  le geste démarre sur un bouton, car un `ScrollContainer` ne reçoit pas ces événements. Le focus
+  (manette, clavier) fait aussi défiler (`follow_focus`).
 
 ## Sauvegarde
 

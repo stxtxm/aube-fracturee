@@ -8,6 +8,10 @@ func before_each() -> void:
 	Engine.time_scale = 6.0
 
 
+func after_each() -> void:
+	tree.root.size = Vector2i(1280, 720)
+
+
 func _battle(timing: String, policy: Callable) -> BattleScreen:
 	var battle: BattleScreen = add(BattleScreen.new())
 	battle.auto_timing = timing
@@ -68,8 +72,10 @@ func test_squash_and_shadow_effects() -> void:
 	await battle.start("gobelin", {"bg": "meadow", "seed": 2})
 	# L'ombre reste collée au sol, sous le sprite, à l'échelle de base.
 	eq(battle._hero_shadow.position.x, battle._hero.position.x, "ombre alignée en x")
-	eq(battle._hero_shadow.position.y, battle._hero_home.y - 5.0, "ombre au sol")
+	eq(battle._hero_shadow.position.y, battle._hero_home.y, "ombre au sol")
 	ok(battle._hero_shadow.scale.is_equal_approx(battle._hero_shadow_scale0), "ombre à l'échelle de base")
+	var used: Rect2i = battle._hero.texture.get_image().get_used_rect()
+	eq(battle._hero.offset.y, battle._hero.texture.get_height() * 0.5 - used.end.y, "pieds du héros sur l'origine")
 	# En l'air, l'ombre rétrécit.
 	battle._hero.position = battle._hero_home + Vector2(0, -80)
 	battle._update_shadow(battle._hero_shadow, battle._hero, battle._hero_home, battle._hero_shadow_scale0)
@@ -82,3 +88,17 @@ func test_squash_and_shadow_effects() -> void:
 	await battle._wait(0.5)
 	ok(battle._hero.scale.is_equal_approx(battle._hero_scale0), "écrasement revenu à la base")
 	ok(battle._squash_tweens.is_empty(), "tweens d'écrasement nettoyés")
+
+
+func test_portrait_layout_keeps_stage_clear() -> void:
+	tree.root.size = Vector2i(1080, 2424)
+	await tree.process_frame
+	var battle := _battle("perfect", func(_b) -> Dictionary: return {"type": "attack"})
+	await battle.start("gobelin", {"bg": "meadow", "seed": 5})
+	eq(battle._menu.columns, 2, "menu en deux colonnes en portrait")
+	var foe_top: float = battle._foe_home.y - battle._foe.texture.get_height() * battle._foe_scale0.y
+	ok(battle._foe_panel.get_global_rect().end.y < foe_top, "le HUD ennemi ne masque pas l'ennemi")
+	var hero_top: float = battle._hero_home.y - battle._hero.texture.get_height() * battle._hero_scale0.y
+	ok(battle._hero_panel.get_global_rect().end.y < hero_top, "le HUD héros ne masque pas le héros")
+	ok(battle._menu_panel.get_global_rect().position.y > battle._hero_home.y, "le menu reste sous la scène")
+	ok(battle._hint.get_global_rect().position.y > battle._hero_home.y, "l'aide reste sous la scène")
