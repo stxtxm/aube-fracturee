@@ -110,6 +110,12 @@ static func outlined(node: Label, outline: int = 6, color: Color = NIGHT) -> Lab
 	return node
 
 
+## Bouton « Quitter » affiché ou non : un mobile se ferme par le système
+## (bouton Retour, gestionnaire de tâches), le bouton y serait de trop.
+static func shows_quit_button(mobile: bool) -> bool:
+	return not mobile
+
+
 static func button(text: String, min_size: Vector2 = Vector2(0, 52), font_size: int = 19) -> Button:
 	var node := Button.new()
 	node.text = text

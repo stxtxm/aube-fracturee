@@ -96,6 +96,12 @@ d'**hôte** au lecteur de scripts. Cet hôte expose `world`, `dialogue`, `start_
 - Menu de pause : le contenu défile au glissement du doigt (`pause_menu.gd › _input`), même quand
   le geste démarre sur un bouton, car un `ScrollContainer` ne reçoit pas ces événements. Le focus
   (manette, clavier) fait aussi défiler (`follow_focus`).
+- Invite d'interaction (`hud.gd › set_prompt`) : cartouche sur **une seule ligne** au-dessus de la
+  cible, avec la touche (`E` au clavier, `A` à la manette). Sans largeur imposée, un `autowrap`
+  réduirait le cartouche à un caractère par ligne. Sur mobile, le libellé passe sur le bouton A.
+- Bouton « Quitter » : écran titre et onglet Options du menu de pause, sur bureau seulement
+  (`UI.shows_quit_button`) ; la fermeture passe par `game_root.gd › _quit_game`. Dans le menu, il
+  faut appuyer deux fois (la progression depuis la dernière stèle serait perdue).
 
 ## Sauvegarde
 

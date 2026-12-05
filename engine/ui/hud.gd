@@ -69,7 +69,9 @@ func _ready() -> void:
 	_prompt.add_theme_stylebox_override("panel", style)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_label = UI.label("", 18, UI.TEXT)
-	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Pas de retour à la ligne automatique : sans largeur imposée, le panneau se
+	# rétracterait sur la largeur d'un caractère et l'invite s'écrirait à la verticale.
+	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_prompt.add_child(_prompt_label)
 	_prompt.hide()
 	root.add_child(_prompt)

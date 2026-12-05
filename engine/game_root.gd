@@ -68,6 +68,8 @@ func _ready() -> void:
 	updates.badge_changed.connect(title.set_update_badge)
 	pause_menu.update_requested.connect(updates.open)
 	pause_menu.title_requested.connect(show_title)
+	pause_menu.quit_requested.connect(_quit_game)
+	title.quit_pressed.connect(_quit_game)
 	get_tree().set_auto_accept_quit(true)
 	if not fast:
 		show_title()
@@ -81,6 +83,11 @@ func show_title() -> void:
 	updates.on_game_started()
 	if not Content.errors.is_empty():
 		Game.notify("Contenu invalide (%d erreurs) : voir la console." % Content.errors.size(), "gear")
+
+
+## Fermeture demandée par l'interface (bouton Quitter, sur bureau).
+func _quit_game() -> void:
+	get_tree().quit()
 
 
 func new_game() -> void:

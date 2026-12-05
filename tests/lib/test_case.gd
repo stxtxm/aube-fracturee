@@ -120,6 +120,17 @@ func press(action: String, hold: float = 0.0) -> void:
 	await tree.process_frame
 
 
+## Retrouve un bouton par son libellé (les menus sont reconstruits à chaque ouverture).
+func find_button(node: Node, label: String) -> Button:
+	for child in node.get_children():
+		if child is Button and (child as Button).text == label:
+			return child as Button
+		var found := find_button(child, label)
+		if found != null:
+			return found
+	return null
+
+
 func cleanup() -> void:
 	for node in _owned:
 		if is_instance_valid(node):

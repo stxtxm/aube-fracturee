@@ -5,11 +5,15 @@ extends CanvasLayer
 signal closed
 signal title_requested
 signal update_requested
+signal quit_requested
 
 const UI = preload("res://engine/ui/ui_theme.gd")
 const Icons = preload("res://engine/ui/icons.gd")
 const TABS := ["Objets", "Équipement", "Statut", "Options"]
 const SLOT_NAMES := {"weapon": "Arme", "armor": "Armure", "charm": "Talisman"}
+const QUIT_LABEL := "Quitter le jeu"
+const QUIT_CONFIRM_LABEL := "Quitter sans sauvegarder ? Appuie encore"
+const QUIT_CONFIRM_SECONDS := 4.0
 
 var root: Control
 var _panel: PanelContainer
@@ -26,6 +30,7 @@ var _tab := 0
 var _open := false
 var _options_only := false
 var _compact := false
+var _quit_armed := false
 # Glissement tactile sur le contenu : le ScrollContainer ne le reçoit pas
 # quand le doigt démarre sur un bouton.
 var _drag_touch := -1
@@ -113,6 +118,7 @@ func is_open() -> bool:
 func open(options_only: bool = false) -> void:
 	_open = true
 	_options_only = options_only
+	_quit_armed = false
 	root.show()
 	_panel.pivot_offset = _panel.size * 0.5
 	_panel.scale = Vector2(0.92, 0.92)
@@ -339,7 +345,33 @@ func _build_options() -> void:
 			title_requested.emit()
 		)
 		_add_to_section(system, title)
+		if UI.shows_quit_button(Controls.is_mobile()):
+			var quit := UI.button(QUIT_LABEL, Vector2(0, 52))
+			quit.pressed.connect(_on_quit_pressed.bind(quit))
+			_add_to_section(system, quit)
 	_info.text = "La partie se sauvegarde aux stèles d'aube et après chaque fissure refermée."
+
+
+func _on_quit_pressed(button: Button) -> void:
+	if not _quit_armed:
+		# Deux pressions : quitter abandonne la progression depuis la dernière sauvegarde.
+		_quit_armed = true
+		button.text = QUIT_CONFIRM_LABEL
+		button.add_theme_font_size_override("font_size", 16)
+		button.add_theme_color_override("font_color", UI.BAD)
+		Audio.play_sfx("ui_error")
+		get_tree().create_timer(QUIT_CONFIRM_SECONDS).timeout.connect(_disarm_quit.bind(button))
+		return
+	Audio.play_sfx("ui_confirm")
+	quit_requested.emit()
+
+
+func _disarm_quit(button: Button) -> void:
+	_quit_armed = false
+	if is_instance_valid(button):
+		button.text = QUIT_LABEL
+		button.remove_theme_font_size_override("font_size")
+		button.remove_theme_color_override("font_color")
 
 
 func _section(text: String) -> PanelContainer:

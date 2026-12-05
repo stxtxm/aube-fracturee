@@ -1,11 +1,13 @@
 extends CanvasLayer
 ## Écran titre : ciel nocturne fendu, soleil fissuré, éclats qui tombent.
 ## Continuer / Nouvelle partie (confirmation si une sauvegarde existe) / Options / MAJ.
+## Un bouton Quitter s'ajoute sur bureau ; le mobile se ferme par le système.
 
 signal continue_pressed
 signal new_game_pressed
 signal options_pressed
 signal update_pressed
+signal quit_pressed
 
 const UI = preload("res://engine/ui/ui_theme.gd")
 
@@ -132,6 +134,13 @@ func show_title(version_text: String) -> void:
 	_update_button = UI.button("Mises à jour", Vector2(0, 56), 19)
 	_update_button.pressed.connect(func() -> void: update_pressed.emit())
 	_buttons.add_child(_update_button)
+	if UI.shows_quit_button(Controls.is_mobile()):
+		var quit := UI.button("Quitter", Vector2(0, 56), 19)
+		quit.pressed.connect(func() -> void:
+			Audio.play_sfx("ui_confirm")
+			quit_pressed.emit()
+		)
+		_buttons.add_child(quit)
 	_layout()
 	for i in _buttons.get_child_count():
 		var button: Control = _buttons.get_child(i)
