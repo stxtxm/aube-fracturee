@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.stxtxm.aubefracturee</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-Proprietary</project_license>
+  <name>Aube Fracturée</name>
+  <summary>Petite aventure vue du dessus</summary>
+  <developer id="com.stxtxm">
+    <name>stxtxm</name>
+  </developer>
+  <description>
+    <p>
+      Aube Fracturée est un court jeu de rôle en vue du dessus : exploration,
+      combats au tour par tour et une aventure d’environ 45 minutes.
+    </p>
+    <p>
+      Le jeu est écrit en français et se joue au clavier, à la manette ou au toucher.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.stxtxm.aubefracturee.desktop</launchable>
+  <provides>
+    <binary>aube-fracturee</binary>
+  </provides>
+  <categories>
+    <category>Game</category>
+    <category>RolePlaying</category>
+  </categories>
+  <url type="homepage">https://github.com/stxtxm/aube-fracturee</url>
+  <url type="bugtracker">https://github.com/stxtxm/aube-fracturee/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

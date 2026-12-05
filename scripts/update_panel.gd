@@ -4,6 +4,8 @@ signal check_requested
 signal download_requested
 signal apk_download_requested
 signal apk_install_requested
+signal rpm_download_requested
+signal rpm_install_requested
 signal quit_requested
 signal panel_closed
 
@@ -251,7 +253,7 @@ func show_latest(remote: Dictionary, installed: String) -> void:
 	close_button.text = "FERMER"
 
 
-func show_available(remote: Dictionary, installed: String, compatible: bool) -> void:
+func show_available(remote: Dictionary, installed: String, compatible: bool, rpm_available: bool = false) -> void:
 	manifest = remote.duplicate(true)
 	overlay.visible = true
 	eyebrow.text = "MISE À JOUR"
@@ -281,19 +283,35 @@ func show_available(remote: Dictionary, installed: String, compatible: bool) -> 
 			primary_button.text = "TÉLÉCHARGER L'APK"
 			primary_button.visible = true
 			primary_button.disabled = false
+		elif rpm_available:
+			state = "rpm_available"
+			var rpm_size_mb := float(int(remote.get("rpm_size", 0))) / 1048576.0
+			notes_label.text = "Le paquet RPM complet sera téléchargé et vérifié, puis installé avec les droits administrateur.\n" + _remote_message(remote)
+			status_label.text = "Fedora peut demander ton mot de passe administrateur."
+			var rpm_label := "TÉLÉCHARGER LE RPM"
+			if rpm_size_mb >= 0.1:
+				rpm_label += " (%.1f Mo)" % rpm_size_mb
+			primary_button.text = rpm_label
+			primary_button.visible = true
+			primary_button.disabled = false
 		else:
 			notes_label.text = "Cette mise à jour nécessite une nouvelle version complète du jeu.\n" + _remote_message(remote)
-			status_label.text = "L'installation intégrée d'un APK est disponible uniquement sur Android."
+			status_label.text = "Installe le paquet publié sur la page GitHub des publications."
 			primary_button.visible = false
 
 
-func show_apk_downloading(remote: Dictionary) -> void:
-	state = "apk_downloading"
+func show_package_downloading(remote: Dictionary, kind: String) -> void:
+	var is_rpm := kind == "rpm"
+	state = "rpm_downloading" if is_rpm else "apk_downloading"
 	manifest = remote.duplicate(true)
 	overlay.visible = true
 	eyebrow.text = "MISE À JOUR"
-	title.text = "TÉLÉCHARGEMENT DE L'APK…"
-	notes_label.text = "L'APK complet se télécharge et son empreinte sera vérifiée avant l'installation."
+	title.text = "TÉLÉCHARGEMENT DU RPM…" if is_rpm else "TÉLÉCHARGEMENT DE L'APK…"
+	notes_label.text = (
+		"Le paquet RPM complet se télécharge et son empreinte sera vérifiée avant l'installation."
+		if is_rpm
+		else "L'APK complet se télécharge et son empreinte sera vérifiée avant l'installation."
+	)
 	status_label.text = "0 %"
 	progress.visible = true
 	progress.value = 0
@@ -318,7 +336,7 @@ func show_downloading(remote: Dictionary) -> void:
 
 
 func set_download_progress(received: int, total: int) -> void:
-	if state != "downloading" and state != "apk_downloading":
+	if state != "downloading" and state != "apk_downloading" and state != "rpm_downloading":
 		return
 	var percent := 0
 	if total > 0:
@@ -327,17 +345,82 @@ func set_download_progress(received: int, total: int) -> void:
 	status_label.text = "%d %%  ·  %.1f / %.1f Mo" % [percent, float(received) / 1048576.0, float(total) / 1048576.0]
 
 
-func show_apk_install_status(status: String, remote: Dictionary = {}) -> void:
-	state = "apk_ready"
+func show_package_install_status(status: String, remote: Dictionary = {}, kind: String = "apk") -> void:
+	var is_rpm := kind == "rpm"
+	state = "rpm_ready" if is_rpm else "apk_ready"
 	manifest = remote.duplicate(true)
 	overlay.visible = true
 	eyebrow.text = "MISE À JOUR"
-	title.text = "APK PRÊT À INSTALLER"
-	notes_label.text = "Le fichier a été téléchargé et vérifié. L'installation finale est confirmée par Android."
+	title.text = "MISE À JOUR PRÊTE" if is_rpm else "APK PRÊT À INSTALLER"
+	notes_label.text = (
+		"Le paquet RPM a été téléchargé et vérifié. L'installation remplace la version actuelle et demande les droits administrateur."
+		if is_rpm
+		else "Le fichier a été téléchargé et vérifié. L'installation finale est confirmée par Android."
+	)
 	status_label.text = status
 	progress.visible = true
 	progress.value = 100
-	primary_button.text = "INSTALLER L'APK"
+	primary_button.text = "INSTALLER LA MISE À JOUR" if is_rpm else "INSTALLER L'APK"
+	primary_button.visible = true
+	primary_button.disabled = false
+	check_button.visible = false
+	close_button.text = "PLUS TARD"
+
+
+func show_install_running() -> void:
+	state = "rpm_installing"
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "INSTALLATION…"
+	notes_label.text = "Fedora installe la mise à jour. Une fenêtre peut demander votre mot de passe administrateur."
+	status_label.text = "L'installation continue même si tu masques cette fenêtre."
+	progress.visible = false
+	primary_button.visible = false
+	check_button.visible = false
+	close_button.text = "MASQUER"
+
+
+func show_install_done(message: String) -> void:
+	state = "rpm_installed"
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "MISE À JOUR INSTALLÉE"
+	notes_label.text = message
+	status_label.text = "Relance le jeu pour utiliser la nouvelle version."
+	progress.visible = true
+	progress.value = 100
+	primary_button.text = "RELANCER MAINTENANT"
+	primary_button.visible = true
+	primary_button.disabled = false
+	check_button.visible = false
+	close_button.text = "PLUS TARD"
+
+
+func show_install_error(message: String) -> void:
+	state = "rpm_error"
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "INSTALLATION IMPOSSIBLE"
+	notes_label.text = message
+	status_label.text = "Tu peux réessayer ou installer le RPM manuellement."
+	progress.visible = false
+	primary_button.text = "RÉESSAYER"
+	primary_button.visible = true
+	primary_button.disabled = false
+	check_button.visible = false
+	close_button.text = "FERMER"
+
+
+func show_install_manual(message: String) -> void:
+	state = "rpm_manual"
+	overlay.visible = true
+	eyebrow.text = "MISE À JOUR"
+	title.text = "INSTALLATION À CONFIRMER"
+	notes_label.text = message
+	status_label.text = "L'installateur du système a été ouvert."
+	progress.visible = true
+	progress.value = 100
+	primary_button.text = "RELANCER MAINTENANT"
 	primary_button.visible = true
 	primary_button.disabled = false
 	check_button.visible = false
@@ -421,6 +504,12 @@ func _on_primary() -> void:
 			apk_download_requested.emit()
 		"apk_ready":
 			apk_install_requested.emit()
+		"rpm_available":
+			rpm_download_requested.emit()
+		"rpm_ready", "rpm_error":
+			rpm_install_requested.emit()
+		"rpm_installed", "rpm_manual":
+			quit_requested.emit()
 		"downloaded":
 			quit_requested.emit()
 		_:
@@ -429,7 +518,7 @@ func _on_primary() -> void:
 
 func close_panel() -> void:
 	overlay.visible = false
-	if state == "downloading" or state == "apk_downloading":
+	if state in ["downloading", "apk_downloading", "rpm_downloading", "rpm_installing"]:
 		panel_closed.emit()
 		return
 	state = "idle"

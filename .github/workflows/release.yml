@@ -1,4 +1,4 @@
-name: Build APK Android
+name: Build & Release
 
 on:
   push:
@@ -13,7 +13,7 @@ env:
   GODOT_VERSION: 4.7.2
 
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -138,6 +138,36 @@ jobs:
           ls -lh build
           test -s build/aube-fracturee.apk
 
+      - name: Exporter le jeu Linux
+        run: |
+          set -euo pipefail
+          mkdir -p build/linux
+          .ci/godot-bin --headless --path . --export-release "Linux" build/linux/aube-fracturee.x86_64
+          ls -lh build/linux
+          test -s build/linux/aube-fracturee.x86_64
+
+      - name: Construire le paquet RPM Fedora
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$PWD:/work" -w /work \
+            fedora:44 bash packaging/rpm/build-rpm.sh
+          docker run --rm -v "$PWD:/work" fedora:44 \
+            chown -R "$(id -u):$(id -g)" /work/build
+
+      - name: Vérifier l'installation du RPM
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD/build/rpm:/rpms:ro" fedora:44 bash -c '
+            set -euo pipefail
+            dnf install -y appstream desktop-file-utils /rpms/*.rpm
+            rpm -q aube-fracturee
+            test -x /usr/bin/aube-fracturee
+            desktop-file-validate /usr/share/applications/com.stxtxm.aubefracturee.desktop
+            appstreamcli validate --no-net /usr/share/metainfo/com.stxtxm.aubefracturee.metainfo.xml
+            HOME=/tmp aube-fracturee --headless --quit
+          '
+
       - name: Exporter le PCK et générer le manifeste
         env:
           GAME_VERSION: ${{ steps.game_version.outputs.name }}
@@ -169,6 +199,10 @@ jobs:
 
           apk = pathlib.Path("build/aube-fracturee.apk")
           pck = pathlib.Path("build/aube-fracturee.pck")
+          rpms = sorted(pathlib.Path("build/rpm").glob("*.rpm"))
+          if len(rpms) != 1:
+              raise SystemExit(f"un seul RPM attendu dans build/rpm, trouvé : {rpms}")
+          rpm = rpms[0]
           manifest = {
               "build": int(info.get("build", build_num) or build_num),
               "version": game_version,
@@ -182,13 +216,17 @@ jobs:
               "pck_url": f"{base_url}/aube-fracturee.pck",
               "pck_size": pck.stat().st_size,
               "pck_sha256": hashlib.sha256(pck.read_bytes()).hexdigest(),
+              "rpm_url": f"{base_url}/{rpm.name}",
+              "rpm_size": rpm.stat().st_size,
+              "rpm_sha256": hashlib.sha256(rpm.read_bytes()).hexdigest(),
+              "rpm_filename": rpm.name,
           }
           pathlib.Path("build/version.json").write_text(
               json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           print(json.dumps(manifest, ensure_ascii=False, indent=2))
           PY
-          ls -lh build/aube-fracturee.pck build/version.json
+          ls -lh build/aube-fracturee.pck build/rpm/*.rpm build/version.json
 
       - name: Vérifier l'APK (paquet, signature, compatibilité)
         env:
@@ -246,12 +284,23 @@ jobs:
 
             ## Installation
 
+            ### Android
+
             1. Télécharge `aube-fracturee.apk`.
             2. Ouvre le fichier depuis Fichiers/Chrome et autorise l'installation depuis cette source si Android le demande.
             3. Installe par-dessus l'ancienne version (même signature de debug stable).
+
+            ### Fedora (x86_64)
+
+            ```bash
+            sudo dnf install ./aube-fracturee-*.rpm
+            ```
+
+            Ensuite, les mises à jour se font depuis le menu du jeu : le RPM est téléchargé, vérifié par son empreinte SHA-256, puis installé avec `pkexec dnf` (le mot de passe administrateur est demandé). Le jeu redémarre pour appliquer la nouvelle version.
           files: |
             build/aube-fracturee.apk
             build/aube-fracturee.pck
+            build/rpm/*.rpm
             build/version.json
           fail_on_unmatched_files: true
           make_latest: true
@@ -266,16 +315,13 @@ jobs:
           import json, pathlib
           src = pathlib.Path("build/version.json")
           data = json.loads(src.read_text(encoding="utf-8"))
-          for key in ("apk_url", "pck_url"):
-              url = data.get(key, "")
-              # Pointe vers la release "Latest" pour que les anciens clients suivent.
-              name = url.rsplit("/", 1)[-1] if url else ""
-              if name:
-                  data[key] = f"https://github.com/{data.get('repo','stxtxm/aube-fracturee')}/releases/latest/download/{name}"
-          # Le manifeste ne contient pas repo; on reconstruit proprement.
           repo = "${{ github.repository }}"
           for key, name in (("apk_url", "aube-fracturee.apk"), ("pck_url", "aube-fracturee.pck")):
               data[key] = f"https://github.com/{repo}/releases/latest/download/{name}"
+          rpm_name = data.get("rpm_filename", "")
+          if rpm_name:
+              # Le nom du RPM contient version et release : il vient de cette release.
+              data["rpm_url"] = f"https://github.com/{repo}/releases/latest/download/{rpm_name}"
           out = pathlib.Path("/tmp/apk-latest-bridge")
           out.mkdir(parents=True, exist_ok=True)
           (out / "version.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -288,3 +334,9 @@ jobs:
         with:
           name: aube-fracturee-apk
           path: build/aube-fracturee.apk
+
+      - name: Conserver le RPM en artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aube-fracturee-rpm
+          path: build/rpm/*.rpm

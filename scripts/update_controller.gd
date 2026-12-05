@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Relie le service de mise à jour (téléchargement PCK/APK) à son panneau.
+## Relie le service de mise à jour (téléchargement PCK/APK/RPM) à son panneau.
 ## Extrait tel quel de l'ancien overworld.gd : le jeu l'instancie une fois
 ## (game_root.gd) et l'ouvre depuis l'écran titre ou le menu Options.
 
@@ -8,6 +8,7 @@ signal badge_changed(text: String)
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
 const APK_READY := "Un APK téléchargé est prêt. Appuie sur Installer pour continuer."
+const RPM_READY := "Un paquet RPM téléchargé est prêt. Appuie sur Installer pour continuer."
 
 var update_service
 var update_panel
@@ -24,10 +25,13 @@ func _ready() -> void:
 	update_service.check_finished.connect(_on_check_finished)
 	update_service.download_progress.connect(update_panel.set_download_progress)
 	update_service.download_finished.connect(_on_download_finished)
+	update_service.install_finished.connect(_on_install_finished)
 	update_panel.check_requested.connect(_on_check_requested)
 	update_panel.download_requested.connect(_on_download_requested)
 	update_panel.apk_download_requested.connect(_on_apk_download_requested)
 	update_panel.apk_install_requested.connect(_on_apk_install_requested)
+	update_panel.rpm_download_requested.connect(_on_rpm_download_requested)
+	update_panel.rpm_install_requested.connect(_on_rpm_install_requested)
 	update_panel.quit_requested.connect(_on_quit_requested)
 
 
@@ -57,14 +61,14 @@ func on_game_started() -> void:
 			if not msg.is_empty():
 				Game.notify(msg, "gear")
 				update_panel.show_error(msg)
-	if update_service.has_downloaded_apk():
-		update_panel.show_apk_install_status(APK_READY, update_service.downloaded_apk_info())
+	if _show_downloaded_package():
+		pass
 	elif update_service.has_pending_restart():
 		update_panel.show_pending(update_service.pending_info(), _installed_label())
 	if _startup_check_done or OS.has_feature("editor") or DisplayServer.get_name() == "headless":
 		return
 	_startup_check_done = true
-	if not update_service.has_pending_restart() and not update_service.has_downloaded_apk():
+	if not update_service.has_pending_restart() and not _has_downloaded_package():
 		update_service.check(true)
 
 
@@ -72,11 +76,13 @@ func open() -> void:
 	if update_panel.is_open():
 		update_panel.close_panel()
 		return
+	if update_service.is_installing():
+		update_panel.show_install_running()
+		return
 	if update_service.has_pending_restart():
 		update_panel.show_pending(update_service.pending_info(), _installed_label())
 		return
-	if update_service.has_downloaded_apk():
-		update_panel.show_apk_install_status(APK_READY, update_service.downloaded_apk_info())
+	if _show_downloaded_package():
 		return
 	update_panel.show_checking(_installed_label())
 	update_service.check(false)
@@ -105,14 +111,19 @@ func _on_check_finished(result: Dictionary) -> void:
 		else:
 			Game.notify("Mise à jour prête · relance le jeu.", "gear")
 		return
-	if update_service.has_downloaded_apk():
+	if _has_downloaded_package():
 		if update_panel.is_open():
-			update_panel.show_apk_install_status(APK_READY, update_service.downloaded_apk_info())
+			_show_downloaded_package()
 		else:
-			Game.notify("Un APK téléchargé est prêt à être installé.", "gear")
+			Game.notify("Une mise à jour téléchargée est prête à être installée.", "gear")
 		return
 	if update_panel.is_open():
-		update_panel.show_available(remote, _installed_label(), update_service.pck_compatible(remote))
+		update_panel.show_available(
+			remote,
+			_installed_label(),
+			update_service.pck_compatible(remote),
+			update_service.rpm_available(remote)
+		)
 	else:
 		var build := int(remote.get("build", 0))
 		badge_changed.emit("MAJ %d" % build)
@@ -129,8 +140,16 @@ func _on_download_requested() -> void:
 
 func _on_apk_download_requested() -> void:
 	var remote: Dictionary = update_panel.manifest.duplicate(true)
-	update_panel.show_apk_downloading(remote)
+	update_panel.show_package_downloading(remote, "apk")
 	update_service.download_apk(remote)
+
+
+func _on_rpm_download_requested() -> void:
+	var remote: Dictionary = update_panel.manifest.duplicate(true)
+	if remote.is_empty():
+		return
+	update_panel.show_package_downloading(remote, "rpm")
+	update_service.download_rpm(remote)
 
 
 func _on_apk_install_requested() -> void:
@@ -154,13 +173,47 @@ func _on_apk_install_requested() -> void:
 			status = "L'installation intégrée est disponible uniquement sur Android."
 		_:
 			status = "Impossible d'ouvrir l'installateur Android."
-	update_panel.show_apk_install_status(status)
+	update_panel.show_package_install_status(status, {}, "apk")
+
+
+func _on_rpm_install_requested() -> void:
+	if update_service.is_installing():
+		update_panel.show_install_running()
+		return
+	match str(update_service.install_downloaded_rpm()):
+		"started":
+			update_panel.show_install_running()
+		"opened":
+			update_panel.show_install_manual("Le paquet a été ouvert dans l'installateur du système. Confirme l'installation, puis relance le jeu.")
+		"ostree":
+			update_panel.show_install_error("Ce système Fedora est immuable (Atomic). Installe le RPM avec rpm-ostree puis redémarre.")
+		"missing":
+			update_panel.show_install_error("RPM introuvable. Télécharge de nouveau la mise à jour.")
+		"corrupt":
+			update_panel.show_install_error("Le RPM a changé ou est incomplet. Télécharge de nouveau la mise à jour.")
+		"no_installer":
+			update_panel.show_install_error("Ni pkexec/dnf ni xdg-open n'ont été trouvés. Installe le RPM manuellement.")
+		"unsupported":
+			update_panel.show_install_error("L'installation RPM est disponible uniquement sous Fedora.")
+		_:
+			update_panel.show_install_error("Impossible de lancer l'installation du RPM.")
+
+
+func _on_install_finished(ok: bool, message: String) -> void:
+	if ok:
+		update_panel.show_install_done(message)
+		Game.notify("Mise à jour installée · relance le jeu.", "gear")
+	else:
+		update_panel.show_install_error(message)
+		Game.notify("Installation impossible.", "gear")
 
 
 func _on_download_finished(ok: bool, message: String) -> void:
 	if ok:
 		if update_panel.state == "apk_downloading":
-			update_panel.show_apk_install_status("APK vérifié. Appuie sur Installer pour continuer.")
+			update_panel.show_package_install_status("APK vérifié. Appuie sur Installer pour continuer.", update_panel.manifest, "apk")
+		elif update_panel.state == "rpm_downloading":
+			update_panel.show_package_install_status("RPM vérifié. Appuie sur Installer pour continuer.", update_panel.manifest, "rpm")
 		else:
 			update_panel.show_downloaded(update_panel.manifest)
 			Game.notify("Mise à jour prête · relance pour l'appliquer.", "gear")
@@ -168,6 +221,20 @@ func _on_download_finished(ok: bool, message: String) -> void:
 		update_panel.show_error(message)
 	else:
 		Game.notify(message, "gear")
+
+
+func _has_downloaded_package() -> bool:
+	return update_service.has_downloaded_apk() or update_service.has_downloaded_rpm()
+
+
+func _show_downloaded_package() -> bool:
+	if update_service.has_downloaded_apk():
+		update_panel.show_package_install_status(APK_READY, update_service.downloaded_apk_info(), "apk")
+		return true
+	if update_service.has_downloaded_rpm():
+		update_panel.show_package_install_status(RPM_READY, update_service.downloaded_rpm_info(), "rpm")
+		return true
+	return false
 
 
 func _on_quit_requested() -> void:

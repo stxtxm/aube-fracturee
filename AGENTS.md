@@ -1,6 +1,6 @@
 # AGENTS.md — Aube Fracturée
 
-JRPG mobile court (≈ 45 min), Godot **4.7** / GDScript, rendu *Compatibilité*, cible Android.
+JRPG mobile court (≈ 45 min), Godot **4.7** / GDScript, rendu *Compatibilité*, cible Android et Fedora (paquet RPM).
 Le jeu est **piloté par les données** : carte, histoire, PNJ, ennemis, objets et boutique sont
 des JSON dans `data/`. Le moteur dans `engine/` se contente de les jouer.
 
@@ -14,6 +14,7 @@ des JSON dans `data/`. Le moteur dans `engine/` se contente de les jouer.
 | Importer après ajout d'assets | `./tools/godot --headless --path . --import` |
 | Régénérer les images | `python3 tools/generate_assets.py` |
 | Régénérer les sons (chiptune, déterministe) | `python3 tools/gen_audio.py [ids…]` |
+| Construire le RPM Fedora | `docker run --rm --security-opt label=disable -v "$PWD:/work" -w /work fedora:44 bash packaging/rpm/build-rpm.sh` |
 
 `./test.sh` doit afficher `TESTS: PASS` avant tout commit. La CI exécute la même suite.
 
@@ -33,7 +34,8 @@ engine/               moteur → docs/ARCHITECTURE.md
   battle/             règles (battle_model) et écran (battle_screen)
   ui/                 HUD, dialogues, menus, boutique, titre, commandes tactiles
   game_root.gd        scène principale : relie tout
-scripts/              boot + mises à jour in-app (APK), hors moteur
+scripts/              boot + mises à jour in-app (APK/RPM), hors moteur
+packaging/rpm/        paquet Fedora : spec, desktop, AppStream, build-rpm.sh
 tests/                unit/ integration/ lib/ → docs/TESTING.md
 tools/                générateurs d'assets (Python), binaire Godot
 ```
@@ -82,5 +84,7 @@ tools/                générateurs d'assets (Python), binaire Godot
 ## Publication
 
 La version est dans `export_presets.cfg` (`version/name`). Pour publier : pousse un tag `vX.Y.Z`.
-La CI (`.github/workflows/android.yml`) lance alors les tests, construit l'APK et crée la release
-GitHub, que le jeu propose ensuite en mise à jour in-app.
+La CI (`.github/workflows/release.yml`) lance alors les tests, construit l'APK Android, l'export
+Linux et le RPM Fedora, puis crée la release GitHub. Le jeu propose ensuite la mise à jour in-app :
+APK complet sur Android, RPM complet sur Fedora (téléchargé, vérifié par SHA-256, puis installé
+avec `pkexec dnf`). Le PCK reste publié pour les autres bureaux.

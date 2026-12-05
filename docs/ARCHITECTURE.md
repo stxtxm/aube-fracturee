@@ -20,7 +20,7 @@ d'**hôte** au lecteur de scripts. Cet hôte expose `world`, `dialogue`, `start_
 
 | Nom | Fichier | Rôle |
 |---|---|---|
-| `UpdateBootstrap` | `scripts/update_bootstrap.gd` | Mises à jour in-app (APK/PCK) |
+| `UpdateBootstrap` | `scripts/update_bootstrap.gd` | Mises à jour in-app (APK/PCK/RPM) |
 | `Settings` | `engine/autoload/settings.gd` | Réglages persistants (`user://settings.cfg`) : volumes, vibrations, aide au timing, mode tactile. Signal `changed(key)` |
 | `Content` | `engine/autoload/content.gd` | Charge et valide `data/`. Expose `config items skills enemies shops maps scripts errors`, ainsi que `item(id)`, `enemy(id)`, `script_commands(id)` |
 | `Game` | `engine/autoload/game.gd` | État de la partie : niveau, XP, PV, or, objets, équipement, drapeaux, position. Gère aussi les conditions (`check`), le texte formaté (`format_text`) et la sauvegarde. Signaux `changed(what)`, `flag_changed`, `notified` |

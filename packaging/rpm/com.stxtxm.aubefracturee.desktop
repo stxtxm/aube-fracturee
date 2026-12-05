@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Aube Fracturée
+GenericName=Jeu de rôle
+Comment=Petite aventure vue du dessus
+Exec=aube-fracturee
+Icon=aube-fracturee
+Terminal=false
+Categories=Game;RolePlaying;
+Keywords=aventure;jrpg;jeu;godot;
+StartupNotify=true

@@ -1,0 +1,6 @@
+# Le binaire charge ces bibliothèques via dlopen : les dépendances automatiques
+# de RPM ne peuvent pas les voir, on les déclare donc explicitement.
+addFilter("explicit-lib-dependency")
+
+# Résumé et description sont en français ; le correcteur rpmlint est en anglais.
+addFilter("spelling-error")

@@ -4,13 +4,17 @@ const BUILD_INFO_PATH := "res://build_info.json"
 const MANIFEST_URL := "https://github.com/stxtxm/aube-fracturee/releases/latest/download/version.json"
 const APK_URL := "https://github.com/stxtxm/aube-fracturee/releases/latest/download/aube-fracturee.apk"
 const APK_URL_PREFIX := "https://github.com/stxtxm/aube-fracturee/releases/"
+const RPM_URL_PREFIX := "https://github.com/stxtxm/aube-fracturee/releases/"
 const UPDATE_DIR := "user://updates"
 const TEMP_PACK := "user://updates/download.pck"
 const TEMP_APK := "user://updates/download.apk"
+const TEMP_RPM := "user://updates/download.rpm"
 const PENDING_PACK := "user://updates/pending.pck"
 const PENDING_META := "user://updates/pending.json"
 const DOWNLOADED_APK := "user://updates/update.apk"
 const DOWNLOADED_APK_META := "user://updates/update.json"
+const DOWNLOADED_RPM := "user://updates/update.rpm"
+const DOWNLOADED_RPM_META := "user://updates/update-rpm.json"
 const MAX_DOWNLOAD_SIZE := 512 * 1024 * 1024
 
 const REQUEST_HEADERS := [
@@ -21,6 +25,7 @@ const REQUEST_HEADERS := [
 signal check_finished(result: Dictionary)
 signal download_progress(received: int, total: int)
 signal download_finished(ok: bool, message: String)
+signal install_finished(ok: bool, message: String)
 
 var http: HTTPRequest
 var mode := ""
@@ -31,6 +36,7 @@ var local_info := {}
 var download_manifest: Dictionary = {}
 var _last_percent := -1
 var _silent_check := false
+var _install_pid := -1
 
 
 func _ready() -> void:
@@ -73,7 +79,7 @@ func download(remote: Dictionary) -> void:
 	if downloading or mode != "":
 		return
 	if not pck_compatible(remote):
-		download_finished.emit(false, "Mise à jour non compatible avec cette version installée. Utilise l'APK complet.")
+		download_finished.emit(false, "Cette mise à jour nécessite le paquet complet (RPM ou APK).")
 		return
 	var url := str(remote.get("pck_url", ""))
 	if url.is_empty():
@@ -98,6 +104,40 @@ func download_apk(remote: Dictionary) -> void:
 	_start_download("apk", url, TEMP_APK, size, checksum, remote)
 
 
+func download_rpm(remote: Dictionary) -> void:
+	if downloading or mode != "":
+		return
+	if platform_name() != "linux":
+		download_finished.emit(false, "La mise à jour RPM est réservée à Fedora.")
+		return
+	var url := str(remote.get("rpm_url", ""))
+	var size := int(remote.get("rpm_size", 0))
+	var checksum := str(remote.get("rpm_sha256", "")).to_lower()
+	if not rpm_available_for_platform(remote, "linux"):
+		download_finished.emit(false, "Manifeste RPM incomplet ou non sécurisé.")
+		return
+	_ensure_dir()
+	_cleanup_file(TEMP_RPM)
+	_start_download("rpm", url, TEMP_RPM, size, checksum, remote)
+
+
+func rpm_available(remote: Dictionary) -> bool:
+	return rpm_available_for_platform(remote, platform_name())
+
+
+static func rpm_available_for_platform(remote: Dictionary, platform: String) -> bool:
+	if platform != "linux":
+		return false
+	var url := str(remote.get("rpm_url", ""))
+	var size := int(remote.get("rpm_size", 0))
+	var checksum := str(remote.get("rpm_sha256", "")).to_lower()
+	if not url.begins_with(RPM_URL_PREFIX):
+		return false
+	if size <= 0 or size > MAX_DOWNLOAD_SIZE:
+		return false
+	return _is_sha256(checksum)
+
+
 func _start_download(
 	download_mode: String,
 	url: String,
@@ -112,7 +152,7 @@ func _start_download(
 	expected_size = size
 	expected_sha256 = checksum.to_lower()
 	_last_percent = -1
-	http.timeout = 600.0 if download_mode == "apk" else 180.0
+	http.timeout = 600.0 if download_mode != "download" else 180.0
 	http.download_file = local_path
 	var err := http.request(url, PackedStringArray(REQUEST_HEADERS))
 	if err != OK:
@@ -125,7 +165,11 @@ func _start_download(
 
 
 func _process(_delta: float) -> void:
-	if (mode != "download" and mode != "apk") or http == null:
+	if _install_pid > 0:
+		_poll_install()
+	if (mode != "download" and mode != "apk" and mode != "rpm") or http == null:
+		if _install_pid <= 0:
+			set_process(false)
 		return
 	var total := expected_size
 	if total <= 0:
@@ -137,6 +181,23 @@ func _process(_delta: float) -> void:
 	if percent != _last_percent:
 		_last_percent = percent
 		download_progress.emit(received, total)
+
+
+func _poll_install() -> void:
+	if OS.is_process_running(_install_pid):
+		return
+	var code := OS.get_process_exit_code(_install_pid)
+	_install_pid = -1
+	if not downloading:
+		set_process(false)
+	if code == 0:
+		_cleanup_file(DOWNLOADED_RPM)
+		_cleanup_file(DOWNLOADED_RPM_META)
+		install_finished.emit(true, "Mise à jour installée. Relance le jeu pour en profiter.")
+	elif code == 126 or code == 127:
+		install_finished.emit(false, "Installation annulée ou autorisation administrateur refusée.")
+	else:
+		install_finished.emit(false, "L'installation a échoué (code %d)." % code)
 
 
 func _on_request_completed(
@@ -169,12 +230,16 @@ func _on_request_completed(
 		})
 		return
 
-	if mode != "download" and mode != "apk":
+	if mode != "download" and mode != "apk" and mode != "rpm":
 		return
 
 	var is_apk := mode == "apk"
-	var temp_path := TEMP_APK if is_apk else TEMP_PACK
-	set_process(false)
+	var is_rpm := mode == "rpm"
+	var is_package := is_apk or is_rpm
+	var label := "RPM" if is_rpm else ("APK" if is_apk else "Pack")
+	var temp_path := TEMP_APK if is_apk else (TEMP_RPM if is_rpm else TEMP_PACK)
+	if _install_pid <= 0:
+		set_process(false)
 	mode = ""
 	downloading = false
 	http.download_file = ""
@@ -188,15 +253,14 @@ func _on_request_completed(
 	var size := _file_size(temp_path)
 	if expected_size > 0 and size != expected_size:
 		_cleanup_file(temp_path)
-		var kind := "APK" if is_apk else "Pack"
-		download_finished.emit(false, "%s incomplet (%d / %d octets)." % [kind, size, expected_size])
+		download_finished.emit(false, "%s incomplet (%d / %d octets)." % [label, size, expected_size])
 		return
 	if not expected_sha256.is_empty() and file_sha256(temp_path) != expected_sha256:
 		_cleanup_file(temp_path)
 		download_finished.emit(false, "Téléchargement corrompu · empreinte différente.")
 		return
 
-	var ready_path := DOWNLOADED_APK if is_apk else PENDING_PACK
+	var ready_path := DOWNLOADED_APK if is_apk else (DOWNLOADED_RPM if is_rpm else PENDING_PACK)
 	var absolute_temp_path := ProjectSettings.globalize_path(temp_path)
 	var final_path := ProjectSettings.globalize_path(ready_path)
 	if FileAccess.file_exists(ready_path):
@@ -210,12 +274,13 @@ func _on_request_completed(
 		_cleanup_file(temp_path)
 		download_finished.emit(false, "Impossible d'enregistrer le téléchargement (%s)." % error_string(move_error))
 		return
-	if is_apk:
-		if not _write_downloaded_apk_meta():
-			_cleanup_file(DOWNLOADED_APK)
-			download_finished.emit(false, "Impossible d'enregistrer les informations de l'APK téléchargé.")
+	if is_package:
+		var meta_path := DOWNLOADED_RPM_META if is_rpm else DOWNLOADED_APK_META
+		if not _write_downloaded_package_meta(meta_path):
+			_cleanup_file(ready_path)
+			download_finished.emit(false, "Impossible d'enregistrer les informations du paquet téléchargé.")
 			return
-		download_finished.emit(true, "APK téléchargé et vérifié. Appuie sur Installer pour continuer.")
+		download_finished.emit(true, "%s téléchargé et vérifié. Appuie sur Installer pour continuer." % label)
 	else:
 		_write_pending_meta()
 		download_finished.emit(true, "Mise à jour prête. Relance le jeu pour l'appliquer.")
@@ -241,23 +306,30 @@ func has_pending_restart() -> bool:
 
 
 func downloaded_apk_info() -> Dictionary:
-	if not FileAccess.file_exists(DOWNLOADED_APK_META):
-		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(DOWNLOADED_APK_META))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {}
-	return parsed
+	return _read_json(DOWNLOADED_APK_META)
+
+
+func downloaded_rpm_info() -> Dictionary:
+	return _read_json(DOWNLOADED_RPM_META)
 
 
 func has_downloaded_apk() -> bool:
-	if not FileAccess.file_exists(DOWNLOADED_APK) or _file_size(DOWNLOADED_APK) <= 0:
+	return _has_downloaded_package(DOWNLOADED_APK, DOWNLOADED_APK_META)
+
+
+func has_downloaded_rpm() -> bool:
+	return _has_downloaded_package(DOWNLOADED_RPM, DOWNLOADED_RPM_META)
+
+
+func _has_downloaded_package(package_path: String, meta_path: String) -> bool:
+	if not FileAccess.file_exists(package_path) or _file_size(package_path) <= 0:
 		return false
-	var info := downloaded_apk_info()
+	var info := _read_json(meta_path)
 	if info.is_empty():
 		return false
 	if int(info.get("build", 0)) <= current_build():
-		_cleanup_file(DOWNLOADED_APK)
-		_cleanup_file(DOWNLOADED_APK_META)
+		_cleanup_file(package_path)
+		_cleanup_file(meta_path)
 		return false
 	return true
 
@@ -279,6 +351,41 @@ func install_downloaded_apk() -> String:
 	if method_name.is_empty():
 		return "plugin_incompatible"
 	return str(installer.call(method_name, ProjectSettings.globalize_path(DOWNLOADED_APK)))
+
+
+func is_installing() -> bool:
+	return _install_pid > 0
+
+
+func install_downloaded_rpm() -> String:
+	if _install_pid > 0:
+		return "started"
+	if platform_name() != "linux":
+		return "unsupported"
+	if FileAccess.file_exists("/run/ostree-booted"):
+		return "ostree"
+	if not has_downloaded_rpm():
+		return "missing"
+	var info := downloaded_rpm_info()
+	if _file_size(DOWNLOADED_RPM) != int(info.get("rpm_size", 0)):
+		return "corrupt"
+	if file_sha256(DOWNLOADED_RPM) != str(info.get("rpm_sha256", "")).to_lower():
+		return "corrupt"
+	var path := ProjectSettings.globalize_path(DOWNLOADED_RPM)
+	if FileAccess.file_exists("/usr/bin/pkexec") and FileAccess.file_exists("/usr/bin/dnf"):
+		var pid := OS.create_process(
+			"/usr/bin/pkexec",
+			PackedStringArray(["/usr/bin/dnf", "install", "-y", "--nogpgcheck", path])
+		)
+		if pid > 0:
+			_install_pid = pid
+			set_process(true)
+			return "started"
+		return "failed"
+	if FileAccess.file_exists("/usr/bin/xdg-open"):
+		var open_pid := OS.create_process("/usr/bin/xdg-open", PackedStringArray([path]))
+		return "opened" if open_pid > 0 else "failed"
+	return "no_installer"
 
 
 static func installer_method_name(installer: Object) -> String:
@@ -371,6 +478,10 @@ static func parse_manifest(text: String) -> Dictionary:
 		"pck_url": str(parsed.get("pck_url", "")),
 		"pck_size": int(parsed.get("pck_size", 0)),
 		"pck_sha256": str(parsed.get("pck_sha256", "")),
+		"rpm_url": str(parsed.get("rpm_url", "")),
+		"rpm_size": int(parsed.get("rpm_size", 0)),
+		"rpm_sha256": str(parsed.get("rpm_sha256", "")).to_lower(),
+		"rpm_filename": str(parsed.get("rpm_filename", "")),
 	}
 
 
@@ -386,12 +497,28 @@ static func engine_matches(manifest_engine: String) -> bool:
 	return manifest_engine == local
 
 
+static func platform_name() -> String:
+	if OS.has_feature("android"):
+		return "android"
+	if OS.has_feature("linux"):
+		return "linux"
+	if OS.has_feature("windows"):
+		return "windows"
+	if OS.has_feature("macos"):
+		return "macos"
+	if OS.has_feature("web"):
+		return "web"
+	return "other"
+
+
 static func pck_compatible(remote: Dictionary) -> bool:
-	return pck_compatible_for_platform(remote, OS.has_feature("android"))
+	return pck_compatible_for_platform(remote, platform_name())
 
 
-static func pck_compatible_for_platform(remote: Dictionary, is_android: bool) -> bool:
-	if is_android:
+static func pck_compatible_for_platform(remote: Dictionary, platform: String) -> bool:
+	# Le PCK publié est exporté pour Android (textures ETC2/ASTC). Android et
+	# Fedora utilisent un paquet complet ; les autres bureaux gardent le delta.
+	if platform == "android" or platform == "linux":
 		return false
 	if str(remote.get("pck_url", "")).is_empty():
 		return false
@@ -462,8 +589,17 @@ func _write_pending_meta() -> void:
 		file.close()
 
 
-func _write_downloaded_apk_meta() -> bool:
-	var file := FileAccess.open(DOWNLOADED_APK_META, FileAccess.WRITE)
+func _read_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	return parsed
+
+
+func _write_downloaded_package_meta(meta_path: String) -> bool:
+	var file := FileAccess.open(meta_path, FileAccess.WRITE)
 	if file == null:
 		return false
 	file.store_string(JSON.stringify(download_manifest))
