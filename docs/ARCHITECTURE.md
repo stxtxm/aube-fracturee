@@ -73,7 +73,8 @@ d'**hôte** au lecteur de scripts. Cet hôte expose `world`, `dialogue`, `start_
 - `battle_screen.gd` : l'affichage et le ressenti. Anneau de timing qui se referme (toucher
   n'importe où compte comme A), chiffres de dégâts, hit-stop, secousses, barre de PV « fantôme »,
   pastilles d'Élan, aura de boss, bulles de tutoriel, écran de résultats animé (XP, or, butin,
-  niveaux, techniques apprises).
+  niveaux, techniques apprises). Les sprites s'écrasent ou s'étirent aux impacts et leurs ombres
+  au sol suivent les sauts ; un seul écrasement à la fois par sprite, interrompu au redimensionnement.
 
 ## Entrées et commandes tactiles
 

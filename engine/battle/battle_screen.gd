@@ -58,6 +58,12 @@ var _hint_label: Label
 
 var _hero_home := Vector2.ZERO
 var _foe_home := Vector2.ZERO
+var _hero_scale0 := Vector2.ONE
+var _foe_scale0 := Vector2.ONE
+var _hero_shadow_scale0 := Vector2.ONE
+var _foe_shadow_scale0 := Vector2.ONE
+var _squash_tweens: Dictionary = {}
+var _unit := 1.0
 var _hero_pose := "idle"
 var _foe_frame := -1
 var _time := 0.0
@@ -297,18 +303,27 @@ func _layout() -> void:
 	var top := maxf(16.0, insets.y)
 	var right := maxf(16.0, insets.z)
 	var bottom := maxf(16.0, insets.w)
-	var compact := size.x < 800.0 or size.y < 500.0
+	var compact := size.x < size.y or size.x < 800.0 or size.y < 500.0
 	var available_width := maxf(size.x - left - right, 220.0)
 	var unit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.72, 1.15)
+	# Un redimensionnement pendant un écrasement laisserait une échelle de base périmée.
+	_kill_squash(_hero)
+	_kill_squash(_foe)
 	_foe_home = Vector2(size.x * (0.32 if compact else 0.3), size.y * (0.5 if compact else 0.62))
 	_hero_home = Vector2(size.x * (0.7 if compact else 0.73), size.y * (0.54 if compact else 0.66))
 	_foe.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) * unit
 	_hero.scale = Vector2.ONE * 3.0 * unit
+	_foe_scale0 = _foe.scale
+	_hero_scale0 = _hero.scale
+	_unit = unit
 	_foe.position = _foe_home
 	_hero.position = _hero_home
 	_foe_shadow.position = _foe_home + Vector2(0, -4)
 	_hero_shadow.position = _hero_home + Vector2(0, -6)
 	_foe_shadow.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) / 3.0 * unit
+	_hero_shadow.scale = Vector2.ONE * unit
+	_foe_shadow_scale0 = _foe_shadow.scale
+	_hero_shadow_scale0 = _hero_shadow.scale
 	_vfx.scale = Vector2.ONE * 3.2 * unit
 	if _aura != null:
 		_aura.position = _foe_home + Vector2(0, -90 * unit)
@@ -327,7 +342,7 @@ func _layout() -> void:
 		UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-available_width * 0.46, size.y * 0.3, available_width * 0.46, size.y * 0.42))
 	else:
 		var menu_width := minf(310.0, available_width * 0.38)
-		var menu_height := maxf(size.y - top - bottom - 200.0, 220.0)
+		var menu_height := minf(maxf(size.y - top - bottom - 200.0, 220.0), 600.0)
 		UI.place(_menu_panel, Rect2(0, 1, 0, 1), Rect2(left, -bottom - menu_height, left + menu_width, -bottom))
 		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left + menu_width + 16, -bottom - 110, -right, -bottom))
 		UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-360, 92, 360, 170))
@@ -393,6 +408,8 @@ func _intro() -> void:
 	_hero_pose = "dash"
 	await tween.finished
 	_hero_pose = "idle"
+	_squash(_foe, _foe_scale0, 0.2)
+	_squash(_hero, _hero_scale0, 0.15)
 	_shake_screen(6.0 if model.foe["boss"] else 3.0)
 	if model.foe["boss"]:
 		Audio.play_sfx("boss_roar")
@@ -428,6 +445,7 @@ func _hero_phase() -> String:
 		"guard":
 			var guard: Dictionary = model.guard()
 			_hero_pose = "hurt"
+			_squash(_hero, _hero_scale0, 0.12)
 			Audio.play_sfx("guard")
 			_popup(_hero_home + Vector2(0, -170), "Garde  +%d Élan" % guard["ap_gain"], UI.XP, 24)
 			_refresh_panels()
@@ -487,13 +505,17 @@ func _foe_move(move: Dictionary, charged: bool) -> void:
 		_hints_shown["block"] = true
 		await _show_hint("L'ennemi attaque ! Appuie sur %s juste avant l'impact pour parer." % _press_word())
 	var hits := int(move.get("hits", 1))
+	_squash(_foe, _foe_scale0, -0.1, 0.35)
 	for i in hits:
 		_foe_frame = 2
 		var lunge_to := _hero_home + Vector2(-140, 0)
+		var apex := _foe_home + Vector2(-85, -52 * _unit)
 		var lead := 0.7 if i == 0 else 0.5
 		var tween := create_tween()
-		tween.tween_property(_foe, "position", _foe_home + Vector2(-26, 0), lead * 0.45).set_trans(Tween.TRANS_SINE)
-		tween.tween_property(_foe, "position", lunge_to, lead * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(_foe, "position", _foe_home + Vector2(-26, 0), lead * 0.4).set_trans(Tween.TRANS_SINE)
+		tween.tween_property(_foe, "position", apex, lead * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(_foe, "position", lunge_to, lead * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_squash(_foe, _foe_scale0, -0.08, 0.3)
 		var started := Time.get_ticks_msec()
 		var timing := await _timing(_hero_home + Vector2(0, -80), lead, true)
 		var wait_ms := int(lead * 1000.0) - (Time.get_ticks_msec() - started)
@@ -531,6 +553,7 @@ func _impact_on_hero(hit: Dictionary, charged: bool) -> void:
 		Audio.play_sfx("hit_crit" if charged else "hit")
 		Controls.vibrate("heavy" if charged else "medium")
 		_hero_pose = "hurt"
+		_squash(_hero, _hero_scale0, 0.24 if block == "miss" else 0.15)
 		_play_vfx(at, "claw")
 		_flash_sprite(_hero, Color(2.2, 0.8, 0.8))
 		Screen.hit_stop(0.08 if charged else 0.05)
@@ -554,10 +577,15 @@ func _hero_strike(kind: String, skill_id: String) -> Dictionary:
 	var skill: Dictionary = model.skills.get(skill_id, {})
 	var timed := kind == "attack" or bool(skill.get("timed", false))
 	_hero_pose = "dash"
+	var strike_from := _hero.position
+	var strike_to := _foe_home + Vector2(170, 0)
+	var dash_mid := strike_from.lerp(strike_to, 0.5) + Vector2(0, -54 * _unit)
 	var dash := create_tween()
-	dash.tween_property(_hero, "position", _foe_home + Vector2(170, 0), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	dash.tween_property(_hero, "position", dash_mid, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	dash.tween_property(_hero, "position", strike_to, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await dash.finished
 	_hero_pose = "windup"
+	_squash(_hero, _hero_scale0, -0.12, 0.32)
 	Audio.play_sfx("swing", 0.85)
 	var timing := "good"
 	if timed:
@@ -573,7 +601,9 @@ func _hero_strike(kind: String, skill_id: String) -> Dictionary:
 	await _wait(0.32)
 	_hero_pose = "dash"
 	var back := create_tween()
-	back.tween_property(_hero, "position", _hero_home, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var mid := strike_to.lerp(_hero_home, 0.55) + Vector2(0, -34 * _unit)
+	back.tween_property(_hero, "position", mid, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	back.tween_property(_hero, "position", _hero_home, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await back.finished
 	_hero_pose = "idle"
 	_refresh_panels()
@@ -586,6 +616,7 @@ func _strike_feedback(hit: Dictionary, vfx: String) -> void:
 	var timing := str(hit.get("timing", "good"))
 	var big := timing == "perfect" or bool(hit.get("crit", false))
 	_play_vfx(at, vfx)
+	_squash(_foe, _foe_scale0, 0.2 if big else 0.13)
 	_flash_sprite(_foe, Color(3, 3, 3), 0.16)
 	_foe_frame = 3
 	Audio.play_sfx("hit_crit" if big else "hit", randf_range(0.95, 1.05))
@@ -685,6 +716,7 @@ func _outro() -> void:
 
 func _victory() -> void:
 	_foe_frame = 3
+	_kill_squash(_foe)
 	Audio.play_sfx("enemy_die")
 	Controls.vibrate("heavy")
 	_spark(_foe_home + Vector2(0, -_foe_height() * 0.5), Color(str(model.enemy.get("aura", "#ffe6a3"))))
@@ -699,6 +731,7 @@ func _victory() -> void:
 	fade.tween_property(_foe, "modulate", Color(2, 2, 2, 0), 0.6)
 	fade.tween_property(_foe, "scale:y", _foe.scale.y * 1.3, 0.6)
 	fade.tween_property(_foe, "scale:x", _foe.scale.x * 0.4, 0.6)
+	fade.tween_property(_foe_shadow, "modulate:a", 0.0, 0.6)
 	if _aura != null:
 		_aura.emitting = false
 	await fade.finished
@@ -948,6 +981,9 @@ func _process(delta: float) -> void:
 	_foe.frame = clampi(_foe_frame, 0, foe_frames - 1) if _foe_frame >= 0 else (0 if int(_time * 2.4) % 2 == 0 else 1)
 	if _foe_frame < 0 and result.is_empty():
 		_foe.offset.y = -_foe.texture.get_height() * 0.5 + sin(_time * 3.0) * 1.5
+	_hero.offset.y = -HERO_TEX.get_height() * 0.5 + (sin(_time * 2.2 + 1.3) * 1.2 if _hero_pose == "idle" and result.is_empty() else 0.0)
+	_update_shadow(_foe_shadow, _foe, _foe_home, _foe_shadow_scale0)
+	_update_shadow(_hero_shadow, _hero, _hero_home, _hero_shadow_scale0)
 	_ring.queue_redraw()
 	if _shake > 0.1:
 		_shake_root.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
@@ -963,6 +999,37 @@ func _shake_screen(power: float) -> void:
 func _flash_sprite(sprite: Sprite2D, color: Color, time: float = 0.25) -> void:
 	sprite.modulate = color
 	create_tween().tween_property(sprite, "modulate", Color.WHITE, time)
+
+
+## Écrasement au sol (amount > 0) ou étirement (amount < 0), puis retour à l'échelle de base.
+## Un seul écrasement à la fois par sprite : le précédent est interrompu.
+func _squash(sprite: Sprite2D, base: Vector2, amount: float, time: float = 0.24) -> void:
+	_kill_squash(sprite)
+	var a := absf(amount)
+	var first := Vector2(base.x * (1.0 + a * 0.5), base.y * (1.0 - a)) if amount > 0.0 else Vector2(base.x * (1.0 - a * 0.4), base.y * (1.0 + a * 0.7))
+	var tween := create_tween()
+	_squash_tweens[sprite] = tween
+	tween.tween_property(sprite, "scale", first, time * 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(sprite, "scale", base, time * 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.finished.connect(func() -> void:
+		if _squash_tweens.get(sprite) == tween:
+			_squash_tweens.erase(sprite)
+	)
+
+
+func _kill_squash(sprite: Sprite2D) -> void:
+	var tween: Tween = _squash_tweens.get(sprite)
+	if tween != null and tween.is_valid():
+		tween.kill()
+	_squash_tweens.erase(sprite)
+
+
+## Garde l'ombre collée au sol : suit le sprite en x, reste à la hauteur d'accueil,
+## et rétrécit quand le personnage est en l'air.
+func _update_shadow(shadow: Polygon2D, sprite: Sprite2D, home: Vector2, base_scale: Vector2) -> void:
+	var lift := maxf(home.y - sprite.position.y, 0.0)
+	shadow.position = Vector2(sprite.position.x, home.y - 5.0)
+	shadow.scale = base_scale * (1.0 - 0.45 * clampf(lift / 160.0, 0.0, 1.0))
 
 
 func _wobble(sprite: Sprite2D) -> void:
@@ -1052,4 +1119,5 @@ func _wait(seconds: float) -> void:
 
 
 func _foe_height() -> float:
-	return _foe.texture.get_height() * _foe.scale.y
+	# Échelle de base : un écrasement en cours ne doit pas déplacer les popups.
+	return _foe.texture.get_height() * _foe_scale0.y
