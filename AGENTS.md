@@ -14,6 +14,7 @@ des JSON dans `data/`. Le moteur dans `engine/` se contente de les jouer.
 | Importer après ajout d'assets | `./tools/godot --headless --path . --import` |
 | Régénérer les images | `python3 tools/generate_assets.py` |
 | Régénérer les sons (chiptune, déterministe) | `python3 tools/gen_audio.py [ids…]` |
+| Régénérer l'icône et les lanceurs (SVG + PNG) | `python3 tools/gen_icon.py` |
 | Construire le RPM Fedora | `docker run --rm --security-opt label=disable -v "$PWD:/work" -w /work fedora:44 bash packaging/rpm/build-rpm.sh` |
 
 `./test.sh` doit afficher `TESTS: PASS` avant tout commit. La CI exécute la même suite.
@@ -38,6 +39,7 @@ scripts/              boot + mises à jour in-app (APK/RPM), hors moteur
 packaging/rpm/        paquet Fedora : spec, desktop, AppStream, build-rpm.sh
 tests/                unit/ integration/ lib/ → docs/TESTING.md
 tools/                générateurs d'assets (Python), binaire Godot
+packaging/android/    icônes du lanceur Android (master + calques adaptatifs)
 ```
 
 ## Règles

@@ -9,3 +9,6 @@ __pycache__/
 build/
 .ci/
 debug.keystore
+
+# Icones de packaging/ : lues a l'export, jamais chargees comme ressources du jeu
+packaging/**/*.import

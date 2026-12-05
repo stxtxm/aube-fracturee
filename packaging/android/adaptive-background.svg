@@ -1,0 +1,55 @@
+<!-- Généré par tools/gen_icon.py — ne pas éditer à la main : modifier les calques du script puis relancer. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Aube Fracturée">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="36%" r="80%">
+      <stop offset="0" stop-color="#263d63"/>
+      <stop offset="0.46" stop-color="#111d34"/>
+      <stop offset="1" stop-color="#05080e"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd98a" stop-opacity="0.62"/>
+      <stop offset="0.5" stop-color="#f0b45a" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#f0b45a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="42%" cy="34%" r="68%">
+      <stop offset="0" stop-color="#fff9e8"/>
+      <stop offset="0.34" stop-color="#ffe7aa"/>
+      <stop offset="0.7" stop-color="#f3c46b"/>
+      <stop offset="1" stop-color="#bd7627"/>
+    </radialGradient>
+    <linearGradient id="rift" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ddfffb"/>
+      <stop offset="0.32" stop-color="#82f2e9"/>
+      <stop offset="0.72" stop-color="#25adb2"/>
+      <stop offset="1" stop-color="#084b59"/>
+    </linearGradient>
+    <linearGradient id="shard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eafffd"/>
+      <stop offset="0.38" stop-color="#84eee7"/>
+      <stop offset="0.74" stop-color="#2cb9b8"/>
+      <stop offset="1" stop-color="#0a626e"/>
+    </linearGradient>
+    <linearGradient id="shardDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#126f7a"/>
+      <stop offset="1" stop-color="#052b38"/>
+    </linearGradient>
+    <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <mask id="sunMask">
+      <rect width="512" height="512" fill="#ffffff"/>
+      <path d="M356 46 L322 138 L344 176 L300 252 L320 296 L278 370 L296 414 L250 478 L228 474 L214 412 L254 344 L236 300 L278 226 L258 188 L300 136 L334 44 Z" fill="#000000"/>
+    </mask>
+    <clipPath id="frame"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <g fill="#dce9ff">
+      <circle cx="78" cy="96" r="2.2" opacity="0.5"/>
+      <circle cx="424" cy="72" r="1.7" opacity="0.42"/>
+      <circle cx="112" cy="184" r="1.4" opacity="0.34"/>
+      <circle cx="398" cy="164" r="2" opacity="0.4"/>
+      <circle cx="62" cy="268" r="1.3" opacity="0.3"/>
+      <circle cx="454" cy="250" r="1.6" opacity="0.32"/>
+    </g>
+    <circle cx="256.0" cy="238" r="206" fill="url(#halo)"/>
+</svg>

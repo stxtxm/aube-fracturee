@@ -83,6 +83,19 @@ docker run --rm --security-opt label=disable \
   fedora:44 bash packaging/rpm/build-rpm.sh
 ```
 
+## Icône
+
+`icon.svg` (celle du projet Godot, du menu des applications et du RPM) et les icônes du
+lanceur Android sont générées depuis une seule source : `tools/gen_icon.py`. Les PNG sont
+versionnés, donc ni la CI ni l'export n'ont besoin d'un rendu SVG. Pour changer l'icône,
+modifier les calques du script puis régénérer (le rendu PNG demande `rsvg-convert`, donc on
+passe par le conteneur Fedora) :
+
+```bash
+docker run --rm --security-opt label=disable -v "$PWD:/work" -w /work \
+  fedora:44 python3 tools/gen_icon.py
+```
+
 ## CI
 
 Le workflow `.github/workflows/release.yml` construit, à chaque push et à chaque tag `vX.Y.Z` :
