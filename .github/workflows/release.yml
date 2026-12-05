@@ -94,23 +94,42 @@ jobs:
           echo "Version du jeu : $VERSION"
 
       - name: Injecter la version du build
+        id: inject
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, os, re, subprocess
+          import json, os, re, subprocess, urllib.request
           from datetime import datetime, timezone
 
-          build = int(os.environ["GITHUB_RUN_NUMBER"])
-          sha = os.environ["GITHUB_SHA"][:7]
-          message = subprocess.check_output(["git", "log", "-1", "--pretty=%s"], text=True).strip()
-          built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           preset = "export_presets.cfg"
           with open(preset, encoding="utf-8") as handle:
               text = handle.read()
-          match = re.search(r'(?m)^version/name="([^"+]+)"', text)
-          if match is None:
+          name_match = re.search(r'(?m)^version/name="([^"+]+)"', text)
+          if name_match is None:
               raise SystemExit("version/name introuvable")
-          game_version = match.group(1)
+          game_version = name_match.group(1)
+
+          # Le build doit rester monotone : il sert de versionCode Android (un APK
+          # plus ancien ne peut pas s'installer par-dessus) et de clé de comparaison
+          # dans version.json. Le compteur d'exécutions est propre à un workflow et
+          # repart de 1 si on le renomme : on le combine donc au plancher du preset
+          # et au build déjà publié.
+          code_match = re.search(r"(?m)^version/code=(\d+)$", text)
+          preset_build = int(code_match.group(1)) if code_match else 0
+          run_number = int(os.environ.get("GITHUB_RUN_NUMBER", "0") or 0)
+          published_build = 0
+          manifest_url = "https://github.com/%s/releases/latest/download/version.json" % os.environ["GITHUB_REPOSITORY"]
+          try:
+              with urllib.request.urlopen(manifest_url, timeout=20) as response:
+                  published_build = int(json.load(response).get("build", 0) or 0)
+          except Exception as error:
+              print("AVERT : version.json publié illisible (%s), plancher = preset" % error)
+          build = max(run_number, preset_build, published_build) + 1
+          print("build=%d (execution=%d, preset=%d, publié=%d)" % (build, run_number, preset_build, published_build))
+
+          sha = os.environ["GITHUB_SHA"][:7]
+          message = subprocess.check_output(["git", "log", "-1", "--pretty=%s"], text=True).strip()
+          built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           info = {"version": game_version, "build": build, "sha": sha, "built_at": built_at, "message": message}
           with open("build_info.json", "w", encoding="utf-8") as handle:
               json.dump(info, handle, ensure_ascii=False, indent=2)
@@ -121,6 +140,8 @@ jobs:
           with open(preset, "w", encoding="utf-8") as handle:
               handle.write(text)
           print(open("build_info.json", encoding="utf-8").read())
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"build={build}\n")
           PY
 
       - name: Importer le projet et lancer les tests
@@ -171,6 +192,7 @@ jobs:
       - name: Exporter le PCK et générer le manifeste
         env:
           GAME_VERSION: ${{ steps.game_version.outputs.name }}
+          GAME_BUILD: ${{ steps.inject.outputs.build }}
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
@@ -181,7 +203,7 @@ jobs:
           import hashlib, json, os, pathlib
 
           repo = os.environ.get("GITHUB_REPOSITORY", "stxtxm/aube-fracturee")
-          build_num = int(os.environ.get("GITHUB_RUN_NUMBER", "0"))
+          build_num = int(os.environ.get("GAME_BUILD", os.environ.get("GITHUB_RUN_NUMBER", "0")))
           sha = os.environ.get("GITHUB_SHA", "")[:7]
           game_version = os.environ.get("GAME_VERSION", "")
           ref_name = os.environ.get("REF_NAME", "")
@@ -231,6 +253,7 @@ jobs:
       - name: Vérifier l'APK (paquet, signature, compatibilité)
         env:
           GAME_VERSION: ${{ steps.game_version.outputs.name }}
+          GAME_BUILD: ${{ steps.inject.outputs.build }}
         run: |
           set -euo pipefail
           SDK_BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -257,8 +280,8 @@ jobs:
           fi
 
           grep -q "package: name='com.stxtxm.aubefracturee'" /tmp/badging.txt
-          grep -q "versionCode='${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
-          grep -q "versionName='${GAME_VERSION}+${GITHUB_RUN_NUMBER}'" /tmp/badging.txt
+          grep -q "versionCode='${GAME_BUILD}'" /tmp/badging.txt
+          grep -q "versionName='${GAME_VERSION}+${GAME_BUILD}'" /tmp/badging.txt
           grep -q "android.intent.category.LAUNCHER" /tmp/manifest.txt
           grep -q "native-code: 'arm64-v8a'" /tmp/badging.txt
           unzip -l build/aube-fracturee.apk | grep -q "build_info.json"
@@ -280,7 +303,7 @@ jobs:
           body: |
             # Aube Fracturée ${{ github.ref_name }}
 
-            Build ${{ github.run_number }} (${{ github.sha }})
+            Build ${{ steps.inject.outputs.build }} (${{ github.sha }})
 
             ## Installation
 
