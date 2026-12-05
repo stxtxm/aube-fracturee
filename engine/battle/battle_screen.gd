@@ -323,7 +323,7 @@ func _layout() -> void:
 	_portrait = size.y >= size.x
 	var compact := _portrait or size.x < 800.0 or size.y < 500.0
 	var available_width := maxf(size.x - left - right, 220.0)
-	var unit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.72, 1.15)
+	var unit := clampf(minf(size.x / 1280.0, size.y / 620.0), 0.72, 1.35)
 	if _portrait:
 		# En portrait, la largeur décide : les personnages doivent occuper la scène.
 		unit = clampf(size.x / 520.0, 1.0, 2.3)
@@ -334,8 +334,8 @@ func _layout() -> void:
 		_foe_home = Vector2(size.x * 0.29, size.y * 0.36)
 		_hero_home = Vector2(size.x * 0.71, size.y * 0.47)
 	else:
-		_foe_home = Vector2(size.x * 0.3, size.y * 0.6)
-		_hero_home = Vector2(size.x * 0.73, size.y * 0.64)
+		_foe_home = Vector2(size.x * 0.27, size.y * 0.56)
+		_hero_home = Vector2(size.x * 0.67, size.y * 0.63)
 	_foe.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) * unit
 	_hero.scale = Vector2.ONE * 3.0 * unit
 	_foe_scale0 = _foe.scale
@@ -352,21 +352,22 @@ func _layout() -> void:
 	_vfx.scale = Vector2.ONE * 3.2 * unit
 	if _aura != null:
 		_aura.position = _foe_home + Vector2(0, -70 * unit)
-	var foe_width := minf(560.0 if _portrait else 440.0, available_width)
-	var hero_width := minf(560.0 if _portrait else 400.0, available_width)
+	var foe_width := minf(560.0 if _portrait else 420.0, available_width)
+	var hero_width := minf(560.0 if _portrait else 420.0, available_width)
 	if _portrait:
 		# HUD en deux bandeaux fins en haut, pour laisser la scène libre.
 		UI.place(_foe_panel, Rect2(0.5, 0, 0.5, 0), Rect2(-foe_width * 0.5, top, foe_width * 0.5, top))
 		var foe_bottom := top + _foe_panel.get_combined_minimum_size().y + 8.0
 		UI.place(_hero_panel, Rect2(0.5, 0, 0.5, 0), Rect2(-hero_width * 0.5, foe_bottom, hero_width * 0.5, foe_bottom))
 	else:
+		# Paysage : une plaque par coin haut, la scène et le bas restent dégagés.
 		UI.place(_foe_panel, Rect2(0, 0, 0, 0), Rect2(left, top, left + foe_width, top))
-		UI.place(_hero_panel, Rect2(1, 1, 1, 1), Rect2(-right - hero_width, -bottom - 150, -right, -bottom))
-	# 5 commandes tiennent en ~320 px : au-delà on ne fait que masquer la scène.
-	var menu_height := minf(maxf(size.y - top - bottom - 200.0, 220.0), 340.0)
-	var menu_width := minf(310.0, available_width * 0.38)
+		UI.place(_hero_panel, Rect2(1, 0, 1, 0), Rect2(-right - hero_width, top, -right, top))
+	var menu_height := minf(maxf(size.y * 0.38, 200.0), 280.0)
+	var menu_width := minf(520.0, available_width * 0.5)
 	if _portrait:
 		menu_height = minf(250.0, size.y * 0.26)
+		menu_width = available_width
 		var strip := menu_height + 44.0
 		UI.place(_menu_panel, Rect2(0, 1, 1, 1), Rect2(left, -bottom - menu_height, -right, -bottom))
 		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left, -bottom - strip, -right, -bottom - menu_height - 4))
@@ -374,19 +375,18 @@ func _layout() -> void:
 		UI.place(_message, Rect2(0.5, 1, 0.5, 1), Rect2(-available_width * 0.48, -bottom - strip - message_height, available_width * 0.48, -bottom - strip))
 	else:
 		UI.place(_menu_panel, Rect2(0, 1, 0, 1), Rect2(left, -bottom - menu_height, left + menu_width, -bottom))
-		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left + menu_width + 16, -bottom - 110, -right, -bottom))
-		UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-360, 92, 360, 170))
-	_menu.columns = 2 if _portrait else 1
+		UI.place(_info, Rect2(0, 1, 0, 1), Rect2(left, -bottom - menu_height - 48, left + menu_width, -bottom - menu_height - 4))
+		UI.place(_message, Rect2(0, 1, 1, 1), Rect2(left + menu_width + 16, -bottom - 130, -right, -bottom - 16))
+	_menu.columns = 2 if available_width >= 640.0 else 1
 	if _portrait:
 		var hint_width := minf(660.0, available_width)
 		var hint_height := minf(220.0, size.y * 0.18)
 		UI.place(_hint, Rect2(0.5, 1, 0.5, 1), Rect2(-hint_width * 0.5, -bottom - menu_height - 44 - hint_height, hint_width * 0.5, -bottom - menu_height - 44))
 	else:
-		# Entre le menu (gauche) et le bandeau héros (droite), sans masquer la scène.
-		var hint_left := left + menu_width + 12.0
-		var hint_right := -right - hero_width - 12.0
-		if hint_right - hint_left >= 300.0:
-			UI.place(_hint, Rect2(0, 1, 1, 1), Rect2(hint_left, -bottom - 170, hint_right, -bottom - 10))
+		# À droite du menu, sous la scène : ne recouvre ni les personnages ni le HUD.
+		var hint_left := left + menu_width + 16.0
+		if size.x - right - hint_left >= 300.0:
+			UI.place(_hint, Rect2(0, 1, 1, 1), Rect2(hint_left, -bottom - 220, -right, -bottom - 16))
 		else:
 			UI.fit_center(_hint, Vector2(minf(660.0, available_width), minf(300.0, size.y * 0.5)), 16)
 	var small := 16 if _portrait else 18
@@ -895,7 +895,8 @@ func _show_items() -> void:
 
 
 func _add_command(text: String, icon: String, action: Dictionary, desc: String, disabled: bool) -> void:
-	var button := UI.button(text, Vector2(0 if _portrait else 310, 50), 18 if _portrait else 20)
+	var wide := _menu.columns > 1
+	var button := UI.button(text, Vector2(0 if wide else 310, 50), 18 if wide else 20)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.icon = Icons.texture(icon) if not icon.is_empty() else null

@@ -77,7 +77,9 @@ d'**hôte** au lecteur de scripts. Cet hôte expose `world`, `dialogue`, `start_
   au sol suivent les sauts ; un seul écrasement à la fois par sprite, interrompu au redimensionnement.
   Les pieds des personnages sont posés sur l'origine du sprite (calculés depuis les pixels opaques),
   donc l'ombre marque bien le sol. En portrait, le HUD tient en deux bandeaux fins en haut, la scène
-  garde le milieu de l'écran et le menu de commandes passe en deux colonnes en bas.
+  garde le milieu de l'écran et le menu de commandes passe en deux colonnes en bas. En paysage, une
+  plaque par coin haut, les commandes compactes en bas à gauche et les messages à droite : la scène
+  centrale reste entièrement dégagée.
 
 ## Entrées et commandes tactiles
 

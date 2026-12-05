@@ -102,3 +102,17 @@ func test_portrait_layout_keeps_stage_clear() -> void:
 	ok(battle._hero_panel.get_global_rect().end.y < hero_top, "le HUD héros ne masque pas le héros")
 	ok(battle._menu_panel.get_global_rect().position.y > battle._hero_home.y, "le menu reste sous la scène")
 	ok(battle._hint.get_global_rect().position.y > battle._hero_home.y, "l'aide reste sous la scène")
+
+
+func test_landscape_layout_keeps_stage_clear() -> void:
+	tree.root.size = Vector2i(1616, 720)
+	await tree.process_frame
+	var battle := _battle("perfect", func(_b) -> Dictionary: return {"type": "attack"})
+	await battle.start("gobelin", {"bg": "meadow", "seed": 6})
+	eq(battle._menu.columns, 2, "menu en deux colonnes en paysage")
+	var foe_top: float = battle._foe_home.y - battle._foe.texture.get_height() * battle._foe_scale0.y
+	ok(battle._foe_panel.get_global_rect().end.y < foe_top, "le HUD ennemi ne masque pas l'ennemi")
+	ok(battle._hero_panel.get_global_rect().end.y < foe_top, "le HUD héros reste au-dessus de la scène")
+	ok(battle._menu_panel.get_global_rect().position.y > battle._foe_home.y, "le menu reste sous l'ennemi")
+	ok(battle._message.get_global_rect().position.y > battle._hero_home.y, "le message reste sous le héros")
+	ok(battle._hint.get_global_rect().position.y > battle._hero_home.y, "l'aide reste sous le héros")
