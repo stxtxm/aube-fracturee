@@ -81,8 +81,8 @@ func _layout() -> void:
 	var right := size.x - inset.z
 	var bottom := size.y - inset.w
 	_buttons = {
-		"a": {"center": Vector2(right - 118, bottom - 150), "radius": 60.0, "action": "accept", "glyph": "A", "color": UI.GOLD},
-		"b": {"center": Vector2(right - 248, bottom - 84), "radius": 46.0, "action": "cancel", "glyph": "B", "color": Color("#8fb3ff")},
+		"a": {"center": Vector2(right - 118, bottom - 150), "radius": 60.0, "action": "accept", "glyph": "A", "color": UI.HOT},
+		"b": {"center": Vector2(right - 248, bottom - 84), "radius": 46.0, "action": "cancel", "glyph": "B", "color": UI.ACCENT},
 		"menu": {"center": Vector2(right - 46, inset.y + 46), "radius": 32.0, "action": "menu", "glyph": "≡", "color": UI.TEXT},
 	}
 	if _stick_index < 0:
@@ -239,7 +239,7 @@ func _process(delta: float) -> void:
 func _draw_pad() -> void:
 	if not active:
 		return
-	var font := ThemeDB.fallback_font
+	var font := UI.FONT_BOLD
 	# Joystick : base + anneau + manette.
 	var using := _stick_index >= 0
 	var alpha := 0.85 if using else 0.38
@@ -247,7 +247,7 @@ func _draw_pad() -> void:
 	_pad.draw_arc(_stick_origin, STICK_RADIUS, 0.0, TAU, 48, Color(1, 1, 1, 0.5 * alpha), 3.0, true)
 	if using and _stick_vector != Vector2.ZERO:
 		var angle := _stick_vector.angle()
-		_pad.draw_arc(_stick_origin, STICK_RADIUS, angle - 0.5, angle + 0.5, 16, Color(UI.GOLD, 0.9), 5.0, true)
+		_pad.draw_arc(_stick_origin, STICK_RADIUS, angle - 0.5, angle + 0.5, 16, Color(UI.ACCENT, 0.9), 5.0, true)
 	var knob := _stick_origin + (_stick_knob - _stick_origin).limit_length(STICK_RADIUS) if using else _stick_origin
 	_pad.draw_circle(knob, 34.0, Color(0.95, 0.92, 0.85, 0.55 * alpha + 0.15))
 	_pad.draw_arc(knob, 34.0, 0.0, TAU, 32, Color(1, 1, 1, 0.7 * alpha), 2.0, true)
@@ -273,4 +273,4 @@ func _draw_pad() -> void:
 			var caption_size := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_CENTER, -1, 17)
 			var at: Vector2 = data["center"] + Vector2(-caption_size.x * 0.5, radius * 0.62 if name == "a" else radius + 22.0)
 			_pad.draw_string_outline(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0, 0, 0, 0.75))
-			_pad.draw_string(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.GOLD_LIGHT if name == "a" else Color(1, 1, 1, 0.8))
+			_pad.draw_string(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.TEXT if name == "a" else Color(1, 1, 1, 0.8))

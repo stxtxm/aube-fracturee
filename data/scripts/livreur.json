@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Livreur", "text": "VITE a fermé. Je livre encore, remarque. Du pain, à des gens que je connais. J'arrive en retard, et ils m'offrent un café."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Livreur", "text": "Morvan ? L'appli dit que t'es décédé. Elle m'a déjà refilé tes courses."},
+    {"cmd": "say", "who": "Livreur", "text": "Quatre virgule neuf étoiles, et tu meurs un vendredi. T'as jamais eu le sens du timing."}
+  ]
+}

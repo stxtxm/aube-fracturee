@@ -25,110 +25,149 @@ CANVAS = 512
 CENTER = CANVAS / 2
 
 # Une icône adaptative Android ne montre que le cercle central (66/108 de la
-# largeur) : on agrandit l'œuvre autour du soleil et de l'éclat, la queue de la
-# faille étant volontairement coupée par le masque du lancement.
-ADAPTIVE_SCALE = 0.70
-ADAPTIVE_ANCHOR_Y = 264.0  # centre visuel de l'œuvre, ramené au centre du canvas
+# largeur) : on y ramène le soleil, la fissure et ses reflets, la pointe de la
+# fissure étant volontairement coupée par le masque du lancement. Ciel, mer, ville
+# et horizon débordent du canvas pour remplir le calque une fois l'œuvre réduite.
+ADAPTIVE_SCALE = 0.74
+ADAPTIVE_ANCHOR_Y = 252.0  # centre visuel de l'œuvre, ramené au centre du canvas
 
-SUN_X, SUN_Y, SUN_R = 256.0, 238.0, 132.0
-RIFT = (
-    "M356 46 L322 138 L344 176 L300 252 L320 296 L278 370 "
-    "L296 414 L250 478 L228 474 L214 412 L254 344 L236 300 "
-    "L278 226 L258 188 L300 136 L334 44 Z"
+SUN_X, SUN_Y, SUN_R = 256, 240, 164
+SUN_STOPS = ["0 #fff3cf", "0.25 #ffd06e", "0.55 #ff8436", "0.78 #ff4a6a", "1 #f0358f"]
+HORIZON = 352
+# Bandes du soleil synthwave (haut, bas) : les vides s'épaississent vers l'horizon.
+BANDS = [(SUN_Y - SUN_R, 222), (234, 260), (276, 298), (318, HORIZON + 20)]
+# Fissure de haut en bas : x, y, demi-largeur du vide entre les deux moitiés.
+CRACK = [
+    (322, 30, 1), (300, 90, 10), (320, 132, 15), (264, 196, 20),
+    (290, 232, 19), (230, 292, 16), (248, 318, 13), (220, HORIZON + 20, 11),
+]
+# Reflets sur l'eau : y, demi-largeur, épaisseur ; la fissure s'y reflète, écrasée.
+RIPPLES = [(370, 122, 11), (391, 104, 10), (411, 84, 9), (430, 62, 8), (447, 36, 7)]
+MIRROR = 0.3
+STARS = [(70, 92, 2.4), (136, 48, 1.8), (416, 74, 2.2), (456, 168, 1.8), (48, 196, 1.6), (384, 30, 1.5), (30, 290, 1.6)]
+# Port-Brumaire à contre-jour : x, largeur, hauteur des immeubles ; antennes et grue de quai.
+SKYLINE = [
+    (-110, 60, 40), (-52, 36, 66), (-18, 46, 34), (26, 30, 58), (54, 34, 38), (86, 22, 70), (106, 30, 28),
+    (376, 34, 32), (408, 26, 78), (432, 40, 44), (470, 28, 62), (496, 44, 36), (538, 34, 56), (570, 60, 30),
+]
+WINDOWS = [
+    (36, 308), (62, 328), (94, 300), (94, 314),
+    (386, 334), (417, 288), (417, 302), (424, 316), (446, 322), (479, 304),
+]
+MASTS = (
+    "M97 282 V264 M421 274 V250 M484 290 V276 "
+    "M146 352 L152 306 L158 352 M152 306 V292 L132 304 L190 288 M178 291 V316"
 )
-SHARD_OUTLINE = "M256 312 L302 392 L282 450 L256 488 L230 450 L210 392 Z"
-SPARKS = (
-    '<path d="M132 330 L144 356 L132 380 L120 356 Z"/>\n'
-    '      <path d="M392 300 L401 319 L392 338 L383 319 Z" opacity="0.7"/>'
+
+
+def each(template: str, rows: list) -> str:
+    """Une balise par ligne de table."""
+    return "\n".join("      " + template.format(*row) for row in rows)
+
+
+def edge(side: int, spread: float = 1.0) -> list[str]:
+    """Bord de la fissure (-1 gauche, 1 droite), de haut en bas."""
+    return [f"{x + side * spread * half:g} {y}" for x, y, half in CRACK]
+
+
+def polygon(points: list[str]) -> str:
+    return "M" + " L".join(points) + " Z"
+
+
+def gradient(name: str, axis: str, *stops: str) -> str:
+    """Dégradé linéaire : axe « x1 y1 x2 y2 », étapes « position couleur »."""
+    x1, y1, x2, y2 = axis.split()
+    return (
+        f'    <linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">\n'
+        + each('<stop offset="{}" stop-color="{}"/>', [stop.split() for stop in stops])
+        + "\n    </linearGradient>"
+    )
+
+
+def sun_path() -> str:
+    """Disque découpé en bandes horizontales."""
+    parts = []
+    for top, bottom in BANDS:
+        a, b = ((SUN_R**2 - (y - SUN_Y) ** 2) ** 0.5 for y in (top, bottom))
+        arc = f"A{SUN_R} {SUN_R} 0 0 1"
+        parts.append(
+            f"M{SUN_X - a:.1f} {top} L{SUN_X + a:.1f} {top} {arc} {SUN_X + b:.1f} {bottom} "
+            f"L{SUN_X - b:.1f} {bottom} {arc} {SUN_X - a:.1f} {top} Z"
+        )
+    return " ".join(parts)
+
+
+def sun(fill: str) -> str:
+    """Les deux moitiés du soleil, décalées de part et d'autre de la fissure."""
+    return f"""    <g clip-path="url(#sky)" fill="{fill}">
+      <g transform="translate(-5 9)"><path d="{sun_path()}" clip-path="url(#left)"/></g>
+      <g transform="translate(5 -9)"><path d="{sun_path()}" clip-path="url(#right)"/></g>
+    </g>"""
+
+
+WATER = each(
+    '<rect x="{}" y="{}" width="{}" height="{}" rx="{}"/>',
+    [(SUN_X - half, y, 2 * half, h, h / 2) for y, half, h in RIPPLES],
 )
+BOLT = polygon(edge(-1, 0.45) + edge(1, 0.45)[::-1])
+# Lumière de Rémanence : cœur blanc, frange cyan à gauche et magenta à droite.
+LIGHT = f"""      <path d="{BOLT}" fill="#25c9f0" transform="translate(-7 0)"/>
+      <path d="{BOLT}" fill="#f0358f" transform="translate(7 0)"/>
+      <path d="{BOLT}" fill="#ffffff"/>"""
 
 DEFS = f"""  <defs>
-    <radialGradient id="bg" cx="50%" cy="36%" r="80%">
-      <stop offset="0" stop-color="#263d63"/>
-      <stop offset="0.46" stop-color="#111d34"/>
-      <stop offset="1" stop-color="#05080e"/>
-    </radialGradient>
+{gradient("night", f"0 -60 0 {HORIZON}", "0 #0b0a1c", "0.45 #1b1b3d", "0.8 #3a1a68", "1 #7a1f70")}
+{gradient("sea", f"0 {HORIZON} 0 520", "0 #2b1552", "0.5 #14122e", "1 #0b0a1c")}
+{gradient("sun", f"0 {SUN_Y - SUN_R} 0 {HORIZON}", *SUN_STOPS)}
+{gradient("reflection", f"0 {HORIZON} 0 456", "0 #ff6a7c", "1 #8660ff")}
+{gradient("horizon", "-40 0 552 0", "0 #25c9f0", "0.3 #8ff0ff", "0.5 #ffffff", "0.7 #ff8cc0", "1 #f0358f")}
     <radialGradient id="halo" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#ffd98a" stop-opacity="0.62"/>
-      <stop offset="0.5" stop-color="#f0b45a" stop-opacity="0.2"/>
-      <stop offset="1" stop-color="#f0b45a" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ff5a8a" stop-opacity="0.55"/>
+      <stop offset="0.75" stop-color="#f0358f" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#8660ff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="sun" cx="42%" cy="34%" r="68%">
-      <stop offset="0" stop-color="#fff9e8"/>
-      <stop offset="0.34" stop-color="#ffe7aa"/>
-      <stop offset="0.7" stop-color="#f3c46b"/>
-      <stop offset="1" stop-color="#bd7627"/>
-    </radialGradient>
-    <linearGradient id="rift" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ddfffb"/>
-      <stop offset="0.32" stop-color="#82f2e9"/>
-      <stop offset="0.72" stop-color="#25adb2"/>
-      <stop offset="1" stop-color="#084b59"/>
-    </linearGradient>
-    <linearGradient id="shard" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eafffd"/>
-      <stop offset="0.38" stop-color="#84eee7"/>
-      <stop offset="0.74" stop-color="#2cb9b8"/>
-      <stop offset="1" stop-color="#0a626e"/>
-    </linearGradient>
-    <linearGradient id="shardDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#126f7a"/>
-      <stop offset="1" stop-color="#052b38"/>
-    </linearGradient>
-    <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
-      <feGaussianBlur stdDeviation="13"/>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-256" y="-256" width="1024" height="1024">
+      <feGaussianBlur stdDeviation="11"/>
     </filter>
-    <mask id="sunMask">
-      <rect width="{CANVAS}" height="{CANVAS}" fill="#ffffff"/>
-      <path d="{RIFT}" fill="#000000"/>
-    </mask>
+    <clipPath id="sky"><rect x="-256" y="-256" width="1024" height="{HORIZON + 256}"/></clipPath>
+    <clipPath id="left"><path d="{polygon(["-256 -256", *edge(-1), "-256 768"])}"/></clipPath>
+    <clipPath id="right"><path d="{polygon(["768 -256", *edge(1), "768 768"])}"/></clipPath>
+    <clipPath id="water">
+{WATER}
+    </clipPath>
     <clipPath id="frame"><rect width="{CANVAS}" height="{CANVAS}" rx="112"/></clipPath>
   </defs>"""
 
-# Fond : ciel nocturne, étoiles et halo — seule couche du arrière-plan adaptatif.
-BG = f"""    <rect width="{CANVAS}" height="{CANVAS}" fill="url(#bg)"/>
-    <g fill="#dce9ff">
-      <circle cx="78" cy="96" r="2.2" opacity="0.5"/>
-      <circle cx="424" cy="72" r="1.7" opacity="0.42"/>
-      <circle cx="112" cy="184" r="1.4" opacity="0.34"/>
-      <circle cx="398" cy="164" r="2" opacity="0.4"/>
-      <circle cx="62" cy="268" r="1.3" opacity="0.3"/>
-      <circle cx="454" cy="250" r="1.6" opacity="0.32"/>
+# Fond : ciel de nuit, halo, étoiles et mer — seul calque de l'arrière-plan adaptatif.
+BG = f"""    <rect x="-256" y="-256" width="1024" height="1024" fill="url(#night)"/>
+    <circle cx="{SUN_X}" cy="{SUN_Y}" r="290" fill="url(#halo)"/>
+    <g fill="#e4fdff" opacity="0.7">
+{each('<circle cx="{}" cy="{}" r="{}"/>', STARS)}
     </g>
-    <circle cx="{CENTER}" cy="238" r="206" fill="url(#halo)"/>"""
+    <rect x="-256" y="{HORIZON}" width="1024" height="700" fill="url(#sea)"/>"""
 
-# Premier plan : soleil fracturé, faille, éclat de cristal et étincelles.
-ART = f"""    <g stroke="#f3cd86" stroke-opacity="0.5" stroke-width="5" stroke-linecap="round">
-      <line x1="256" y1="54" x2="256" y2="94"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(30 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(60 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(90 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(120 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(150 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(180 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(210 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(240 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(270 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(300 256 238)"/>
-      <line x1="256" y1="54" x2="256" y2="94" transform="rotate(330 256 238)"/>
+# Premier plan : soleil fendu, fissure, ville, reflets et horizon.
+ART = f"""{sun("url(#sun)")}
+    <g clip-path="url(#sky)">
+      <path d="{BOLT}" fill="#8ff0ff" filter="url(#glow)" opacity="0.75"/>
+{LIGHT}
     </g>
-    <path d="{RIFT}" fill="url(#rift)" filter="url(#glow)" opacity="0.75"/>
-    <path d="{RIFT}" fill="url(#rift)"/>
-    <g mask="url(#sunMask)">
-      <circle cx="{SUN_X}" cy="{SUN_Y}" r="{SUN_R}" fill="url(#sun)"/>
-      <circle cx="{SUN_X}" cy="{SUN_Y}" r="131" fill="none" stroke="#ffe7b0" stroke-opacity="0.6" stroke-width="2.5"/>
+    <path d="{MASTS}" fill="none" stroke="#120f2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#120f2b">
+{each('<rect x="{}" y="{}" width="{}" height="{}"/>', [(x, HORIZON - h, w, h) for x, w, h in SKYLINE])}
     </g>
-    <path d="{SHARD_OUTLINE}" fill="#4fe0d8" filter="url(#glow)" opacity="0.6"/>
-    <g>
-      <path d="M256 312 L210 392 L230 450 L256 488 Z" fill="url(#shardDark)" opacity="0.92"/>
-      <path d="M256 312 L302 392 L282 450 L256 488 Z" fill="url(#shard)"/>
-      <path d="M256 312 L302 392 L256 408 L210 392 Z" fill="#c9fffb" opacity="0.7"/>
-      <path d="{SHARD_OUTLINE}" fill="none" stroke="#d8fffb" stroke-opacity="0.8" stroke-width="1.6"/>
-      <path d="M256 322 L256 478" stroke="#f2fffe" stroke-opacity="0.85" stroke-width="2.4"/>
-      <path d="M210 392 L256 408 L302 392" fill="none" stroke="#eafffd" stroke-opacity="0.4" stroke-width="1.4"/>
+    <g fill="#ffd583">
+{each('<rect x="{}" y="{}" width="6" height="5"/>', WINDOWS)}
     </g>
-    <g fill="#8ff4ec" opacity="0.7">
-      {SPARKS}
+    <g fill="url(#reflection)">
+{WATER}
+    </g>
+    <g clip-path="url(#water)"><g transform="translate(0 {HORIZON * (1 + MIRROR):g}) scale(1 -{MIRROR})">
+{LIGHT}
+    </g></g>
+    <g fill="url(#horizon)">
+      <rect x="-256" y="{HORIZON - 9}" width="1024" height="18" filter="url(#glow)"/>
+      <rect x="-256" y="{HORIZON - 4}" width="1024" height="8"/>
     </g>"""
 
 HEADER = (
@@ -137,66 +176,39 @@ HEADER = (
 )
 
 
-def svg(body: str, extra_defs: str = "") -> str:
-    defs = DEFS.replace("</defs>", extra_defs + "  </defs>") if extra_defs else DEFS
+def svg(body: str) -> str:
     return (
         f"{HEADER}\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {CANVAS} {CANVAS}\" "
         f'width="{CANVAS}" height="{CANVAS}" role="img" aria-label="Aube Fracturée">\n'
-        f"{defs}\n{body}\n</svg>\n"
+        f"{DEFS}\n{body}\n</svg>\n"
     )
 
 
 def master_svg() -> str:
-    """Icône complète : fond + œuvre dans un cartouche arrondi, liseré doré."""
+    """Icône complète : fond + œuvre dans un cartouche arrondi, liseré néon."""
     frame = (
-        '    <rect x="6" y="6" width="500" height="500" rx="106" fill="none" '
-        'stroke="#e8c477" stroke-opacity="0.2" stroke-width="3"/>'
+        '    <rect x="5" y="5" width="502" height="502" rx="107" fill="none" '
+        'stroke="url(#horizon)" stroke-opacity="0.45" stroke-width="4"/>'
     )
     return svg(f'  <g clip-path="url(#frame)">\n{BG}\n{ART}\n{frame}\n  </g>')
 
 
-def adaptive_transform() -> str:
+def adaptive_layer(body: str) -> str:
     shift_x = CENTER - ADAPTIVE_SCALE * CENTER
     shift_y = CENTER - ADAPTIVE_SCALE * ADAPTIVE_ANCHOR_Y
-    return f"translate({round(shift_x, 2)} {round(shift_y, 2)}) scale({ADAPTIVE_SCALE})"
-
-
-def adaptive_layer(body: str, scale: bool) -> str:
-    if not scale:
-        return svg(body)
-    return svg(f'  <g transform="{adaptive_transform()}">\n{body}\n  </g>')
+    return svg(f'  <g transform="translate({shift_x:.2f} {shift_y:.2f}) scale({ADAPTIVE_SCALE})">\n{body}\n  </g>')
 
 
 def monochrome_svg() -> str:
-    """Silhouette pour les lancements à thème : soleil évidé par la faille + éclat.
+    """Silhouette pour les lancements à thème : soleil évidé par la fissure, horizon, reflets.
 
-    Le lancement applique sa propre couleur de première plane, tout est donc blanc.
+    Le lancement applique sa propre couleur de premier plan, tout est donc blanc.
     """
-    mask = """
-    <mask id="monoMask">
-      <circle cx="256" cy="238" r="132" fill="#ffffff"/>
-      <path d="RIFT" fill="#000000"/>
-    </mask>""".replace("RIFT", RIFT)
-    body = f"""    <g fill="#ffffff">
-      <circle cx="{SUN_X}" cy="{SUN_Y}" r="{SUN_R}" mask="url(#monoMask)"/>
-      <path d="{SHARD_OUTLINE}"/>
-      {SPARKS.replace('opacity="0.7"', '')}
-      <g stroke="#ffffff" stroke-width="5" stroke-linecap="round" fill="none">
-        <path d="M256 54 L256 94"/>
-        <path d="M256 54 L256 94" transform="rotate(30 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(60 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(90 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(120 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(150 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(180 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(210 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(240 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(270 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(300 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(330 256 238)"/>
-      </g>
-    </g>"""
-    return svg(body, extra_defs=mask)
+    return adaptive_layer(f"""{sun("#ffffff")}
+    <g fill="#ffffff">
+      <rect x="96" y="{HORIZON - 4}" width="320" height="8" rx="4"/>
+{WATER}
+    </g>""")
 
 
 def render_pngs() -> list[Path]:
@@ -235,8 +247,8 @@ def main() -> int:
     if not args.png_only:
         files = {
             ICON_SVG: master_svg(),
-            ANDROID_DIR / "adaptive-background.svg": adaptive_layer(BG, scale=False),
-            ANDROID_DIR / "adaptive-foreground.svg": adaptive_layer(ART, scale=True),
+            ANDROID_DIR / "adaptive-background.svg": adaptive_layer(BG),
+            ANDROID_DIR / "adaptive-foreground.svg": adaptive_layer(ART),
             ANDROID_DIR / "adaptive-monochrome.svg": monochrome_svg(),
         }
         for path, text in files.items():

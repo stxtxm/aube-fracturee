@@ -1,69 +1,67 @@
 <!-- Généré par tools/gen_icon.py — ne pas éditer à la main : modifier les calques du script puis relancer. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Aube Fracturée">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="36%" r="80%">
-      <stop offset="0" stop-color="#263d63"/>
-      <stop offset="0.46" stop-color="#111d34"/>
-      <stop offset="1" stop-color="#05080e"/>
-    </radialGradient>
+    <linearGradient id="night" gradientUnits="userSpaceOnUse" x1="0" y1="-60" x2="0" y2="352">
+      <stop offset="0" stop-color="#0b0a1c"/>
+      <stop offset="0.45" stop-color="#1b1b3d"/>
+      <stop offset="0.8" stop-color="#3a1a68"/>
+      <stop offset="1" stop-color="#7a1f70"/>
+    </linearGradient>
+    <linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="0" y1="352" x2="0" y2="520">
+      <stop offset="0" stop-color="#2b1552"/>
+      <stop offset="0.5" stop-color="#14122e"/>
+      <stop offset="1" stop-color="#0b0a1c"/>
+    </linearGradient>
+    <linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="76" x2="0" y2="352">
+      <stop offset="0" stop-color="#fff3cf"/>
+      <stop offset="0.25" stop-color="#ffd06e"/>
+      <stop offset="0.55" stop-color="#ff8436"/>
+      <stop offset="0.78" stop-color="#ff4a6a"/>
+      <stop offset="1" stop-color="#f0358f"/>
+    </linearGradient>
+    <linearGradient id="reflection" gradientUnits="userSpaceOnUse" x1="0" y1="352" x2="0" y2="456">
+      <stop offset="0" stop-color="#ff6a7c"/>
+      <stop offset="1" stop-color="#8660ff"/>
+    </linearGradient>
+    <linearGradient id="horizon" gradientUnits="userSpaceOnUse" x1="-40" y1="0" x2="552" y2="0">
+      <stop offset="0" stop-color="#25c9f0"/>
+      <stop offset="0.3" stop-color="#8ff0ff"/>
+      <stop offset="0.5" stop-color="#ffffff"/>
+      <stop offset="0.7" stop-color="#ff8cc0"/>
+      <stop offset="1" stop-color="#f0358f"/>
+    </linearGradient>
     <radialGradient id="halo" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#ffd98a" stop-opacity="0.62"/>
-      <stop offset="0.5" stop-color="#f0b45a" stop-opacity="0.2"/>
-      <stop offset="1" stop-color="#f0b45a" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ff5a8a" stop-opacity="0.55"/>
+      <stop offset="0.75" stop-color="#f0358f" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#8660ff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="sun" cx="42%" cy="34%" r="68%">
-      <stop offset="0" stop-color="#fff9e8"/>
-      <stop offset="0.34" stop-color="#ffe7aa"/>
-      <stop offset="0.7" stop-color="#f3c46b"/>
-      <stop offset="1" stop-color="#bd7627"/>
-    </radialGradient>
-    <linearGradient id="rift" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ddfffb"/>
-      <stop offset="0.32" stop-color="#82f2e9"/>
-      <stop offset="0.72" stop-color="#25adb2"/>
-      <stop offset="1" stop-color="#084b59"/>
-    </linearGradient>
-    <linearGradient id="shard" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eafffd"/>
-      <stop offset="0.38" stop-color="#84eee7"/>
-      <stop offset="0.74" stop-color="#2cb9b8"/>
-      <stop offset="1" stop-color="#0a626e"/>
-    </linearGradient>
-    <linearGradient id="shardDark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#126f7a"/>
-      <stop offset="1" stop-color="#052b38"/>
-    </linearGradient>
-    <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
-      <feGaussianBlur stdDeviation="13"/>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-256" y="-256" width="1024" height="1024">
+      <feGaussianBlur stdDeviation="11"/>
     </filter>
-    <mask id="sunMask">
-      <rect width="512" height="512" fill="#ffffff"/>
-      <path d="M356 46 L322 138 L344 176 L300 252 L320 296 L278 370 L296 414 L250 478 L228 474 L214 412 L254 344 L236 300 L278 226 L258 188 L300 136 L334 44 Z" fill="#000000"/>
-    </mask>
+    <clipPath id="sky"><rect x="-256" y="-256" width="1024" height="608"/></clipPath>
+    <clipPath id="left"><path d="M-256 -256 L321 30 L290 90 L305 132 L244 196 L271 232 L214 292 L235 318 L209 372 L-256 768 Z"/></clipPath>
+    <clipPath id="right"><path d="M768 -256 L323 30 L310 90 L335 132 L284 196 L309 232 L246 292 L261 318 L231 372 L768 768 Z"/></clipPath>
+    <clipPath id="water">
+      <rect x="134" y="370" width="244" height="11" rx="5.5"/>
+      <rect x="152" y="391" width="208" height="10" rx="5.0"/>
+      <rect x="172" y="411" width="168" height="9" rx="4.5"/>
+      <rect x="194" y="430" width="124" height="8" rx="4.0"/>
+      <rect x="220" y="447" width="72" height="7" rx="3.5"/>
+    </clipPath>
     <clipPath id="frame"><rect width="512" height="512" rx="112"/></clipPath>
-  
-    <mask id="monoMask">
-      <circle cx="256" cy="238" r="132" fill="#ffffff"/>
-      <path d="M356 46 L322 138 L344 176 L300 252 L320 296 L278 370 L296 414 L250 478 L228 474 L214 412 L254 344 L236 300 L278 226 L258 188 L300 136 L334 44 Z" fill="#000000"/>
-    </mask>  </defs>
-    <g fill="#ffffff">
-      <circle cx="256.0" cy="238.0" r="132.0" mask="url(#monoMask)"/>
-      <path d="M256 312 L302 392 L282 450 L256 488 L230 450 L210 392 Z"/>
-      <path d="M132 330 L144 356 L132 380 L120 356 Z"/>
-      <path d="M392 300 L401 319 L392 338 L383 319 Z" />
-      <g stroke="#ffffff" stroke-width="5" stroke-linecap="round" fill="none">
-        <path d="M256 54 L256 94"/>
-        <path d="M256 54 L256 94" transform="rotate(30 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(60 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(90 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(120 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(150 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(180 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(210 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(240 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(270 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(300 256 238)"/>
-        <path d="M256 54 L256 94" transform="rotate(330 256 238)"/>
-      </g>
+  </defs>
+  <g transform="translate(66.56 69.52) scale(0.74)">
+    <g clip-path="url(#sky)" fill="#ffffff">
+      <g transform="translate(-5 9)"><path d="M256.0 76 L256.0 76 A164 164 0 0 1 419.0 222 L93.0 222 A164 164 0 0 1 256.0 76 Z M92.1 234 L419.9 234 A164 164 0 0 1 418.8 260 L93.2 260 A164 164 0 0 1 92.1 234 Z M96.0 276 L416.0 276 A164 164 0 0 1 409.4 298 L102.6 298 A164 164 0 0 1 96.0 276 Z M111.7 318 L400.3 318 A164 164 0 0 1 353.3 372 L158.7 372 A164 164 0 0 1 111.7 318 Z" clip-path="url(#left)"/></g>
+      <g transform="translate(5 -9)"><path d="M256.0 76 L256.0 76 A164 164 0 0 1 419.0 222 L93.0 222 A164 164 0 0 1 256.0 76 Z M92.1 234 L419.9 234 A164 164 0 0 1 418.8 260 L93.2 260 A164 164 0 0 1 92.1 234 Z M96.0 276 L416.0 276 A164 164 0 0 1 409.4 298 L102.6 298 A164 164 0 0 1 96.0 276 Z M111.7 318 L400.3 318 A164 164 0 0 1 353.3 372 L158.7 372 A164 164 0 0 1 111.7 318 Z" clip-path="url(#right)"/></g>
     </g>
+    <g fill="#ffffff">
+      <rect x="96" y="348" width="320" height="8" rx="4"/>
+      <rect x="134" y="370" width="244" height="11" rx="5.5"/>
+      <rect x="152" y="391" width="208" height="10" rx="5.0"/>
+      <rect x="172" y="411" width="168" height="9" rx="4.5"/>
+      <rect x="194" y="430" width="124" height="8" rx="4.0"/>
+      <rect x="220" y="447" width="72" height="7" rx="3.5"/>
+    </g>
+  </g>
 </svg>

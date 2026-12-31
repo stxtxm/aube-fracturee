@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "fin_rallumer", "then": [{"cmd": "say", "who": "Passante", "text": "Il dessine en plein jour, maintenant. Il a mis du jaune partout. Il a fallu racheter du jaune."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Passante", "text": "Ce matin, on s'est réveillés tous les deux en même temps. On ne savait pas quoi faire. On a pris le petit déjeuner."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Passante", "text": "J'ai pris la formule à deux heures. Le matin pour le petit, le soir pour moi. On se croise."}
+  ]
+}

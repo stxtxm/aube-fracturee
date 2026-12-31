@@ -1,0 +1,10 @@
+{
+  "commands": [
+    {"cmd": "say", "text": "Un vieux terminal posé sur un lutrin. Quelqu'un y a recopié un cantique, à la main."},
+    {"cmd": "say", "text": "« D'abord la Voix : au commencement, on appelle. »"},
+    {"cmd": "say", "text": "« Puis la Mémoire : en chemin, on se retourne. »"},
+    {"cmd": "say", "text": "« Le Cœur en dernier : il veille quand tout le reste dort. »"},
+    {"cmd": "say", "text": "Dans les chapelles, trois cierges : VOX à l'est, en bas. MEMORIA à l'ouest, en haut. COR à l'est, en haut.", "if": "!cierges_ok"},
+    {"cmd": "set_flag", "flag": "cantique_lu"}
+  ]
+}

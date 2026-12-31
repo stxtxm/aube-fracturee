@@ -1,0 +1,18 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "dossier_lu", "then": [{"cmd": "say", "text": "« Décès : 6 h 12. Arrêt cardiaque : 6 h 16. » Quatre minutes, en police Arial."}, {"cmd": "end"}]},
+    {"cmd": "say", "text": "Armoire M. Moreau. Morin. Morvan."},
+    {"cmd": "say", "text": "« MORVAN Inès, 24 ans. Fibrose du Voile, stade 4. Formule Accompagnement : offerte. »"},
+    {"cmd": "say", "text": "« Acte de décès : 6 h 12, Dr S. Benali. Arrêt cardiaque constaté : 6 h 16. »"},
+    {"cmd": "emote", "actor": "player", "icon": "exclaim"},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Quatre minutes."},
+    {"cmd": "say", "text": "« Prélèvement d'empreinte. Début : 6 h 12. Fin : 6 h 16. Empreinte n° 1. Résultat : viable. »"},
+    {"cmd": "say", "text": "Agrafé derrière, le contrat de soins. Soixante-deux pages. À la dernière, ta signature."},
+    {"cmd": "say", "text": "« Clause 14. Le signataire cède à HELIA l'empreinte mémorielle du patient, pour tout usage, à perpétuité. »"},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "J'avais une course à finir. J'ai signé debout, dans le couloir."},
+    {"cmd": "say", "text": "En marge, au crayon, une écriture ronde : « Tu as signé sans lire. Ce n'est pas grave. Personne ne lit. »"},
+    {"cmd": "wait", "time": 0.6},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "L'Unité des Adieux. Au nord, derrière la porte à code."},
+    {"cmd": "set_flag", "flag": "dossier_lu"}
+  ]
+}

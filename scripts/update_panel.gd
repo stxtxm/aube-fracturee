@@ -31,6 +31,7 @@ var toast_timer: Timer
 var state := "idle"
 var manifest: Dictionary = {}
 var _toast_tween: Tween = null
+var _focus_before: Control
 
 
 func _ready() -> void:
@@ -47,16 +48,32 @@ func is_open() -> bool:
 	return overlay != null and overlay.visible
 
 
+## Au clavier et à la manette, le panneau prend la sélection, puis la rend en se fermant.
+func _on_visibility_changed() -> void:
+	if overlay.visible:
+		_focus_before = get_viewport().gui_get_focus_owner()
+		close_button.grab_focus.call_deferred()
+	elif is_instance_valid(_focus_before) and _focus_before.is_visible_in_tree():
+		_focus_before.grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if is_open() and (event.is_action_pressed("cancel") or event.is_action_pressed("menu")):
+		get_viewport().set_input_as_handled()
+		close_panel()
+
+
 func blocks_gameplay() -> bool:
 	return is_open()
 
 
 func _build_overlay() -> void:
 	overlay = ColorRect.new()
-	overlay.color = Color(0.012, 0.016, 0.03, 0.84)
+	overlay.color = Color(UI.NIGHT, 0.86)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.visible = false
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.visibility_changed.connect(_on_visibility_changed)
 	add_child(overlay)
 
 	_center = CenterContainer.new()
@@ -73,10 +90,10 @@ func _build_overlay() -> void:
 	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_child(_column)
 
-	eyebrow = _label("MISE À JOUR", 12, Color(0.94, 0.78, 0.37))
+	eyebrow = _label("MISE À JOUR", 14, UI.ACCENT)
 	_column.add_child(eyebrow)
 
-	title = _label("RECHERCHE…", 26, UI.GOLD_LIGHT)
+	title = _label("RECHERCHE…", 24, UI.TEXT)
 	_column.add_child(title)
 
 	info_label = _label("", 14, UI.TEXT_DIM)
@@ -97,10 +114,10 @@ func _build_overlay() -> void:
 	progress.custom_minimum_size = Vector2(0, 12)
 	progress.visible = false
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.1, 0.13, 0.22)
+	bg.bg_color = UI.BORDER_SOFT
 	bg.set_corner_radius_all(4)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.94, 0.78, 0.37)
+	fill.bg_color = UI.ACCENT
 	fill.set_corner_radius_all(4)
 	progress.add_theme_stylebox_override("background", bg)
 	progress.add_theme_stylebox_override("fill", fill)

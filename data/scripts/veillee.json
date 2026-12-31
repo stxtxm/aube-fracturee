@@ -1,0 +1,26 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "veillee", "then": [{"cmd": "say", "who": "orso", "text": "La Tour est au nord de la place. Prends ton temps, petit. Enfin… jusqu'à six heures douze."}, {"cmd": "end"}]},
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "say", "who": "orso", "expr": "happy", "text": "Te voilà. Assieds-toi, il reste du café et de la mauvaise humeur."},
+    {"cmd": "say", "who": "mira", "expr": "worried", "text": "Demain, 6 h 12 : lancement de ZÉNITH. Midi perpétuel. Plus de nuit, plus d'heure, plus d'option Silence."},
+    {"cmd": "say", "who": "lou", "expr": "worried", "text": "Et plus d'Inès. Ils l'écrasent à la mise à jour."},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "C'est pour ça qu'elle a passé commande. Il lui restait une semaine."},
+    {"cmd": "say", "who": "sahar", "text": "Clause 61. « Le signataire peut résilier en personne, au siège, muni de l'original. » Personne n'a jamais eu l'original."},
+    {"cmd": "say", "who": "kael", "text": "La Voix, la Mémoire, le Cœur. Moi, je l'ai."},
+    {"cmd": "say", "who": "lou", "expr": "happy", "text": "Donc on attaque une multinationale avec un formulaire."},
+    {"cmd": "say", "who": "orso", "expr": "happy", "text": "J'ai connu des grèves moins bien préparées."},
+    {"cmd": "wait", "time": 0.4},
+    {"cmd": "say", "who": "orso", "expr": "worried", "text": "Ma montre. Elle ne s'est jamais arrêtée. Tu me la rapportes. C'est un ordre, pas un cadeau."},
+    {"cmd": "give_item", "item": "montre"},
+    {"cmd": "say", "who": "mira", "text": "Je l'avais dessinée pour éclairer un bloc opératoire. Personne ne voulait d'une lampe aussi forte. Lance d'aube."},
+    {"cmd": "give_item", "item": "lance"},
+    {"cmd": "say", "who": "sahar", "text": "Trois nano-soins. Je ne veux pas les revoir."},
+    {"cmd": "give_item", "item": "nano", "count": 3},
+    {"cmd": "say", "who": "lou", "expr": "happy", "text": "Et moi, je t'ouvre la grille du nord. Vas-y, clique. — Voilà. C'est fait, en vrai. Je voulais juste que tu te sentes utile."},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "set_flag", "flag": "veillee"},
+    {"cmd": "letterbox", "on": false},
+    {"cmd": "save"}
+  ]
+}

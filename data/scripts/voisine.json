@@ -1,0 +1,8 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Voisine", "text": "La petite a demandé ce que c'était, le jaune, là-haut. Je lui ai dit : c'est à toi."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "saisie_empechee", "then": [{"cmd": "say", "who": "Voisine", "text": "Il chauffe. La petite dort contre. Vous, vous pouvez passer quand vous voulez."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "saisie_faite", "then": [{"cmd": "say", "who": "Voisine", "text": "Elle a remis son manteau, la petite. Elle dit que c'est comme le camping."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Voisine", "text": "Ils ont dit qu'ils passeraient « dans la journée ». Il n'y a plus de journées. Alors on attend."}
+  ]
+}

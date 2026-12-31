@@ -1,6 +1,8 @@
 # AGENTS.md — Aube Fracturée
 
-JRPG mobile court (≈ 45 min), Godot **4.7** / GDScript, rendu *Compatibilité*, cible Android et Fedora (paquet RPM).
+JRPG cyberpunk vu du dessus (≈ 1 h pour l'histoire, ≈ 1 h 30 avec les quêtes annexes), Godot **4.7** / GDScript,
+rendu *Compatibilité*, cible Android et Fedora (paquet RPM). Port-Brumaire, neuf ans sans soleil : une
+entreprise vend l'aube par abonnement, et Kael, livreur, cherche ce qu'il reste de sa sœur Inès.
 Le jeu est **piloté par les données** : carte, histoire, PNJ, ennemis, objets et boutique sont
 des JSON dans `data/`. Le moteur dans `engine/` se contente de les jouer.
 
@@ -13,19 +15,20 @@ des JSON dans `data/`. Le moteur dans `engine/` se contente de les jouer.
 | Lancer le jeu | `./tools/godot --path .` |
 | Importer après ajout d'assets | `./tools/godot --headless --path . --import` |
 | Régénérer les images | `python3 tools/generate_assets.py` |
-| Régénérer les sons (chiptune, déterministe) | `python3 tools/gen_audio.py [ids…]` |
+| Régénérer les sons (synthwave, déterministe) | `python3 tools/gen_audio.py [ids…]` |
 | Régénérer l'icône et les lanceurs (SVG + PNG) | `python3 tools/gen_icon.py` |
 | Construire le RPM Fedora | `docker run --rm --security-opt label=disable -v "$PWD:/work" -w /work fedora:44 bash packaging/rpm/build-rpm.sh` |
 
 `./test.sh` doit afficher `TESTS: PASS` avant tout commit. La CI exécute la même suite.
+Les générateurs demandent `pip install pillow numpy soundfile` ; leurs images et leurs sons sont versionnés.
 
 ## Carte du dépôt
 
 ```
 data/                 contenu du jeu (JSON) → docs/CONTENT.md
-  game.json           héros, combat, objectifs, départ, interlocuteurs
+  game.json           héros, combat, quêtes, départ, ciel, interlocuteurs
   items.json skills.json enemies.json shops.json
-  maps/<id>.json      cartes (tuiles, zones, entités)
+  maps/<id>.json      un quartier par carte (tuiles, zones, entités, passages)
   scripts/<id>.json   scripts de mise en scène → docs/SCRIPTING.md
 engine/               moteur → docs/ARCHITECTURE.md
   autoload/           singletons : Settings Content Game Controls Audio Screen
@@ -70,15 +73,18 @@ packaging/android/    icônes du lanceur Android (master + calques adaptatifs)
 
 ## Recettes rapides
 
-- **Nouveau PNJ qui parle** : une entité `npc` dans `data/maps/island.json` avec
+- **Nouveau PNJ qui parle** : une entité `npc` dans `data/maps/<quartier>.json` avec
   `"interact": "<script>"`, plus `data/scripts/<script>.json`. Ajoute un interlocuteur dans
   `game.json › speakers` pour avoir nom, portrait et voix.
-- **Nouvel ennemi** : une entrée dans `enemies.json` (sprite 4 images 128×128), puis ajoute-le à
+- **Nouvel ennemi** : une entrée dans `enemies.json` (bande de 4 images : 80×80, 128×128 pour un boss), puis ajoute-le à
   la table `encounters` d'une zone ou lance-le avec la commande `battle`.
 - **Nouvel objet ou nouvel équipement** : `items.json`, puis `shops.json` pour le vendre (avec un
   `if` pour le débloquer plus tard).
-- **Nouvelle étape d'histoire** : un drapeau posé par un script (`set_flag`), un objectif dans
-  `game.json › objectives`, et des entités dont la présence dépend de `if`.
+- **Nouvelle étape d'histoire** : un drapeau posé par un script (`set_flag`), une étape dans
+  `game.json › quests` avec sa `target` (la flèche y mène, même dans un autre quartier), et des
+  entités dont la présence dépend de `if`. Puis `./test.sh --filter=game_flow`.
+- **Nouveau quartier** : `data/maps/<id>.json`, son `tileset` (tuiles, arbres, décor de combat dans
+  `tools/gen_tiles_art.py` et `tools/gen_battle_art.py`) et des passages `exit` dans les deux sens.
 - **Nouvelle commande de script** : déclare-la dans `ScriptSchema.COMMANDS`, implémente-la dans
   `ScriptRunner._exec()`, documente-la dans `docs/SCRIPTING.md`, puis teste-la dans
   `tests/integration/test_script_runner.gd`.

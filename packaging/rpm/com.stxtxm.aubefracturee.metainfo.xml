@@ -4,14 +4,19 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>LicenseRef-Proprietary</project_license>
   <name>Aube Fracturée</name>
-  <summary>Petite aventure vue du dessus</summary>
+  <summary>JRPG cyberpunk vu du dessus</summary>
   <developer id="com.stxtxm">
     <name>stxtxm</name>
   </developer>
   <description>
     <p>
-      Aube Fracturée est un court jeu de rôle en vue du dessus : exploration,
-      combats au tour par tour et une aventure d’environ 45 minutes.
+      Port-Brumaire n’a pas vu le soleil depuis neuf ans ; une entreprise vend l’aube par
+      abonnement. Kael, livreur, se réveille avec un colis qui parle avec la voix de sa sœur.
+    </p>
+    <p>
+      Aube Fracturée est un jeu de rôle en vue du dessus : sept lieux à explorer, des
+      combats au tour par tour où le bon moment compte, des armes laser, des quêtes annexes
+      et trois fins. Compter une heure pour l’histoire, une heure et demie pour tout voir.
     </p>
     <p>
       Le jeu est écrit en français et se joue au clavier, à la manette ou au toucher.
@@ -27,7 +32,9 @@
   </categories>
   <url type="homepage">https://github.com/stxtxm/aube-fracturee</url>
   <url type="bugtracker">https://github.com/stxtxm/aube-fracturee/issues</url>
-  <content_rating type="oars-1.1"/>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">moderate</content_attribute>
+  </content_rating>
   <releases>
     <release version="@VERSION@" date="@DATE@"/>
   </releases>

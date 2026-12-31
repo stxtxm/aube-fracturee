@@ -12,27 +12,38 @@ const KINDS := {
 	"npc": {"req": ["sprite"], "opt": ["facing", "wander", "portrait", "pitch"]},
 	# Étal : décor en deux couches (dos/devant) avec le marchand entre les deux.
 	"shop": {"req": ["shop", "keeper"], "opt": ["sprite"]},
-	# Stèle : soigne et propose de sauvegarder (comportement par défaut).
+	# Borne d'aube : soigne et propose de sauvegarder (comportement par défaut).
 	"stele": {"req": [], "opt": ["sprite"]},
-	# Coffre : s'ouvre une fois (drapeau "chest:<id>").
+	# Caisse : s'ouvre une fois (drapeau "chest:<id>").
 	"chest": {"req": [], "opt": ["item", "count", "gold", "sprite"]},
-	# Décor quelconque, éventuellement animé ou interactif.
-	"prop": {"req": ["sprite"], "opt": ["frames", "frame", "fps", "states", "glow", "light"]},
+	# Décor quelconque, éventuellement animé (loop = seules les premières images bouclent).
+	# Sans sprite : point d'intérêt invisible (porte, affiche, vue…).
+	"prop": {"req": [], "opt": ["sprite", "frames", "frame", "fps", "loop", "states", "glow", "light"]},
 	# Fissure gardée : décor animé spectaculaire, l'interaction lance son script.
 	"fracture": {"req": ["interact"], "opt": ["sprite", "frames", "fps", "glow", "light"]},
-	# Panneau : affiche un texte.
+	# Terminal d'information : affiche un texte.
 	"sign": {"req": ["text"], "opt": ["sprite"]},
+	# Passage vers la case « to » de la carte « map », en marchant vers « dir » (chevrons
+	# au sol). Le guidage s'en sert pour mener le joueur d'une carte à l'autre.
+	"exit": {"req": ["map", "to", "dir"], "opt": []},
 	# Zone invisible : lance "touch" quand le héros y entre ("once" = une seule fois).
 	"trigger": {"req": ["touch"], "opt": ["once"]},
 }
 
 const DEFAULT_SPRITES := {
-	"stele": "res://assets/props/stele.png",
-	"chest": "res://assets/props/chest.png",
-	"fracture": "res://assets/props/fracture.png",
-	"shop": "res://assets/props/stall.png",
+	"stele": "res://assets/props/borne.png",
+	"chest": "res://assets/props/caisse.png",
+	"fracture": "res://assets/props/fissure.png",
+	"shop": "res://assets/props/etal.png",
+	"sign": "res://assets/props/terminal.png",
 }
-const DEFAULT_FRAMES := {"stele": 4, "chest": 2, "fracture": 6, "shop": 2}
+const DEFAULT_FRAMES := {"stele": 4, "chest": 2, "fracture": 6, "shop": 2, "sign": 2}
+const EXIT_SPRITES := {
+	"up": "res://assets/props/sortie_haut.png",
+	"down": "res://assets/props/sortie_bas.png",
+	"left": "res://assets/props/sortie_gauche.png",
+	"right": "res://assets/props/sortie_droite.png",
+}
 
 
 static func lint(entity: Variant, where: String) -> Array:

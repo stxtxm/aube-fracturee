@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"cmd": "say", "text": "Des masques, des tuyaux, mille bouches. Tout se tourne vers toi dans un seul froissement."},
+    {"cmd": "say", "who": "Le Chœur", "text": "« Nous sommes ceux qui ont accepté les conditions. »"},
+    {"cmd": "if", "cond": {"not": {"level": 10}}, "then": [{"cmd": "say", "text": "(Niveau conseillé : 10.)"}]},
+    {"cmd": "say", "who": "Le Chœur", "text": "« Elle est notre cœur. Si tu la prends, qui nous donnera la note ? »"},
+    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Personne. C'est fini, le concert.", "then": [{"cmd": "battle", "enemy": "choeur", "music": "boss", "can_flee": false, "on_win": [{"cmd": "set_flag", "flag": "choeur_vaincu"}, {"cmd": "say", "text": "Les voix se détachent, une par une. Chacune dit un prénom. Le sien, tu crois. C'est long. Tu écoutes tout."}, {"cmd": "save"}]}]}, {"text": "Laisse-moi une minute.", "then": []}]}
+  ]
+}

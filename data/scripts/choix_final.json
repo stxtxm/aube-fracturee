@@ -1,0 +1,12 @@
+{
+  "commands": [
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "music", "id": "souvenir", "fade": 1.5},
+    {"cmd": "say", "text": "Il est 6 h 11. Le faux soleil vacille. En bas, toute la ville regarde en l'air, sans savoir encore pourquoi."},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "La Voix, la Mémoire, le Cœur. Voilà, je suis entière. Ça fait bizarre. J'avais oublié que j'avais mauvais caractère."},
+    {"cmd": "say", "who": "ines", "text": "Si tu éteins, tout s'arrête. Le Voile n'est tenu que par cette tour : il se déchirera. Les morts s'en iront. Moi aussi."},
+    {"cmd": "say", "who": "ines", "text": "Si tu rallumes, je reste. J'éclairerai tout le monde, sans rien demander à personne. Mais le ciel restera fermé, et moi, dedans."},
+    {"cmd": "say", "text": "« Il y a une troisième porte », dit une voix de plumes, derrière toi. « Ni ouverte, ni fermée. Il faut juste que quelqu'un la tienne. »", "if": "dette_payee"},
+    {"cmd": "choice", "who": "kael", "expr": "worried", "text": "6 h 11.", "options": [{"text": "Éteindre.", "then": [{"cmd": "call", "script": "fin_eteindre"}]}, {"text": "Rallumer. Pour tout le monde.", "then": [{"cmd": "call", "script": "fin_rallumer"}]}, {"text": "Tenir la porte.", "then": [{"cmd": "call", "script": "fin_souvenir"}], "if": "dette_payee"}]}
+  ]
+}

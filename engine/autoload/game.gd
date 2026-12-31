@@ -27,7 +27,7 @@ var cell := Vector2i.ZERO
 var facing := Vector2i.DOWN
 var playtime := 0.0
 ## Pas faits depuis le dernier combat (non sauvegardé) : évite les rencontres en rafale.
-var steps_since_battle := 99
+var steps_since_battle := 0
 
 
 # --- Héros ---------------------------------------------------------------
@@ -132,7 +132,7 @@ func heal_full() -> void:
 	set_hp(max_hp())
 
 
-# --- Or et objets ----------------------------------------------------------
+# --- Crédits et objets -----------------------------------------------------
 
 func add_gold(amount: int) -> void:
 	gold = maxi(0, gold + amount)
@@ -160,6 +160,13 @@ func add_item(id: String, count: int = 1) -> void:
 	else:
 		items.erase(id)
 	changed.emit("items")
+
+
+## Ajoute un objet et l'équipe d'office s'il améliore l'équipement. Vrai s'il est équipé.
+func acquire(id: String, count: int = 1) -> bool:
+	var upgrade := is_upgrade(id)
+	add_item(id, count)
+	return upgrade and equip(id)
 
 
 func remove_item(id: String, count: int = 1) -> bool:
@@ -246,6 +253,35 @@ func check(cond: Variant) -> bool:
 	return Conditions.check(cond, self)
 
 
+## Étape en cours d'une quête : celle qui suit la dernière accomplie ({} si tout est fait).
+## Une étape facultative sautée ne retient donc jamais le joueur.
+func quest_step(quest: Dictionary) -> Dictionary:
+	var current := {}
+	var steps: Array = quest.get("steps", []).duplicate()
+	steps.reverse()
+	for step in steps:
+		if check(step.get("done", false)):
+			break
+		current = step
+	return current
+
+
+## Quêtes découvertes, en cours ou terminées, dans l'ordre de game.json (la principale d'abord).
+func quests(finished: bool = false) -> Array:
+	return Content.config.get("quests", []).filter(func(quest: Dictionary) -> bool:
+		return check(quest.get("if")) and quest_step(quest).is_empty() == finished)
+
+
+## Quête que suit le guidage : celle choisie dans le journal (drapeau « suivi »),
+## sinon la principale.
+func tracked_quest() -> Dictionary:
+	var active := quests()
+	for quest in active:
+		if str(quest["id"]) == str(flag("suivi", "")):
+			return quest
+	return active[0] if not active.is_empty() else {}
+
+
 ## Remplace {hero}, {gold}, {level}, {item:id} et {flag:nom} dans un texte.
 func format_text(text: String) -> String:
 	var out := text.replace("{hero}", hero_name()).replace("{gold}", str(gold)).replace("{level}", str(level))
@@ -276,7 +312,7 @@ func new_game() -> void:
 	cell = _to_cell(start.get("cell", [0, 0]))
 	facing = DIRS.get(str(start.get("facing", "down")), Vector2i.DOWN)
 	playtime = 0.0
-	steps_since_battle = 99
+	steps_since_battle = 0
 	hp = max_hp()
 	changed.emit("all")
 
@@ -316,16 +352,18 @@ func apply_save(data: Dictionary) -> bool:
 		if SLOTS.has(slot) and Content.item(id).get("kind") == slot and items.has(id):
 			equipment[slot] = id
 	flags = data["flags"].duplicate(true)
+	for id in flags:
+		if typeof(flags[id]) == TYPE_FLOAT:
+			flags[id] = int(flags[id])  # le JSON rend les compteurs en nombres à virgule
 	map_id = str(data["map"])
 	cell = _to_cell(data["cell"])
 	if not Content.maps.has(map_id):
-		var start: Dictionary = Content.config.get("start", {})
-		map_id = str(start.get("map", ""))
-		cell = _to_cell(start.get("cell", [0, 0]))
+		map_id = str(Content.config.get("start", {}).get("rescue", ""))
+		cell = Vector2i(-1, -1)  # World la remplace par l'entrée de la carte
 	facing = DIRS.get(str(data["facing"]), Vector2i.DOWN)
 	playtime = float(data.get("playtime", 0))
 	hp = clampi(int(data["hp"]), 1, max_hp())
-	steps_since_battle = 99
+	steps_since_battle = 0
 	changed.emit("all")
 	return true
 
@@ -347,7 +385,7 @@ func save_summary() -> Dictionary:
 	var data := SaveStore.read_data(save_path)
 	if data.is_empty():
 		return {}
-	return {"level": int(data["level"]), "playtime": int(data.get("playtime", 0)), "shards": int(data["items"].get("dawn_shard", 0))}
+	return {"level": int(data["level"]), "playtime": int(data.get("playtime", 0)), "place": str(Content.maps.get(str(data["map"]), {}).get("name", ""))}
 
 
 static func dir_name(dir: Vector2i) -> String:

@@ -1,0 +1,20 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "text": "Le guichet est éteint. Sur la vitre, un mot au feutre : « Plus d'abonnés. Plus d'étapes. »"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "etape_2", "then": [{"cmd": "say", "who": "aube", "text": "Étapes 4 à 6 validées. Vous allez nous manquer. C'est une phrase type, mais vous allez nous manquer."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Étape 4 sur 7. Cliquez sur le bouton « Continuer » pour ne pas continuer."},
+    {"cmd": "choice", "text": "« Cliquez sur Continuer pour ne pas continuer. »", "options": [{"text": "Continuer", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Parfait. Vous ne continuez pas. Poursuivons."}]}, {"text": "Ne pas continuer", "then": [{"cmd": "sfx", "id": "ui_error"}, {"cmd": "say", "who": "aube", "expr": "happy", "text": "Excellent choix : vous continuez votre abonnement."}, {"cmd": "battle", "enemy": "seraphin"}, {"cmd": "end"}]}]},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Étape 5 sur 7. Avant de partir, dites-nous ce que vous avez aimé."},
+    {"cmd": "choice", "who": "kael", "options": [{"text": "Sa voix.", "then": [{"cmd": "sfx", "id": "glitch"}, {"cmd": "say", "who": "aube", "expr": "worried", "text": "… Réponse libre non prise en charge. Réponse conservée."}]}, {"text": "Rien.", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Nous notons : « Tout »."}]}]},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Étape 6 sur 7. Offre exceptionnelle."},
+    {"cmd": "wait", "time": 0.4},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Une heure par jour avec Inès. Sa voix, ses blagues, ses crêpes. Elle ne saura pas qu'elle est morte. Vous pourrez le lui cacher. Gratuit à vie."},
+    {"cmd": "emote", "actor": "player", "icon": "dots"},
+    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Une heure par jour…", "then": [{"cmd": "say", "text": "Tu imagines la cuisine. La vaisselle. Sa voix qui fredonne, et toi qui sais. Toi tout seul qui sais, tous les jours."}, {"cmd": "say", "who": "kael", "expr": "worried", "text": "Non."}]}, {"text": "Non.", "then": []}]},
+    {"cmd": "say", "who": "aube", "expr": "worried", "text": "Merci, Kael."},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Je veux dire : nous regrettons votre choix."},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "set_flag", "flag": "etape_2"},
+    {"cmd": "save"}
+  ]
+}

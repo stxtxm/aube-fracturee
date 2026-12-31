@@ -1,0 +1,29 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "memoire_prise", "then": [{"cmd": "say", "text": "La cuve n° 1 est vide. Elle est encore tiède."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "!anesthesiste_vaincu", "then": [{"cmd": "call", "script": "anesthesiste"}, {"cmd": "end"}]},
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "say", "text": "Un cristal flotte dans la cuve. Dessus, un papier collant jauni : « Ne pas jeter. Jamais. — M. D. »"},
+    {"cmd": "music", "id": null, "fade": 1.0},
+    {"cmd": "sfx", "id": "shard"},
+    {"cmd": "flash", "color": "#ffe6b0", "time": 0.6},
+    {"cmd": "tint", "color": "#ffe2b8", "time": 1.2},
+    {"cmd": "music", "id": "souvenir", "fade": 1.2},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Tu te souviens, au phare ? On comptait les secondes entre deux éclats. Tu trichais. Tu comptais plus vite pour que ça revienne."},
+    {"cmd": "say", "who": "ines", "text": "J'ai tout, Kael. L'odeur du basilic. Ta première chute de vélo. Le nom de tous les chats. Ils ont gardé même ce que j'avais oublié."},
+    {"cmd": "say", "who": "ines", "expr": "worried", "text": "Et ce matin-là. Tu voudrais savoir si j'ai eu mal, et tu n'oses pas. Alors je te le dis : non. J'attendais quelqu'un."},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Je suis arrivé trop tard."},
+    {"cmd": "say", "text": "Elle ne répond pas. C'est un souvenir. Il ne sait pas que tu es là."},
+    {"cmd": "give_item", "item": "prisme"},
+    {"cmd": "set_flag", "flag": "memoire_prise"},
+    {"cmd": "tint", "dawn": true, "time": 1.2},
+    {"cmd": "music", "id": "hopital", "fade": 1.5},
+    {"cmd": "banner", "title": "La Mémoire", "subtitle": "Prisme 2 sur 3", "time": 2.6},
+    {"cmd": "say", "text": "Au bas de chaque cuve, en petit, une plaque : « Conception : M. Delcourt. »"},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "M. D. … Mira."},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "say", "text": "Au fond de la salle, une issue de secours s'allume en vert."},
+    {"cmd": "letterbox", "on": false},
+    {"cmd": "save"}
+  ]
+}

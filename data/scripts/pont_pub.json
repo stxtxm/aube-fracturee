@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"cmd": "sfx", "id": "hologram"},
+    {"cmd": "say", "who": "Publicité", "text": "« BONJOUR, KAEL ! LES CLIENTS EN DEUIL ONT AUSSI AIMÉ : OUBLIER, EN QUINZE MENSUALITÉS. »"},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Je n'ai rien accepté."},
+    {"cmd": "say", "who": "Publicité", "text": "« VOUS AVEZ RESPIRÉ DANS LA ZONE. NOS CONDITIONS SONT AFFICHÉES SOUS LE PONT. »"},
+    {"cmd": "battle", "enemy": "pub", "on_win": [{"cmd": "say", "text": "Elle coule dans le canal sans cesser de sourire. Les poissons vont recevoir des offres."}]}
+  ]
+}

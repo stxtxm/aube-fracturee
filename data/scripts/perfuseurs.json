@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "say", "text": "Trois perfuseurs se disputent un bras. Il n'y a plus de bras depuis longtemps."},
+    {"cmd": "say", "who": "Perfuseurs", "text": "« Un volontaire. Un volontaire. Un volontaire. »"},
+    {"cmd": "battle", "enemy": "perfuseur", "on_win": [{"cmd": "say", "text": "Les poches se vident sur le carrelage. Ça sent l'orange et la piscine."}]}
+  ]
+}

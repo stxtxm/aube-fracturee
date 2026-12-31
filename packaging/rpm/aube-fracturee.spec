@@ -5,7 +5,7 @@
 Name:           aube-fracturee
 Version:        %{game_version}
 Release:        %{game_release}%{?dist}
-Summary:        Petite aventure vue du dessus
+Summary:        JRPG cyberpunk vu du dessus
 License:        LicenseRef-Proprietary
 URL:            https://github.com/stxtxm/aube-fracturee
 Source0:        %{name}-%{version}.tar.gz
@@ -33,8 +33,10 @@ Requires:       libdecor
 Recommends:     polkit
 
 %description
-Aube Fracturée est un court jeu de rôle en vue du dessus : exploration,
-combats au tour par tour et une aventure d'environ 45 minutes.
+Port-Brumaire n'a pas vu le soleil depuis neuf ans ; une entreprise vend
+l'aube par abonnement. Aube Fracturée est un jeu de rôle en vue du dessus :
+exploration, combats au tour par tour, armes laser, quêtes annexes et trois
+fins.
 
 %prep
 %setup -q

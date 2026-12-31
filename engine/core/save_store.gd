@@ -1,16 +1,10 @@
 extends RefCounted
 ## Sauvegarde unique : écriture atomique (fichier temporaire + renommage) et
-## migrations de format. Tout ce qui est lu d'un fichier est validé ici avant
-## d'atteindre le jeu (le fichier peut être corrompu ou modifié).
+## mise de côté des anciens formats. Tout ce qui est lu d'un fichier est validé ici
+## avant d'atteindre le jeu (le fichier peut être corrompu ou modifié).
 
-const FORMAT_VERSION := 2
+const FORMAT_VERSION := 3
 const FACINGS := ["up", "down", "left", "right"]
-# Format v1 (≤ 0.9.7) : équipement en liste, emplacements déduits de ces ids figés.
-const V1_SLOTS := {
-	"bronze_blade": "weapon", "warden_blade": "weapon",
-	"leather_coat": "armor", "warden_coat": "armor",
-	"heart_charm": "charm",
-}
 
 
 static func write_data(path: String, data: Dictionary) -> bool:
@@ -40,7 +34,7 @@ static func write_data(path: String, data: Dictionary) -> bool:
 	return true
 
 
-## Renvoie la sauvegarde migrée au format courant, ou {} si absente/invalide.
+## Renvoie la sauvegarde, ou {} si elle est absente, invalide ou d'un ancien format.
 static func read_data(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
@@ -49,7 +43,11 @@ static func read_data(path: String) -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_warning("Sauvegarde illisible ; elle est ignorée.")
 		return {}
-	var data := migrate(parsed)
+	var data: Dictionary = parsed
+	if is_int(data.get("format_version")) and int(data["format_version"]) in [1, 2]:
+		# L'île des versions 1 et 2 n'existe plus : la partie est gardée à côté, jamais effacée.
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(archive_path(path)))
+		return {}
 	if not is_valid(data):
 		push_warning("Sauvegarde invalide ou incompatible ; elle est ignorée.")
 		return {}
@@ -61,41 +59,9 @@ static func delete(path: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-static func migrate(data: Dictionary) -> Dictionary:
-	if is_int(data.get("format_version")) and int(data["format_version"]) == 1:
-		return _from_v1(data)
-	return data
-
-
-static func _from_v1(old: Dictionary) -> Dictionary:
-	var items := {}
-	var equipment := {}
-	if typeof(old.get("equipment")) == TYPE_ARRAY:
-		for raw_id in old["equipment"]:
-			var id := str(raw_id)
-			if V1_SLOTS.has(id) and not equipment.has(V1_SLOTS[id]):
-				items[id] = 1
-				equipment[V1_SLOTS[id]] = id
-	# Les charges de soin de la v1 deviennent des Toniques.
-	var tonics := 2
-	if is_int(old.get("heals")):
-		tonics = clampi(int(old["heals"]), 0, 2)
-	items["tonic"] = tonics + 1
-	return {
-		"format_version": FORMAT_VERSION,
-		"level": old.get("level", 1),
-		"xp": old.get("xp", 0),
-		"hp": old.get("hp", 1),
-		"gold": old.get("gold", 0),
-		"items": items,
-		"equipment": equipment,
-		# Un joueur de la v1 a déjà vécu l'introduction et ses premiers combats.
-		"flags": {"legacy_save": true, "intro_done": true, "first_battle_done": true},
-		"map": "island",
-		"cell": [old.get("hero_x", 0), old.get("hero_y", 0)],
-		"facing": "down",
-		"playtime": 0,
-	}
+## Où est rangée une partie d'avant la refonte (formats 1 et 2).
+static func archive_path(path: String) -> String:
+	return path.get_basename() + "_ancienne_ile.json"
 
 
 static func is_valid(data: Dictionary) -> bool:

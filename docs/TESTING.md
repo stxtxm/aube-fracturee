@@ -22,9 +22,9 @@ Les nœuds créés avec `add()` sont libérés après le test.
 ```gdscript
 extends "res://tests/lib/test_case.gd"
 
-func test_tonic_heals() -> void:
+func test_injector_heals() -> void:
 	Game.set_hp(5)
-	ok(Game.use_item("tonic")["ok"], "tonique utilisé")
+	ok(Game.use_item("injecteur")["ok"], "injecteur utilisé")
 	ok(Game.hp > 5, "PV rendus")
 ```
 
@@ -49,7 +49,11 @@ func test_tonic_heals() -> void:
 | `BattleScreen.autopilot = func(screen) -> Dictionary` | Choix d'action : `{"type": "attack"\|"skill"\|"item"\|"guard"\|"flee", "id": …}` |
 | `Engine.time_scale = 8.0` | Accélère les tests d'intégration |
 
-Exemple complet : `tests/integration/test_game_flow.gd`, qui joue du prologue au phare.
+Exemple complet : `tests/integration/test_game_flow.gd`. Un joueur moyen (`tests/lib/duel.gd`) y
+suit la flèche du prologue à la première fin sans aucun détour, puis boucle toutes les quêtes et
+les trois fins. Ce test échoue si la flèche mène à une impasse, si une étape reste bloquée ou si
+les niveaux conseillés ne s'atteignent pas en chemin. C'est le premier à lancer après un
+changement de carte, de quête ou d'équilibrage : `./test.sh --filter=game_flow`.
 
 ## Pièges du mode headless
 
@@ -69,6 +73,6 @@ Exemple complet : `tests/integration/test_game_flow.gd`, qui joue du prologue au
 - en défense : 15 % de parades parfaites et 35 % de coups bloqués.
 
 Le joueur a le niveau et l'équipement prévus à chaque étape (`STAGES`). Chaque gardien doit être
-battable sans être trivial : entre 60 et 97 % de victoires. Pour ajuster, modifie `hp` et `atk`
+battable sans être trivial. Pour ajuster, modifie `hp` et `atk`
 dans `data/enemies.json`, puis lance `./test.sh --filter=balance` : le test affiche le taux de
 victoire de chaque gardien.

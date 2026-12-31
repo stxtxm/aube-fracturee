@@ -1,0 +1,27 @@
+{
+  "commands": [
+    {"cmd": "say", "who": "ines", "text": "D'accord."},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Garde l'écharpe. Elle est moche, mais elle est chaude."},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Inès, attends. Ce matin-là, je n'ai pas…"},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Kael, tu n'as jamais été en ret"},
+    {"cmd": "music", "id": null, "fade": 0.1},
+    {"cmd": "sfx", "id": "flatline"},
+    {"cmd": "fade", "to": 1, "time": 0.25, "color": "#ffffff"},
+    {"cmd": "wait", "time": 2.2},
+    {"cmd": "set_flag", "flag": "fin"},
+    {"cmd": "set_flag", "flag": "fin_eteindre"},
+    {"cmd": "travel", "map": "quai", "to": [16, 27], "face": "down", "fade": false},
+    {"cmd": "teleport", "actor": "orso", "to": [18, 27], "face": "left"},
+    {"cmd": "say", "text": "6 h 12. Le Voile se déchire d'un bord à l'autre, sans bruit, comme un drap qu'on enlève d'un meuble."},
+    {"cmd": "music", "id": "finale", "fade": 1.5},
+    {"cmd": "fade", "to": 0, "time": 3.0, "color": "#ffffff"},
+    {"cmd": "say", "text": "Dans toute la ville, les gens sortent en pyjama. Personne ne sait où se mettre."},
+    {"cmd": "say", "who": "orso", "expr": "happy", "text": "Alors c'est ça. J'avais oublié que ça chauffait."},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Elle a commencé une phrase."},
+    {"cmd": "say", "who": "orso", "text": "Et tu connais la fin ?"},
+    {"cmd": "wait", "time": 0.6},
+    {"cmd": "say", "who": "kael", "text": "Je crois."},
+    {"cmd": "banner", "title": "Fin : Éteindre", "subtitle": "L'aube est gratuite. Il manque juste quelqu'un.", "time": 4.0},
+    {"cmd": "call", "script": "generique"}
+  ]
+}

@@ -2,7 +2,7 @@ extends Node
 ## Lecteur de scripts : exécute une liste de commandes (voir script_schema.gd et
 ## docs/SCRIPTING.md) en attendant la fin de chacune (dialogue, déplacement,
 ## combat…). `host` est game_root.gd : il fournit world, dialogue, start_battle(),
-## open_shop(). Un seul script tourne à la fois ; `busy` bloque le contrôle du héros.
+## open_shop(), travel(). Un seul script tourne à la fois ; `busy` bloque le héros.
 
 signal started
 signal finished
@@ -121,6 +121,8 @@ func _exec(name: String, cmd: Dictionary, ctx: Dictionary, depth: int) -> void:
 					who.face(Game.DIRS.get(str(cmd["face"]), who.facing))
 				if who == world.player:
 					Game.cell = who.cell
+		"travel":
+			await host.travel(str(cmd["map"]), _cell(cmd["to"]), str(cmd.get("face", "down")), bool(cmd.get("fade", true)))
 		"camera":
 			await _camera(world, cmd, ctx)
 		"shake":
@@ -157,18 +159,18 @@ func _exec(name: String, cmd: Dictionary, ctx: Dictionary, depth: int) -> void:
 				Game.set_flag(flag, cmd.get("value", true))
 		"give_item":
 			var count := int(cmd.get("count", 1))
-			Game.add_item(str(cmd["item"]), count)
+			var worn: bool = Game.acquire(str(cmd["item"]), count)
 			if not bool(cmd.get("quiet", false)):
 				var item := Content.item(str(cmd["item"]))
 				Audio.jingle("item_get")
-				Game.notify("%s ×%d obtenu" % [item.get("name", cmd["item"]), count], str(item.get("icon", "bag")))
+				Game.notify(("Équipé : %s" if worn else "%s ×" + str(count) if count > 1 else "%s") % item.get("name", cmd["item"]), str(item.get("icon", "bag")))
 		"take_item":
 			Game.remove_item(str(cmd["item"]), int(cmd.get("count", 1)))
 		"give_gold":
 			Game.add_gold(int(cmd["amount"]))
 			if not bool(cmd.get("quiet", false)):
 				Audio.play_sfx("coin")
-				Game.notify("+%d pièces d'or" % int(cmd["amount"]), "coin")
+				Game.notify("+%d crédits" % int(cmd["amount"]), "coin")
 		"take_gold":
 			Game.spend_gold(mini(int(cmd["amount"]), Game.gold))
 		"heal":

@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "sfx", "id": "ui_error"},
+    {"cmd": "say", "text": "« Code refusé. Vous semblez désorienté. Un brancard va vous être proposé. »"},
+    {"cmd": "battle", "enemy": "brancard"}
+  ]
+}

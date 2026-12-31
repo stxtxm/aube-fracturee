@@ -1,0 +1,8 @@
+{
+  "commands": [
+    {"cmd": "emote", "actor": "player", "icon": "exclaim"},
+    {"cmd": "shake", "power": 2, "time": 0.3},
+    {"cmd": "say", "text": "Le sol grésille. Quelque chose, dedans, vient de lire ton nom."},
+    {"cmd": "battle", "enemy": "drone", "can_flee": false, "tutorial": true, "on_win": [{"cmd": "set_flag", "flag": "premier_combat"}, {"cmd": "say", "text": "« Pas mal, pour un mort ! » La voix d'Orso, dans la radio du camp."}, {"cmd": "say", "who": "kael", "text": "Il y a des caisses partout dans le dédale. Autant se servir avant d'aller voir le Collecteur."}, {"cmd": "notify", "text": "La flèche mène toujours à l'objectif. Menu › Carte pour le plan.", "icon": "map"}], "on_lose": [{"cmd": "heal"}, {"cmd": "say", "text": "Tu te réveilles contre le brasero. « Deux fois dans la journée, dit Orso. On va te faire une carte de fidélité. »"}, {"cmd": "teleport", "actor": "player", "to": [24, 17], "face": "right"}]}
+  ]
+}

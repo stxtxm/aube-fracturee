@@ -6,9 +6,11 @@ const ICONS_PATH := "res://assets/ui/icons.png"
 const EMOTES_PATH := "res://assets/ui/emotes.png"
 const SIZE := 16
 const NAMES := [
-	"potion", "potion_big", "antidote", "vial", "sword", "sword2", "armor", "armor2",
-	"charm", "shard", "coin", "heart", "star", "attack", "shield", "run",
-	"bag", "scroll", "gear", "person",
+	"injecteur", "injecteur_plus", "antivirus", "cellule", "cafe",
+	"decoupeur", "pistolet", "carabine", "arc", "lance",
+	"veste", "gilet", "manteau", "exo", "module", "prisme",
+	"coin", "heart", "star", "attack", "shield", "run", "bag", "scroll", "gear", "person",
+	"map", "echo", "badge", "cassette", "fusible", "colis", "ampoule",
 ]
 const EMOTES := ["exclaim", "question", "dots", "music", "heart", "anger", "sweat", "sparkle"]
 

@@ -130,6 +130,53 @@ def shade_with_ramp(
                 img.putpixel((x, y), lerp_color(c, shadow_tint, strength * 1.15))
 
 
+def fill_ellipse_rows(img, cx, cy, rx, ry, col, y_min=-9999, y_max=9999):
+    """fill_ellipse limité à une bande de lignes (bonnets, casques, coupes nettes)."""
+    for y in range(max(0, int(cy - ry - 1), y_min), min(img.height - 1, int(cy + ry + 1), y_max) + 1):
+        dy = (y + 0.5 - cy) / ry
+        for x in range(max(0, int(cx - rx - 1)), min(img.width - 1, int(cx + rx + 1)) + 1):
+            dx = (x + 0.5 - cx) / rx
+            if dx * dx + dy * dy <= 1.0:
+                put_px(img, x, y, col)
+
+
+def poly(img, pts, col):
+    ImageDraw.Draw(img).polygon([(round(x), round(y)) for x, y in pts], fill=col)
+
+
+def strip(frames, w, h):
+    """Bande horizontale d'images de même taille."""
+    sheet = Image.new("RGBA", (w * len(frames), h), (0, 0, 0, 0))
+    for i, frame in enumerate(frames):
+        sheet.alpha_composite(frame, (i * w, 0))
+    return sheet
+
+
+def glow_on_empty(img, gx, gy, rx, ry, col, max_alpha):
+    """Halo elliptique posé seulement sur les pixels vides (ne salit ni contour ni objet)."""
+    for y in range(int(gy - ry - 1), int(gy + ry + 2)):
+        for x in range(int(gx - rx - 1), int(gx + rx + 2)):
+            if not (0 <= x < img.width and 0 <= y < img.height) or img.getpixel((x, y))[3] > 0:
+                continue
+            d = math.hypot((x + 0.5 - gx) / rx, (y + 0.5 - gy) / ry)
+            if d < 1.0:
+                a = int(max_alpha * (1.0 - d) ** 1.2)
+                if a > 6:
+                    img.putpixel((x, y), (col[0], col[1], col[2], a))
+
+
+def tint_near(img, gx, gy, radius, col, k):
+    """Teinte les pixels opaques proches d'une source de lumière (reflet du néon sur la matière)."""
+    for y in range(max(0, int(gy - radius)), min(img.height, int(gy + radius + 1))):
+        for x in range(max(0, int(gx - radius)), min(img.width, int(gx + radius + 1))):
+            c = img.getpixel((x, y))
+            if c[3] < 200:
+                continue
+            d = math.hypot(x + 0.5 - gx, y + 0.5 - gy) / radius
+            if d < 1.0:
+                img.putpixel((x, y), lerp_color(c, (col[0], col[1], col[2], 255), k * (1.0 - d)))
+
+
 def paint_grid(
     grid: list[str],
     palette: dict[str, tuple[int, int, int, int]],
@@ -150,3 +197,32 @@ def hash2d(x: int, y: int, seed: int = 0) -> int:
     n = (x * 374761393 + y * 668265263 + seed * 1442695041) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
     return n ^ (n >> 16)
+
+
+# --- Palette néon --------------------------------------------------------------
+# Rampes du plus sombre au plus clair, partagées par tous les générateurs.
+# Néon froid (CYAN, MAGENTA, VIOLET) = la ville réelle ; GOLD = la lumière marchande de HELIA ;
+# blanc frangé de cyan et de magenta = la Rémanence.
+
+def ramp(colors: str) -> list[tuple[int, int, int, int]]:
+    return [rgba(c) for c in colors.split()]
+
+
+INK = rgba("#0b0a1c")  # contour de tout ce qui est dessiné
+SHADOW = rgba("#05050f", 110)  # ombre portée au sol
+WHITE = rgba("#ffffff")
+NIGHT = ramp("#12122b #1b1b3d #282a57 #3a3f78 #5661a6")
+CONCRETE = ramp("#1c2136 #262c45 #333a58 #454e6f #616b8e")
+STEEL = ramp("#232a45 #39446a #57648f #8391bb #b9c6e6 #e6eeff")
+RUST = ramp("#4a2230 #7d3a35 #b85c3c #e08a4e")
+CYAN = ramp("#0b3a5c #127aa8 #25c9f0 #8ff0ff #e4fdff")
+MAGENTA = ramp("#4a0f47 #98206e #f0358f #ff8cc0 #ffe0ef")
+VIOLET = ramp("#261a5e #4f35b0 #8660ff #bda4ff #eee6ff")
+GOLD = ramp("#5a3418 #a8652a #f0a744 #ffd583 #fff3cf")
+RED = ramp("#5c1230 #b3203f #ff4a55 #ff9a91")
+GREEN = ramp("#0d4a45 #1a9068 #4df09b #c0ffd8")
+ORANGE = ramp("#7a2c17 #d9501f #ff8436 #ffc08a")  # VITE
+CORAL = ramp("#8f2a35 #dd4a4c #ff8274")  # l'écharpe d'Inès
+SKIN_LIGHT = ramp("#a96a50 #d99a72 #f5caa0")
+SKIN_MEDIUM = ramp("#86523a #b27650 #d39a6e")
+SKIN_DARK = ramp("#522d22 #77462f #9a6242")

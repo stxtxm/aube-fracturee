@@ -1,0 +1,8 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "coeur_pris", "then": [{"cmd": "say", "who": "Vigile", "text": "Rien à signaler. Les caméras montrent des chatons. C'est… inhabituel, mais ce n'est pas mon service."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Vigile", "text": "Siège de HELIA. Sur rendez-vous. Prochain créneau : dans neuf ans, entre 8 h et 18 h."},
+    {"cmd": "say", "who": "kael", "text": "Vous, vous voyez le soleil, là-haut ?"},
+    {"cmd": "say", "who": "Vigile", "text": "J'ai la formule Agent. Je le vois en photo."}
+  ]
+}

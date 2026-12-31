@@ -13,6 +13,8 @@ func before_each() -> void:
 	add(game)
 	game.dialogue.auto = true
 	Game.set_flag("intro_done")
+	Game.map_id = "quai"
+	Game.cell = Vector2i(24, 17)
 	await game._enter_world(false)
 
 
@@ -21,7 +23,7 @@ func test_dialogue_flags_items_and_branches() -> void:
 	await game.runner.run([
 		{"cmd": "say", "who": "orso", "text": "Bonjour {hero} !"},
 		{"cmd": "set_flag", "flag": "compteur", "add": 2},
-		{"cmd": "give_item", "item": "tonic", "count": 2, "quiet": true},
+		{"cmd": "give_item", "item": "injecteur", "count": 2, "quiet": true},
 		{"cmd": "give_gold", "amount": 10, "quiet": true},
 		{"cmd": "if", "cond": {"flag": "compteur", "gte": 2}, "then": [{"cmd": "set_flag", "flag": "branche_then"}], "else": [{"cmd": "set_flag", "flag": "branche_else"}]},
 		{"cmd": "say", "text": "Ignorée", "if": "drapeau_absent"},
@@ -30,7 +32,7 @@ func test_dialogue_flags_items_and_branches() -> void:
 	ok(not game.dialogue.history.has("Ignorée"), "commande conditionnelle ignorée")
 	eq(Game.flag("compteur"), 2, "add sur un drapeau numérique")
 	ok(Game.flag("branche_then") and not Game.flag("branche_else"), "branche « then »")
-	eq(Game.gold, gold + 10, "or donné")
+	eq(Game.gold, gold + 10, "crédits donnés")
 	ok(not game.runner.busy, "le lecteur est libéré")
 
 
@@ -50,7 +52,7 @@ func test_staging_commands() -> void:
 		{"cmd": "move", "actor": "orso", "by": [0, 1]},
 		{"cmd": "face", "actor": "orso", "dir": "player"},
 		{"cmd": "emote", "actor": "orso", "icon": "heart"},
-		{"cmd": "teleport", "actor": "player", "to": [12, 12], "face": "up"},
+		{"cmd": "teleport", "actor": "player", "to": [22, 12], "face": "up"},
 		{"cmd": "camera", "to": [20, 20], "time": 0.1},
 		{"cmd": "camera", "follow": true, "time": 0.1},
 		{"cmd": "shake", "power": 2, "time": 0.1},
@@ -60,8 +62,8 @@ func test_staging_commands() -> void:
 		{"cmd": "letterbox", "on": false, "time": 0.05},
 	])
 	eq(orso.cell, start + Vector2i(0, 1), "Orso s'est déplacé")
-	eq(game.world.player.cell, Vector2i(12, 12), "héros téléporté")
-	eq(Game.cell, Vector2i(12, 12), "position reportée")
+	eq(game.world.player.cell, Vector2i(22, 12), "héros téléporté")
+	eq(Game.cell, Vector2i(22, 12), "position reportée")
 	eq(game.world.player.facing, Vector2i.UP, "orientation imposée")
 	ok(not Screen.letterbox_on(), "bandes retirées")
 
@@ -76,21 +78,21 @@ func test_call_and_end() -> void:
 
 func test_battle_command_branches() -> void:
 	var xp := Game.xp
-	await game.runner.run([{"cmd": "battle", "enemy": "gobelin", "on_win": [{"cmd": "set_flag", "flag": "gagne"}]}])
+	await game.runner.run([{"cmd": "battle", "enemy": "drone", "on_win": [{"cmd": "set_flag", "flag": "gagne"}]}])
 	ok(Game.flag("gagne"), "branche on_win")
 	ok(Game.xp > xp or Game.level > 1, "expérience gagnée")
 	eq(game.battle, null, "écran de combat libéré")
 
 
-func test_defeat_without_save_revives_at_start() -> void:
+func test_defeat_without_save_revives_at_map_entrance() -> void:
 	Game.set_hp(1)
 	Content.enemies["nocturne"]["atk"] = 999
 	await game.runner.run([{"cmd": "battle", "enemy": "nocturne"}, {"cmd": "set_flag", "flag": "apres_defaite"}])
 	Content.reload()
 	ok(not Game.flag("apres_defaite"), "le script s'arrête après une défaite")
 	eq(Game.hp, Game.max_hp(), "PV rendus")
-	var start: Array = Content.config["start"]["cell"]
-	eq(Game.cell, Vector2i(int(start[0]), int(start[1])), "retour au point de départ")
+	var spawn: Array = Content.maps["quai"]["spawn"]["cell"]
+	eq(Game.cell, Vector2i(int(spawn[0]), int(spawn[1])), "retour à l'entrée du quartier")
 
 
 func test_defeat_with_on_lose_continues_script() -> void:
@@ -103,14 +105,14 @@ func test_defeat_with_on_lose_continues_script() -> void:
 
 func test_stele_heals_and_saves() -> void:
 	Game.set_hp(3)
-	var stele: Dictionary = game.world.entity_def("camp_stele")
+	var stele: Dictionary = game.world.entity_def("borne_quai")
 	await game.runner.run(game.entity_commands(stele))
 	eq(Game.hp, Game.max_hp(), "soin")
 	ok(Game.has_save(), "sauvegarde proposée et faite")
 
 
 func test_chest_gives_once() -> void:
-	var chest: Dictionary = game.world.entity_def("chest_beach")
+	var chest: Dictionary = game.world.entity_def("coffre_quai_1")
 	var gold := Game.gold
 	await game.runner.run(game.entity_commands(chest))
 	eq(Game.gold, gold + int(chest["gold"]), "or du coffre")
@@ -118,13 +120,28 @@ func test_chest_gives_once() -> void:
 
 
 func test_shop_buys_and_auto_equips_upgrades() -> void:
-	Game.add_gold(100)
+	Game.add_gold(200)
 	game.shop_panel._shop = Content.shops["mira"]
-	contains(game.shop_panel.available_items(), "bronze_blade", "lame en vente")
-	ok(not game.shop_panel.available_items().has("dawn_blade"), "article verrouillé sans éclat")
+	contains(game.shop_panel.available_items(), "pistolet", "pistolet en vente")
+	ok(not game.shop_panel.available_items().has("carabine"), "carabine verrouillée avant la Ligne Zéro")
 	var gold := Game.gold
-	ok(game.shop_panel.buy("bronze_blade"), "achat")
-	eq(Game.gold, gold - int(Content.item("bronze_blade")["price"]), "prix payé")
-	eq(Game.equipped("weapon"), "bronze_blade", "amélioration équipée d'office")
+	ok(game.shop_panel.buy("pistolet"), "achat")
+	eq(Game.gold, gold - int(Content.item("pistolet")["price"]), "prix payé")
+	eq(Game.equipped("weapon"), "pistolet", "amélioration équipée d'office")
 	Game.spend_gold(Game.gold)
-	ok(not game.shop_panel.buy("tonic"), "achat refusé sans or")
+	ok(not game.shop_panel.buy("injecteur"), "achat refusé sans or")
+	Game.add_gold(100)
+	ok(game.shop_panel.buy("injecteur") and game.shop_panel._info.text.begins_with("Acheté"), "le refus s'efface après un achat")
+
+
+func test_android_back_opens_then_closes_the_menu() -> void:
+	for expected in [true, false]:
+		game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		await frames(3)
+		eq(game.pause_menu.is_open(), expected, "retour : menu ouvert puis fermé")
+	game.dialogue.auto = false
+	game.runner.run([{"cmd": "say", "text": "…"}])
+	await until(func() -> bool: return game.dialogue._waiting)
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await frames(3)
+	ok(game.dialogue._waiting, "mais un geste « retour » ne fait pas défiler le dialogue")

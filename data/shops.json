@@ -1,65 +1,34 @@
 {
   "mira": {
-    "name": "Étal de Mira",
-    "keeper": "Mira",
-    "portrait": "mira",
-    "greeting": "Bienvenue à mon étal ! Tout est fait main… ou presque.",
-    "thanks": "Merci ! Prends soin de toi là-dehors.",
+    "name": "Chez Mira — occasion, garantie orale",
+    "speaker": "mira",
+    "greeting": "Entre, reste sous l'auvent : la pluie fait mauvais ménage avec le plasma.",
+    "thanks": "Si ça chauffe, c'est normal. Si ça chante, lâche tout et cours.",
     "items": [
-      {
-        "item": "tonic"
-      },
-      {
-        "item": "antidote"
-      },
-      {
-        "item": "dawn_vial"
-      },
-      {
-        "item": "elixir",
-        "if": {
-          "item": "dawn_shard",
-          "gte": 1
-        }
-      },
-      {
-        "item": "bronze_blade"
-      },
-      {
-        "item": "leather_coat"
-      },
-      {
-        "item": "heart_charm"
-      },
-      {
-        "item": "warden_blade",
-        "if": {
-          "item": "dawn_shard",
-          "gte": 1
-        }
-      },
-      {
-        "item": "warden_coat",
-        "if": {
-          "item": "dawn_shard",
-          "gte": 1
-        }
-      },
-      {
-        "item": "dawn_blade",
-        "if": {
-          "item": "dawn_shard",
-          "gte": 2
-        }
-      },
-      {
-        "item": "tide_cloak",
-        "if": {
-          "item": "dawn_shard",
-          "gte": 2
-        }
-      }
-    ],
-    "speaker": "mira"
+      {"item": "injecteur"},
+      {"item": "antivirus"},
+      {"item": "cellule"},
+      {"item": "injecteur_plus", "if": "voix_lue"},
+      {"item": "nano", "if": "memoire_prise"},
+      {"item": "pistolet"},
+      {"item": "carabine", "if": "voix_lue"},
+      {"item": "arc", "if": "memoire_prise"},
+      {"item": "veste"},
+      {"item": "gilet"},
+      {"item": "manteau", "if": "voix_lue"},
+      {"item": "exo", "if": "memoire_prise"},
+      {"item": "pace"}
+    ]
+  },
+  "distributeur": {
+    "name": "Distributeur 24/7",
+    "items": [
+      {"item": "cafe"},
+      {"item": "injecteur"},
+      {"item": "antivirus"},
+      {"item": "injecteur_plus", "if": "voix_lue"},
+      {"item": "cellule"},
+      {"item": "nano", "if": "memoire_prise"}
+    ]
   }
 }

@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "fin_rallumer", "then": [{"cmd": "say", "who": "Gamin", "text": "La lumière connaît mon prénom ! Elle m'a dit d'aller me coucher."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Gamin", "text": "Ça pique les yeux ! C'est trop fort ! On peut le garder ?"}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Gamin", "text": "C'est vrai que le soleil, ça brûle ?"},
+    {"cmd": "say", "who": "kael", "expr": "happy", "text": "Un peu."},
+    {"cmd": "say", "who": "Gamin", "text": "Et les gens se mettaient dessous EXPRÈS ?"}
+  ]
+}

@@ -1,5 +1,5 @@
 extends "res://tests/lib/test_case.gd"
-## Sauvegarde : écriture atomique, validation, migration v1 → v2.
+## Sauvegarde : écriture atomique, validation, mise de côté des anciens formats.
 
 const SaveStore = preload("res://engine/core/save_store.gd")
 const PATH := "user://test_store.json"
@@ -29,22 +29,22 @@ func test_rejects_invalid_data() -> void:
 	eq(SaveStore.read_data(PATH), {}, "un fichier corrompu donne {}")
 
 
-func test_migrates_v1_saves() -> void:
-	var v1 := {
-		"format_version": 1, "level": 4, "xp": 10, "hp": 30, "gold": 55, "heals": 2, "wins": 6,
-		"hero_x": 12, "hero_y": 9, "signal_sent": false, "equipment": ["bronze_blade", "heart_charm"],
-	}
+## L'île des formats 1 et 2 n'existe plus : la partie est mise de côté, jamais effacée.
+func test_old_island_save_is_archived() -> void:
+	var v2 := JSON.stringify({"format_version": 2, "level": 4, "map": "island", "cell": [12, 9]})
 	var file := FileAccess.open(PATH, FileAccess.WRITE)
-	file.store_string(JSON.stringify(v1))
+	file.store_string(v2)
 	file.close()
-	var data := SaveStore.read_data(PATH)
-	ok(not data.is_empty(), "la v1 est lue")
-	eq(int(data["format_version"]), SaveStore.FORMAT_VERSION, "migrée en v2")
-	eq(int(data["level"]), 4, "niveau conservé")
-	eq(int(data["gold"]), 55, "or conservé")
-	eq(data["equipment"].get("weapon"), "bronze_blade", "arme convertie")
-	eq(data["equipment"].get("charm"), "heart_charm", "talisman converti")
-	ok(int(data["items"].get("tonic", 0)) >= 2, "soins convertis en toniques")
-	ok(data["flags"].get("intro_done", false), "l'introduction est considérée comme vue")
-	ok(Game.apply_save(data), "la sauvegarde migrée s'applique")
-	eq(Game.equipped("weapon"), "bronze_blade", "équipement actif après migration")
+	eq(SaveStore.read_data(PATH), {}, "elle n'est pas chargée")
+	ok(not FileAccess.file_exists(PATH), "elle libère l'emplacement")
+	var archive := SaveStore.archive_path(PATH)
+	eq(FileAccess.get_file_as_string(archive), v2, "elle est conservée telle quelle")
+	SaveStore.delete(archive)
+
+
+func test_future_save_is_left_alone() -> void:
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"format_version": SaveStore.FORMAT_VERSION + 1}))
+	file.close()
+	eq(SaveStore.read_data(PATH), {}, "format inconnu : ignoré")
+	ok(FileAccess.file_exists(PATH), "mais le fichier reste en place")

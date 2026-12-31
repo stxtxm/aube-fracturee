@@ -8,7 +8,7 @@ Un script est une liste de commandes JSON jouées dans l'ordre par
 {"commands": [
   {"cmd": "emote", "actor": "orso", "icon": "exclaim"},
   {"cmd": "say", "who": "orso", "expr": "happy", "text": "Bonjour {hero} !"},
-  {"cmd": "give_item", "item": "tonic", "count": 2},
+  {"cmd": "give_item", "item": "injecteur", "count": 2},
   {"cmd": "set_flag", "flag": "orso_greeted"}
 ]}
 ```
@@ -41,9 +41,9 @@ par la commande `call`.
 | Commande | Clés | Effet |
 |---|---|---|
 | `say` | `text`, `who`, `portrait`, `expr`, `pitch` | Bulle de dialogue avec texte qui s'écrit lettre à lettre et voix. `who` est un id de `game.json › speakers` (nom, portrait et voix). `expr` vaut `neutral`, `happy`, `worried`, `surprised` ou `sad`. Sans `who`, c'est une narration |
-| `choice` | `options: [{text, if, then}]`, `text`, `who`, `portrait`, `expr` | Choix multiple. B choisit la dernière option |
+| `choice` | `options: [{text, if, then}]`, `text`, `who`, `portrait`, `expr` | Choix multiple. B vise la dernière option, A valide |
 | `notify` | `text`, `icon` | Notification discrète (toast) |
-| `banner` | `title`, `subtitle`, `time` | Grand titre centré (chapitre, éclat obtenu…) |
+| `banner` | `title`, `subtitle`, `time` | Grand titre centré (chapitre, prisme obtenu…) |
 
 ## Acteurs
 
@@ -55,6 +55,7 @@ par la commande `call`.
 | `jump` | `actor`, `height` | Petit saut |
 | `pose` | `actor`, `pose` | `stand`, `lie` (allongé) ou `gesture` (bras levé) |
 | `teleport` | `actor`, `to`, `face` | Déplacement instantané (à faire pendant un fondu au noir) |
+| `travel` | `map`, `to`, `face`, `fade` | Change de carte (fondu et sauvegarde compris). Avec `fade: false`, le script gère lui-même le noir |
 
 ## Caméra et écran
 
@@ -64,7 +65,7 @@ par la commande `call`.
 | `shake` | `power`, `time` | Secousse |
 | `fade` | `to` (0 = visible, 1 = noir), `time`, `color`, `wait` | Fondu |
 | `flash` | `color`, `time` | Éclair plein écran |
-| `tint` | `color` \| `dawn: true`, `time` | Teinte du monde. `dawn` revient à la teinte de l'aube correspondant à la progression |
+| `tint` | `color` \| `dawn: true`, `time` | Teinte du monde. `dawn` revient à la lumière normale du lieu |
 | `letterbox` | `on`, `time` | Bandes cinéma. Le HUD et les commandes tactiles sont masqués |
 | `weather` | `type` | `none`, `rain` ou `storm` (pluie, éclairs, tonnerre) |
 
@@ -72,17 +73,17 @@ par la commande `call`.
 
 | Commande | Clés | Effet |
 |---|---|---|
-| `music` | `id` (`null` = arrêt), `fade` | Musique (`assets/audio/music/<id>.wav`) |
+| `music` | `id` (`null` = arrêt), `fade` | Musique (`assets/audio/music/<id>.ogg`) |
 | `sfx` | `id`, `pitch`, `volume` | Bruitage (`assets/audio/sfx/<id>.wav`) |
-| `ambience` | `id` | Boucle d'ambiance (vagues, pluie) |
+| `ambience` | `id` | Boucle d'ambiance du quartier (`<lieu>_loop` : ville, métro…). La pluie s'ajoute par-dessus, avec `weather` |
 
 ## État de la partie
 
 | Commande | Clés | Effet |
 |---|---|---|
 | `set_flag` | `flag`, `value` (par défaut `true`), `add` | Pose un drapeau. `add` incrémente un compteur, `value: false` efface le drapeau |
-| `give_item` / `take_item` | `item`, `count`, `quiet` | Donne ou retire des objets. Sans `quiet`, joue un jingle et affiche une notification |
-| `give_gold` / `take_gold` | `amount`, `quiet` | Or |
+| `give_item` / `take_item` | `item`, `count`, `quiet` | Donne ou retire des objets. Un équipement meilleur est porté aussitôt. Sans `quiet`, joue un jingle et affiche une notification |
+| `give_gold` / `take_gold` | `amount`, `quiet` | Crédits |
 | `heal` | — | PV au maximum |
 | `save` | `ask` | Sauvegarde. Avec `ask`, propose « Sauvegarder / Plus tard » |
 | `shop` | `id` | Ouvre une boutique de `shops.json`, puis attend sa fermeture |
@@ -94,21 +95,23 @@ par la commande `call`.
 
 ```json
 {"commands": [
-  {"cmd": "if", "cond": "dawn_restored", "then": [
-    {"cmd": "say", "who": "orso", "expr": "happy", "text": "Regarde-moi ce soleil !"}, {"cmd": "end"}]},
-  {"cmd": "if", "cond": {"item": "dawn_shard", "gte": 3}, "then": [
-    {"cmd": "say", "who": "orso", "text": "Va au phare !"}, {"cmd": "end"}]},
-  {"cmd": "say", "who": "orso", "text": "Il reste des fissures à refermer."}
+  {"cmd": "if", "cond": "fin", "then": [
+    {"cmd": "say", "who": "orso", "expr": "happy", "text": "Regarde-moi ce ciel."}, {"cmd": "end"}]},
+  {"cmd": "if", "cond": {"item": "prisme", "gte": 3}, "then": [
+    {"cmd": "say", "who": "orso", "text": "Trois prismes. Une gamine entière."}, {"cmd": "end"}]},
+  {"cmd": "say", "who": "orso", "text": "Passe la porte nord. Et garde ta batterie au sec."}
 ]}
 ```
 
-**Combat de boss avec récompense** (voir `data/scripts/fracture_prairie.json`) :
+`end` arrête aussi les scripts appelants : dans un script lancé par `call`, préfère un `else`.
+
+**Combat de boss avec récompense** (voir `data/scripts/anesthesiste.json`) :
 
 ```json
-{"cmd": "battle", "enemy": "ambrelin", "bg": "meadow", "music": "boss", "on_win": [
-  {"cmd": "set_flag", "flag": "fracture_prairie"},
-  {"cmd": "give_item", "item": "dawn_shard", "quiet": true},
-  {"cmd": "banner", "title": "Éclat d'aube", "subtitle": "{item:dawn_shard} / 3"},
+{"cmd": "battle", "enemy": "anesthesiste", "music": "boss", "on_win": [
+  {"cmd": "set_flag", "flag": "anesthesiste_vaincu"},
+  {"cmd": "say", "text": "Les bras se replient un par un."},
+  {"cmd": "give_gold", "amount": 60},
   {"cmd": "save"}
 ]}
 ```

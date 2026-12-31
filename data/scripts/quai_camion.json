@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "coeur_pris", "then": [{"cmd": "say", "who": "kael", "expr": "worried", "text": "Le pare-chocs est tiède. Elle a compté les secondes, toute seule, dans cette cabine vide."}, {"cmd": "end"}]},
+    {"cmd": "say", "text": "« HELIA Logistique, véhicule 612. Conduite autonome, zéro accident. » Le chiffre clignote, passe à 1, puis revient à 0."},
+    {"cmd": "say", "text": "Le clignotant marche toujours."}
+  ]
+}

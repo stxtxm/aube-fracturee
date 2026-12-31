@@ -1,0 +1,13 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "lou_nef", "then": [{"cmd": "say", "who": "lou", "text": "Le lutrin est dans l'allée. Trois cierges, dans l'ordre du cantique. Si tu te trompes, ils viennent chanter."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "lou", "expr": "worried", "text": "Stop, reste derrière le pilier. Il y a des masques qui chantent, là-dedans. Et ils chantent faux quand ils ont faim."},
+    {"cmd": "say", "who": "kael", "text": "C'est quoi, cet endroit ?"},
+    {"cmd": "say", "who": "lou", "text": "Une église. HELIA l'a rachetée pour le froid : la pierre refroidit les serveurs. Et puis, un jour, les serveurs se sont mis à prier."},
+    {"cmd": "say", "who": "lou", "expr": "worried", "text": "Mira m'a dit, pour ta sœur. Et… le double de mon grand-père, « Toujours Là ». Il est là-dedans aussi ?"},
+    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Un morceau de lui, sûrement.", "then": [{"cmd": "say", "who": "lou", "expr": "worried", "text": "OK. Alors on n'éteint pas n'importe comment. On éteint poliment."}]}, {"text": "Je ne sais pas.", "then": [{"cmd": "say", "who": "lou", "text": "Au moins, toi, tu le dis. Les adultes, d'habitude, ils me répondent avec une brochure."}]}]},
+    {"cmd": "say", "who": "lou", "expr": "happy", "text": "Je t'ouvre le portail. Après, trois cierges à allumer dans l'ordre. Le curé a affiché la solution. C'est la pire sécurité que j'aie vue de ma vie."},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "set_flag", "flag": "lou_nef"}
+  ]
+}

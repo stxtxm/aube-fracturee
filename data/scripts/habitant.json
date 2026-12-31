@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "tomas_rentre", "then": [{"cmd": "say", "who": "Marcel", "text": "Tomas est remonté ce matin. Il a plié sa tente, il a dit au revoir au quai. On a applaudi. Quarante personnes, ça résonne bien, ici."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "voix_lue", "then": [{"cmd": "say", "who": "Marcel", "text": "Il y a une sortie de secours au terminus, maintenant. La porte s'est ouverte toute seule, avec une petite musique."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Marcel", "text": "On est quarante à vivre sur le quai. On a un règlement, un potager à LED, et une liste d'attente."},
+    {"cmd": "say", "who": "Marcel", "text": "Si tu vas par le sud, passe voir Tomas. Il est dans l'alcôve, avec sa… Bref. Il ne mange plus beaucoup."},
+    {"cmd": "say", "who": "Marcel", "text": "Et au terminus, il y a le Contrôleur. Il n'a jamais été embauché. Il n'est jamais parti non plus."}
+  ]
+}

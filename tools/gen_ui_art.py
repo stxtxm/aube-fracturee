@@ -1,554 +1,725 @@
-"""Icônes d'interface (20 x 16x16) et bulles d'émotion (8 x 16x16)."""
+"""Icônes d'interface (33 × 16×16) et bulles d'émotion (8 × 16×16)."""
 
-import math
 import os
 
 from PIL import Image
 
-from art_common import rgba, lerp_color, put_px, fill_ellipse, add_outline
-
-HERE = os.path.dirname(os.path.abspath(__file__))
+from art_common import (
+    CORAL, CYAN, GOLD, GREEN, INK, MAGENTA, NIGHT, ORANGE, RED, RUST, SKIN_LIGHT, STEEL, VIOLET, WHITE,
+    add_outline, paint_grid, strip,
+)
 
 S = 16
-OUTLINE = rgba("#211612")
+# Un dessin = ses rampes puis sa grille : chiffres = 1re rampe, minuscules = 2e, majuscules = 3e,
+# du plus sombre au plus clair ; « * » = blanc, « # » = encre.
+KEYS = ("012345", "abcdef", "ABCDEF")
 
-PAL = {
-    "w": rgba("#ffffff"),
-    "g": rgba("#d4e6f0"), "G": rgba("#8fb0c4"),
-    "c": rgba("#c08a52"), "C": rgba("#7a5232"),
-    "R": rgba("#e2453c"), "r": rgba("#a32a2a"), "L": rgba("#ff8a7a"),
-    "M": rgba("#b81e3c"), "m": rgba("#6e1024"), "N": rgba("#f0607a"),
-    "E": rgba("#4cc25a"), "e": rgba("#26803a"), "F": rgba("#a6f08a"),
-    "Y": rgba("#f2c14e"), "y": rgba("#b07c22"), "Z": rgba("#fff0a0"), "O": rgba("#ff9a3a"),
-    "S": rgba("#c8d4e2"), "s": rgba("#7d8ca4"), "T": rgba("#f4f8fc"),
-    "U": rgba("#3f7fd6"), "u": rgba("#264f96"), "I": rgba("#9cd0ff"),
-    "H": rgba("#8a5a34"), "h": rgba("#563620"), "J": rgba("#b07a4a"),
-    "A": rgba("#a8663a"), "a": rgba("#6e3e22"), "Q": rgba("#d09060"),
-    "P": rgba("#2f4573"), "p": rgba("#1c2a4a"), "X": rgba("#5470aa"),
-    "K": rgba("#ff7fa6"), "k": rgba("#c2406e"),
-    "D": rgba("#ffaa86"), "d": rgba("#c8645a"), "f": rgba("#ffe2cc"),
-    "W": rgba("#f4e8cc"), "q": rgba("#c8ae84"),
-    "V": rgba("#e8dccb"), "v": rgba("#a89a86"),
+
+def _paint(ramps, text, w=S, h=S):
+    """Grille de texte → pixels ; refuse une ligne trop courte ou une couleur absente des rampes."""
+    palette = {"*": WHITE, "#": INK}
+    for keys, colors in zip(KEYS, ramps):
+        palette.update(zip(keys, colors))
+    rows = text.split()
+    assert len(rows) == h and all(len(r) == w and set(r) <= {".", *palette} for r in rows), text
+    return paint_grid(rows, palette, w, h)
+
+
+def _draw(ramps, text):
+    """Dessin cerné d'encre."""
+    return add_outline(_paint(ramps, text), INK)
+
+
+# L'ordre est un contrat avec engine/ui/icons.gd : ajouter à la fin uniquement.
+ICONS = {
+    "injecteur": ((STEEL, GREEN), """
+        ................
+        ............5...
+        ............44..
+        .........5..423.
+        .........5542...
+        ........5434....
+        .......d11233...
+        ......d*c03.....
+        .....d*ccb......
+        ....d*ccb.......
+        ....4ccb........
+        ....33b.........
+        ...5............
+        ..5.............
+        .5..............
+        ................"""),
+    "injecteur_plus": ((STEEL, MAGENTA), """
+        ................
+        .........5..5...
+        ...*.....55.44..
+        ...*.....554323.
+        .*****..54344...
+        ...*...d113333..
+        ...*..de*002233.
+        .....de*cc03....
+        ....de*ccbb.....
+        ....d*ccbb......
+        ...54ccbb.......
+        ...433bb........
+        ...522..........
+        ..5.............
+        .5..............
+        ................"""),
+    "antivirus": ((STEEL, VIOLET, CYAN), """
+        ................
+        ................
+        .........5*5....
+        ........5*555...
+        .......5*55544..
+        ......5*555443..
+        .....DD5554433..
+        ....deDC54433...
+        ...deddCC433....
+        ..deddcbBB3.....
+        ..eddcbbbB......
+        ..ddcbbba.......
+        ...cbbba........
+        ....bba.........
+        ................
+        ................"""),
+    "cellule": ((STEEL, CYAN), """
+        ................
+        ......4443......
+        ....55444332....
+        ...4554444332...
+        ...3333332221...
+        ...cdddcccbbb...
+        ...cdddcc00bb...
+        ...cddcc00cbb...
+        ...cddc0000bb...
+        ...cddcc00cbb...
+        ...cddc00ccbb...
+        ...cccc0cccbb...
+        ...bccccccbba...
+        ...4554444332...
+        ...3333332221...
+        ................"""),
+    "cafe": ((STEEL, RUST), """
+        ................
+        ................
+        .....555443.....
+        ...5555444433...
+        ...3333322222...
+        ....55554433....
+        ....55554433....
+        ....ddccccba....
+        ....dccdccba....
+        ....dcdddcba....
+        ....dccdccba....
+        .....dcccba.....
+        .....555443.....
+        .....555443.....
+        .....444332.....
+        ................"""),
+    "decoupeur": ((STEEL, ORANGE, CYAN), """
+        ................
+        .............D*.
+        ............D*C.
+        ...........D*C..
+        ..........D*C...
+        ........55*C....
+        .......55432....
+        ......dd4322....
+        .....dd0ccb.....
+        ....dd0ccbb.....
+        ...dd5ccbb......
+        ..dd0ccbb.......
+        ..d1ccbb........
+        .332bbb.........
+        .3321a..........
+        ................"""),
+    "pistolet": ((STEEL, CYAN), """
+        ................
+        ................
+        .............3..
+        ..555555555544..
+        .5444444444433..
+        .4eddddcccccb3e.
+        .4333333333222d.
+        ..333322222222..
+        ..4332.2..2.....
+        ..4332.222......
+        .4432...........
+        .4432...........
+        .3221...........
+        ................
+        ................
+        ................"""),
+    "carabine": ((STEEL, MAGENTA), """
+        ................
+        ............5de.
+        .......d...5dc..
+        ......53..5dc...
+        .....53..5dc....
+        ....532.5dc.....
+        ....2.5442......
+        .....544321.....
+        ....544321......
+        ....44321dc.....
+        ...43221.dcb....
+        ..432.21..cb....
+        .432..21........
+        .432............
+        ..332...........
+        ................"""),
+    "arc": ((VIOLET, CYAN), """
+        ................
+        ..4332.....de**.
+        ..c.3222....d*e.
+        ..c...322..d*.d.
+        ..c.....32d*....
+        ..d......d*3....
+        ...c....d*32....
+        ...c...d*..32...
+        ...c..d*....32..
+        ...c.d*.....32..
+        ....d*.......32.
+        ...d*c.......32.
+        ..d*..cccc....2.
+        .d*.......ccbb1.
+        .*..............
+        ................"""),
+    "lance": ((STEEL, GOLD), """
+        ................
+        ..............*.
+        ...........ee*..
+        ..........ee*d..
+        .........ee*dc..
+        .........e*dc...
+        ......dd.*dc....
+        .......54cb.....
+        ......432b......
+        .....431.b......
+        ....431.........
+        ...dc1..........
+        ..dcb...........
+        .431............
+        .31.............
+        ................"""),
+    "veste": ((NIGHT[2:] + STEEL[3:5], CYAN, STEEL), """
+        ................
+        .....443332.....
+        ....43####22....
+        ....43#00#22....
+        ...4433##3222...
+        ..444332E32221..
+        .4433322E322211.
+        .432#322E22#211.
+        .edd#eddEdc#dcc.
+        .432#322E22#211.
+        .432#322E22#211.
+        .322#322E21#211.
+        .ddc#322E21#ccb.
+        ....edddEccb....
+        ................
+        ................"""),
+    "gilet": ((ORANGE, STEEL), """
+        ................
+        ....3f2..1e1....
+        ....3f2001e1....
+        ....3f2002e1....
+        ....3f2202e1....
+        ...32f2202e11...
+        ...32f2202e11...
+        ...32f2202e11...
+        ...ffffffeeed...
+        ...eeeeeedddc...
+        ...32f2202e11...
+        ...32f2202e11...
+        ...22f2202e11...
+        ...1111101100...
+        ................
+        ................"""),
+    "manteau": ((VIOLET, MAGENTA, GOLD), """
+        ................
+        .....32..21.....
+        ....32c##b21....
+        ..3322cbba2211..
+        .332222ba222111.
+        .321#322#21#210.
+        .321#322#21#210.
+        .321#322#21#210.
+        .321#00DC00#210.
+        .321#322#21#210.
+        .cb.3222#211.ba.
+        ....3222#211....
+        ...3222cb2111...
+        ...322ccbb211...
+        ..3322c..b2110..
+        ................"""),
+    "exo": ((STEEL, CYAN), """
+        ................
+        ..554..44..443..
+        .55443.43.44332.
+        .54435544443332.
+        .44325cddc43322.
+        ..332cd**dc322..
+        ..4.4cd**dc4.3..
+        ..4.54cddc43.3..
+        ..4..443333..3..
+        .554..4332..443.
+        .543..1111..432.
+        .543.443332.332.
+        .332..1111..221.
+        .....443332.....
+        ................
+        ................"""),
+    "module": ((GREEN, GOLD, CYAN), """
+        ................
+        ....d.d..d.c....
+        ....c.c..c.b....
+        ...3322222221...
+        .dc2111111111cb.
+        ...2100000011...
+        .dc210CDDC011cb.
+        ...210D**D011...
+        ...210D**D011...
+        .dc210CDDC011cb.
+        ...2100000011...
+        .dc2111111111cb.
+        ...2111111110...
+        ....c.c..c.b....
+        ....b.b..b.a....
+        ................"""),
+    "prisme": ((CYAN, MAGENTA, GOLD), """
+        ................
+        ......4*e....E..
+        .....34**e..EED.
+        ....334**ed..D..
+        ...3334**edd....
+        ...4444***eee...
+        ...3333**dddd...
+        ...2333**ddcc...
+        ...2333**ddcc...
+        ...2233**ddcc...
+        ...2223**dcbb...
+        ....222**ccb....
+        .....22**cb.....
+        ......2*eb......
+        .......3c.......
+        ................"""),
+    "coin": ((GOLD,), """
+        ................
+        .....444333.....
+        ...4433333322...
+        ..433222222221..
+        ..432220022211..
+        .43222000022221.
+        .43220032022211.
+        .43220042222211.
+        .33220042222211.
+        .33220033022211.
+        .33222000022111.
+        ..322240042211..
+        ..322222222111..
+        ...2222221111...
+        .....211111.....
+        ................"""),
+    "heart": ((RED,), """
+        ................
+        ...2222..2221...
+        ..223322222211..
+        .223*2222222211.
+        .223222*2222211.
+        .22222*2*222211.
+        .*****22*2*****.
+        ..2222222*2211..
+        ...2222222110...
+        ....22222110....
+        .....222110.....
+        ......2110......
+        .......10.......
+        ................
+        ................
+        ................"""),
+    "star": ((GOLD,), """
+        ................
+        .......42.......
+        .......42.......
+        ......4422......
+        ......4422......
+        .44444*43333333.
+        ..334***332221..
+        ...33***32211...
+        ....34**3211....
+        ....444*3221....
+        ...4433222211...
+        ...4332..2211...
+        ..433......211..
+        ..32........11..
+        ................
+        ................"""),
+    "attack": ((RED,), """
+        ................
+        .......32.......
+        .......32.......
+        .....333222.....
+        ....33....22....
+        ...33......22...
+        ...3........1...
+        .333...*3...111.
+        .222...32...111.
+        ...3........1...
+        ...22......11...
+        ....22....11....
+        .....222111.....
+        .......21.......
+        .......21.......
+        ................"""),
+    "shield": ((CYAN,), """
+        ................
+        ......4443......
+        ..444433333332..
+        ..400000000003..
+        ..402222111103..
+        ..402224411103..
+        ..40224**31103..
+        ..40224**31103..
+        ..302223311103..
+        ..302222111102..
+        ...3022211102...
+        ...3022211102...
+        ....30221102....
+        .....302102.....
+        ......3222......
+        ................"""),
+    "run": ((CORAL, STEEL, CYAN), """
+        ................
+        ................
+        .....222221.....
+        .CDD.2*f2f1.....
+        .....2f*221.....
+        ..CD.2222f1.....
+        .....2222211....
+        .CDD.22222f11...
+        .....2222222211.
+        ..CD.2222222fff.
+        .....2211222fff.
+        .....ffffffffff.
+        .....1111111111.
+        .....eeeeeeeeed.
+        ................
+        ................"""),
+    "bag": ((ORANGE, STEEL, NIGHT), """
+        ................
+        .....EEEEDD.....
+        .....E....D.....
+        ...3333333322...
+        ..333333332221..
+        ..222222222110..
+        ..222222222211..
+        ..22f*2222f*11..
+        ..222f*22f*211..
+        ..222f*2f*2211..
+        ..2222f*f22211..
+        ..2222ff222211..
+        ..222222221111..
+        ..111111111000..
+        ................
+        ................"""),
+    "scroll": ((STEEL, GREEN, MAGENTA), """
+        ................
+        ...3333333322...
+        ...3555555542...
+        ...35c5111142...
+        ...3555555542...
+        ...35c5111542...
+        ...3555555542...
+        ...35C5111142...
+        ...3555555542...
+        ...3535333542...
+        ...3555555442...
+        ...3544444442...
+        ...3322222222...
+        ...2222111111...
+        ................
+        ................"""),
+    "gear": ((STEEL, CYAN), """
+        ................
+        ......5443......
+        ......5443......
+        ...55.4443.44...
+        ...5544444433...
+        ....44433333....
+        .554443..333332.
+        .54443....33322.
+        .44433....33222.
+        .443333..332222.
+        ....33333322....
+        ...3333332222...
+        ...33.3322.22...
+        ......3322......
+        ......3222......
+        ................"""),
+    "person": ((NIGHT + CYAN[2:3], RUST, SKIN_LIGHT + CORAL), """
+        ................
+        .....cbb.b......
+        ....cbbbbbba....
+        ...cbbbbbbbba...
+        ...bbbCCbCBba...
+        ....bC#CC#Bb....
+        ....bCCCCCBa....
+        .....CCCCBB.....
+        .....FFFFEE.....
+        ....EFFFFEED....
+        ..433EEEEEE322..
+        .44333FE3333322.
+        .443333FE333322.
+        .455553FE355552.
+        ................
+        ................"""),
+    "map": ((CYAN, MAGENTA), """
+        ................
+        ........ccc.....
+        .......cddcb....
+        .......d**cb....
+        .333...c**cb....
+        .332330cccbb033.
+        .3323320ccb0323.
+        .22222210b03323.
+        .33233220b03323.
+        .33233212033323.
+        .332332cc133323.
+        .3c2cc212122222.
+        .22233211122323.
+        ....2211....222.
+        ................
+        ................"""),
+    "echo": ((VIOLET, CYAN, MAGENTA), """
+        ................
+        .....dddCCC.....
+        ...dd210001CC...
+        ..de20000001CC..
+        ..d2000**0001C..
+        .d2000e**E0001C.
+        .d2000e**E0001C.
+        .d10000**00001C.
+        .c1000e**E0001B.
+        .c100e****E001B.
+        .c10d**44**C01B.
+        ..c0d443344C0B..
+        ..cbd332233CBB..
+        ...bbc2222BBB...
+        .....bbbBBB.....
+        ................"""),
+    "badge": ((STEEL, GOLD, RUST + SKIN_LIGHT[1:]), """
+        ................
+        ......c..b......
+        ......cccb......
+        .......43.......
+        ...5555##5544...
+        ...5555555544...
+        ...eddddcccbb...
+        ...5BBB555544...
+        ...5BEE533354...
+        ...5EED555544...
+        ...5CCC533354...
+        ...5CCC555544...
+        ...4444444443...
+        ...3333333322...
+        ................
+        ................"""),
+    "cassette": ((MAGENTA, STEEL, NIGHT), """
+        ................
+        ................
+        ..333333332222..
+        .32222222222221.
+        .32ffffffffee21.
+        .32fddddddddd21.
+        .32ffffffffee21.
+        .32eAAAAAAAAd21.
+        .32eA*BeeB*Ad21.
+        .32eAAAAAAAAd21.
+        .32222222222211.
+        .32211111111211.
+        .22111B11B11111.
+        ..111111111111..
+        ................
+        ................"""),
+    "fusible": ((STEEL, GOLD), """
+        ................
+        ................
+        ................
+        ................
+        .554........554.
+        .55455555555443.
+        .543abccccba432.
+        .543bcddddcb432.
+        .543**d**d**432.
+        .543bcddddcb432.
+        .433abccccba332.
+        .33233333333221.
+        .332........221.
+        ................
+        ................
+        ................"""),
+    "colis": ((RUST, ORANGE, CYAN), """
+        ................
+        ......3333......
+        ....dd333333....
+        ..33dddd333333..
+        .33333dddd33333.
+        .DE33333dddd3ED.
+        .22DE3333ddED11.
+        .2222DE33EDc111.
+        .222222EE1cc111.
+        .2**222211cc111.
+        .2****2211bb111.
+        .22***2211bb111.
+        ..222222111111..
+        ....22221111....
+        ......2211......
+        ................"""),
+    "ampoule": ((GREEN, STEEL), """
+        ................
+        ......fe........
+        ......3e........
+        ......3d........
+        ......ed........
+        .....f32d...3...
+        ....f3322d.232..
+        ...f332221d.3...
+        ...f32*221d.....
+        ...f3***21d.3...
+        ...f32*221d.....
+        ...f322221d.....
+        ...f222211d.....
+        ...e211110c.....
+        ....dddccc......
+        ................"""),
 }
 
 
-def _grid(rows, pal=PAL):
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    assert len(rows) == S and all(len(r) == S for r in rows), rows
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != ".":
-                img.putpixel((x, y), pal[ch])
-    return img
+# Bulle d'encre au filet néon ; le symbole de 12×10 se pose dedans, dans la même rampe.
+BUBBLE = """
+        ................
+        ..333333322222..
+        .3############2.
+        .3############2.
+        .3############2.
+        .3############2.
+        .3############2.
+        .3############2.
+        .2############1.
+        .2############1.
+        .2############1.
+        .2############1.
+        ..22222##11111..
+        ......2##1......
+        .......21.......
+        ................"""
 
-
-def _mirror(left_rows, swap):
-    """Construit une icône symétrique à partir de la moitié gauche (8 colonnes), ombrage échangé à droite."""
-    rows = []
-    for r in left_rows:
-        right = "".join(swap.get(ch, ch) for ch in reversed(r))
-        rows.append(r + right)
-    return rows
-
-
-# ---------------------------------------------------------------- dessins
-
-POTION = [
-    "................",
-    "................",
-    "......cccc......",
-    "......CCCC......",
-    ".......gG.......",
-    "......gggG......",
-    ".....LRRRRr.....",
-    "....LwRRRRRr....",
-    "....LwRRRRRr....",
-    "....RRRRRRRr....",
-    "....RRRRRRrr....",
-    ".....RRRRrr.....",
-    "......rrrr......",
-    "................",
-    "................",
-    "................",
-]
-
-POTION_BIG = [
-    "................",
-    "......cccc......",
-    "......CCCC......",
-    ".......gG.......",
-    "......gggG......",
-    ".....NMMMMm.....",
-    "...NNMMMMMMmm...",
-    "..NNwMMMMMMMmm..",
-    "..NwwMMMMMMMMm..",
-    "..NwMMMMMMMMMm..",
-    "..MMMMMMMMMMmm..",
-    "..MMMMMMMMMmmm..",
-    "...MMMMMMMmmm...",
-    "....mmmmmmmm....",
-    "................",
-    "................",
-]
-
-ANTIDOTE = [
-    "................",
-    "................",
-    "......cccc......",
-    "......CCCC......",
-    ".......gG.......",
-    ".......gG.......",
-    "......FEEe......",
-    ".....FEEEEe.....",
-    ".....FwEEEe.....",
-    ".....EwWWEe.....",
-    ".....EWFWEe.....",
-    ".....EEWWEe.....",
-    ".....EEEEee.....",
-    "......eeee......",
-    "................",
-    "................",
-]
-
-VIAL = [
-    "................",
-    "...........Z....",
-    "..........ZwZ...",
-    "......cc...Z....",
-    "......CC........",
-    "......gG........",
-    ".....gZYG.......",
-    ".....ZwYy.......",
-    ".....ZwYy.......",
-    ".....YZYy.......",
-    ".....YYYy.......",
-    ".....YYyy.......",
-    "......yy........",
-    "................",
-    "..Z.............",
-    "................",
-]
-
-VEST = [
-    "................",
-    "................",
-    "...QQa....QAa...",
-    "..QQAa....QAAa..",
-    "..QAAAa..aAAAa..",
-    "..QAAAAaaAAAAa..",
-    "..QAAAAAAAAAAa..",
-    "..QAAAaYYaAAAa..",
-    "..QAAAAAAAAAAa..",
-    "..QAAAaYYaAAAa..",
-    "..QAAAAAAAAAAa..",
-    "..QAAAAAAAAAAa..",
-    "..aaaaaaaaaaaa..",
-    "................",
-    "................",
-    "................",
-]
-
-COAT_LEFT = [
-    "........",
-    "........",
-    "....XXPY",
-    "...XXPPY",
-    "..XXPPPY",
-    ".XXXPPPY",
-    ".XXPPPPY",
-    ".XXPPPPY",
-    ".XXPPPPY",
-    ".YY.PPPY",
-    "....PPPY",
-    "....PPPY",
-    "....YYYY",
-    "........",
-    "........",
-    "........",
-]
-
-CHARM = [
-    "................",
-    "...y........y...",
-    "....y......y....",
-    ".....y....y.....",
-    "......y..y......",
-    ".......YY.......",
-    "....KKKYYKKK....",
-    "...KwKKKKKKKk...",
-    "...KwKKKKKKKk...",
-    "...KKKKKKKKkk...",
-    "....KKKKKKkk....",
-    ".....KKKKkk.....",
-    "......KKkk......",
-    ".......kk.......",
-    "................",
-    "................",
-]
-
-SHARD = [
-    "................",
-    ".........f......",
-    "........fD......",
-    ".......fDDd.....",
-    ".......fwDd.....",
-    "......fDwDdd....",
-    "......fDDDdd....",
-    ".....fDDwDdd....",
-    ".....fDDDDdd....",
-    "....fDDDDdd.....",
-    "....fDDDDdd.....",
-    ".....fDDDd......",
-    ".....fDDd.......",
-    "......fd........",
-    "................",
-    "................",
-]
-
-HEART = [
-    "................",
-    "................",
-    "................",
-    "...RRRR..RRRR...",
-    "..RLLRRRRRRRRr..",
-    "..RLwRRRRRRRRr..",
-    "..RLRRRRRRRRRr..",
-    "..RRRRRRRRRRrr..",
-    "...RRRRRRRRrr...",
-    "....RRRRRRrr....",
-    ".....RRRRrr.....",
-    "......RRrr......",
-    ".......rr.......",
-    "................",
-    "................",
-    "................",
-]
-
-SHIELD = [
-    "................",
-    "..SSSSSSSSSSss..",
-    "..SUUUUUUUUUus..",
-    "..SUIUUUUUUUus..",
-    "..SUIUUYYUUUus..",
-    "..SUUUYZZYUUus..",
-    "..SUUUYZZYUUus..",
-    "..SUUUUYYUUuus..",
-    "...SUUUUUUUus...",
-    "...SUUUUUUuus...",
-    "....SUUUUuus....",
-    ".....SUUuus.....",
-    "......Suus......",
-    ".......ss.......",
-    "................",
-    "................",
-]
-
-BOOT = [
-    "................",
-    "................",
-    ".......JHHHh....",
-    ".......JHHHh....",
-    ".......cccCC....",
-    ".......JHHHh....",
-    ".......JHHHh....",
-    ".......JHHHHh...",
-    ".......JHHHHHh..",
-    ".......JHHHHHHh.",
-    ".......JHHHHHHh.",
-    ".......hhhhhhhh.",
-    "................",
-    "................",
-    "................",
-    "................",
-]
-
-BAG = [
-    "................",
-    "................",
-    "......Q..a......",
-    "......QAAa......",
-    ".......Aa.......",
-    "......yYYy......",
-    ".....QAAAAa.....",
-    "....QAAAAAAa....",
-    "...QAAAAAAAAa...",
-    "...QAAAYYAAAa...",
-    "...QAAYZYyAAa...",
-    "...QAAAyyAAaa...",
-    "....aAAAAAaa....",
-    ".....aaaaaa.....",
-    "................",
-    "................",
-]
-
-SCROLL = [
-    "................",
-    "...WWWWWWWWWq...",
-    "...qWWWWWWWqq...",
-    "....WWWWWWWq....",
-    "....WqqqqqWq....",
-    "....WWWWWWWq....",
-    "....WqqqqWWq....",
-    "....WWWWWWWq....",
-    "....WqqqqqWq....",
-    "....WWWWWWWq....",
-    "....WqqqRRWq....",
-    "....WWWWRrWq....",
-    "...WWWWWWWWWq...",
-    "...qWWWWWWWqq...",
-    "................",
-    "................",
-]
-
-PERSON = [
-    "................",
-    "......VVVv......",
-    ".....VwVVVv.....",
-    ".....VVVVVv.....",
-    ".....VVVVVv.....",
-    ".....VVVVVv.....",
-    "......VVvv......",
-    "................",
-    ".....VVVVVv.....",
-    "...VwVVVVVVvv...",
-    "..VwVVVVVVVVvv..",
-    "..VVVVVVVVVVvv..",
-    "..VVVVVVVVVVvv..",
-    "..vvvvvvvvvvvv..",
-    "................",
-    "................",
-]
-
-
-def _sword(blade, blade_l, blade_d, guard, guard_d, grip, length=8, gem=None, ox=0, oy=0):
-    """Épée en diagonale (pointe en haut à droite) ; renvoie le calque sans contour."""
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    bx, by = 6 + ox, 9 + oy
-    for i in range(length):
-        put_px(img, bx + i, by - i, blade)
-        put_px(img, bx - 1 + i, by - i, blade_l)
-        put_px(img, bx + i, by + 1 - i, blade_d)
-    put_px(img, bx + length, by - length, blade_l)
-    for t in range(-2, 4):
-        put_px(img, bx - 1 + t, by + t - 1, guard if t < 1 else guard_d)
-    put_px(img, bx - 2, by + 1, grip)
-    put_px(img, bx - 3, by + 2, grip)
-    put_px(img, bx - 2, by + 2, lerp_color(grip, rgba("#000000"), 0.3))
-    put_px(img, bx - 4, by + 3, guard)
-    put_px(img, bx - 4, by + 4, guard_d)
-    put_px(img, bx - 5, by + 3, guard_d)
-    if gem is not None:
-        # gemme sertie au centre de la garde + pommeau assorti
-        put_px(img, bx - 1, by, gem)
-        put_px(img, bx, by + 1, gem)
-        put_px(img, bx - 1, by + 1, PAL["I"])
-        put_px(img, bx - 4, by + 3, gem)
-        put_px(img, bx - 4, by + 4, PAL["u"])
-    return img
-
-
-def _icon_sword():
-    return add_outline(_sword(rgba("#d8a050"), rgba("#f6d08a"), rgba("#a06a2a"), PAL["Y"], PAL["y"], PAL["H"]), OUTLINE)
-
-
-def _icon_sword2():
-    return add_outline(_sword(PAL["S"], PAL["T"], PAL["s"], PAL["s"], rgba("#4a5468"), PAL["P"], length=9,
-                              gem=PAL["U"], ox=-1, oy=1), OUTLINE)
-
-
-def _icon_attack():
-    a = _sword(PAL["S"], PAL["T"], PAL["s"], PAL["Y"], PAL["y"], PAL["H"], length=7, ox=0, oy=1)
-    b = a.transpose(Image.FLIP_LEFT_RIGHT)
-    b.alpha_composite(a)
-    return add_outline(b, OUTLINE)
-
-
-def _icon_coin():
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    fill_ellipse(img, 8, 8, 6.5, 6.5, PAL["y"])
-    fill_ellipse(img, 7.6, 7.6, 5.8, 5.8, PAL["Y"])
-    fill_ellipse(img, 8, 8, 3.6, 3.6, PAL["y"])
-    fill_ellipse(img, 7.8, 7.8, 2.8, 2.8, PAL["Y"])
-    for x, y in ((4, 5), (5, 4), (6, 3), (4, 6)):
-        put_px(img, x, y, PAL["Z"])
-    put_px(img, 7, 7, PAL["Z"])
-    put_px(img, 7, 6, PAL["Z"])
-    return add_outline(img, OUTLINE)
-
-
-def _icon_star():
-    """Soleil-étoile : quatre longs rayons, quatre courts, cœur blanc."""
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    for y in range(S):
-        for x in range(S):
-            dx, dy = x + 0.5 - 8, y + 0.5 - 8
-            r = math.hypot(dx, dy)
-            th = math.atan2(dy, dx)
-            rad = 3.4 + 4.0 * max(0.0, math.cos(4 * th)) ** 10 + 2.2 * max(0.0, -math.cos(4 * th)) ** 10
-            if r <= rad:
-                if r < 1.6:
-                    c = PAL["w"]
-                elif r < 3.0:
-                    c = PAL["Z"]
-                elif r > rad - 1.3 and r > 4.2:
-                    c = PAL["O"]
-                else:
-                    c = PAL["Y"] if dx + dy < 1.5 else PAL["y"]
-                img.putpixel((x, y), c)
-    return add_outline(img, OUTLINE)
-
-
-def _icon_gear():
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    for y in range(S):
-        for x in range(S):
-            dx, dy = x + 0.5 - 8, y + 0.5 - 8
-            r = math.hypot(dx, dy)
-            th = math.atan2(dy, dx)
-            tooth = math.cos(8 * th) > 0.15
-            if r <= (6.6 if tooth else 5.0) and r >= 2.0:
-                lit = dx + dy < -1.0
-                c = rgba("#c0c8d4") if lit else (rgba("#5e6472") if dx + dy > 2.5 else rgba("#8d95a6"))
-                if 2.0 <= r < 3.0:
-                    c = rgba("#5e6472")
-                img.putpixel((x, y), c)
-    return add_outline(img, OUTLINE)
-
-
-def _icon_run():
-    img = add_outline(_grid(BOOT), OUTLINE)
-    for y, x0, x1 in ((5, 2, 5), (7, 1, 5), (9, 3, 5)):
-        for x in range(x0, x1 + 1):
-            put_px(img, x, y, rgba("#cfefff") if x > x0 else rgba("#8fd3ff"))
-    return img
-
-
-def _icon_vial():
-    img = add_outline(_grid(VIAL), OUTLINE)
-    # halo doré : la fiole luit
-    for y in range(S):
-        for x in range(S):
-            if img.getpixel((x, y))[3] == 0:
-                d = math.hypot(x + 0.5 - 7.5, y + 0.5 - 9.5)
-                if d < 5.5:
-                    put_px(img, x, y, rgba("#ffd257", int(110 * (1 - d / 5.5))))
-    return img
-
-
-def _icon_coat():
-    rows = _mirror(COAT_LEFT, {"X": "p", "P": "P"})
-    rows[5] = rows[5][:9] + "Y" + rows[5][10:]
-    rows[8] = rows[8][:9] + "Y" + rows[8][10:]
-    return add_outline(_grid(rows), OUTLINE)
-
-
-def _icon(rows):
-    return add_outline(_grid(rows), OUTLINE)
-
-
-ICONS = [
-    ("potion", lambda: _icon(POTION)),
-    ("potion_big", lambda: _icon(POTION_BIG)),
-    ("antidote", lambda: _icon(ANTIDOTE)),
-    ("vial", _icon_vial),
-    ("sword", _icon_sword),
-    ("sword2", _icon_sword2),
-    ("armor", lambda: _icon(VEST)),
-    ("armor2", _icon_coat),
-    ("charm", lambda: _icon(CHARM)),
-    ("shard", lambda: _icon(SHARD)),
-    ("coin", _icon_coin),
-    ("heart", lambda: _icon(HEART)),
-    ("star", _icon_star),
-    ("attack", _icon_attack),
-    ("shield", lambda: _icon(SHIELD)),
-    ("run", _icon_run),
-    ("bag", lambda: _icon(BAG)),
-    ("scroll", lambda: _icon(SCROLL)),
-    ("gear", _icon_gear),
-    ("person", lambda: _icon(PERSON)),
-]
-
-
-def build_icons(path: str) -> None:
-    sheet = Image.new("RGBA", (S * len(ICONS), S), (0, 0, 0, 0))
-    for i, (_, fn) in enumerate(ICONS):
-        sheet.alpha_composite(fn(), (i * S, 0))
-    sheet.save(path)
-
-
-# ---------------------------------------------------------------- émotes
-
-BUBBLE = [
-    "................",
-    "................",
-    "...wwwwwwwwww...",
-    "..wwwwwwwwwwww..",
-    "..wwwwwwwwwwww..",
-    "..wwwwwwwwwwww..",
-    "..wwwwwwwwwwww..",
-    "..wwwwwwwwwwww..",
-    "..wwwwwwwwwwww..",
-    "..wwwwwwwwwwww..",
-    "...wwwwwwwwww...",
-    "......www.......",
-    ".......w........",
-    "................",
-    "................",
-    "................",
-]
-
-EMOTE_SYMBOLS = {
-    "exclaim": [
-        (7, 3, "RR"), (7, 4, "RR"), (7, 5, "RR"), (7, 6, "rr"), (7, 7, "rr"), (7, 9, "RR"),
-    ],
-    "question": [
-        (6, 3, "UUUU"), (5, 4, "UU"), (9, 4, "UU"), (9, 5, "UU"), (8, 6, "UU"), (7, 7, "uU"), (7, 9, "UU"),
-    ],
-    "dots": [(3, 6, "ss"), (3, 7, "ss"), (7, 6, "ss"), (7, 7, "ss"), (11, 6, "ss"), (11, 7, "ss")],
-    "note": [
-        (6, 3, "PPPPPP"), (6, 4, "P....P"), (6, 5, "P....P"), (6, 6, "P....P"), (6, 7, "P...XP"),
-        (4, 8, "XPP..PPP"), (4, 9, "PPp..PPp"),
-    ],
-    "heart": [
-        (5, 3, "RR..RR"), (4, 4, "RLRRRRRr"), (4, 5, "RLRRRRRr"), (5, 6, "RRRRrr"), (6, 7, "RRrr"), (7, 8, "rr"),
-    ],
-    "anger": [
-        (5, 3, "R...R"), (4, 4, "RR...RR"), (4, 7, "RR...RR"), (5, 8, "R...R"),
-    ],
-    "sweat": [
-        (7, 3, "UU"), (6, 4, "UIUU"), (5, 5, "UIwUUu"), (5, 6, "UIUUUu"), (5, 7, "UUUUuu"), (6, 8, "UUuu"),
-    ],
-    "sparkle": [
-        (6, 2, "Y"), (6, 3, "Y"), (5, 4, "YZY"), (3, 5, "YYZwZYY"), (5, 6, "YZY"), (6, 7, "Y"), (6, 8, "Y"),
-        (11, 6, "Y"), (10, 7, "YZY"), (11, 8, "Y"),
-    ],
+EMOTES = {
+    "exclaim": ((GOLD,), """
+        ............
+        ....4433....
+        ....4433....
+        ....4433....
+        ....4332....
+        .....32.....
+        ............
+        .....43.....
+        .....32.....
+        ............"""),
+    "question": ((CYAN,), """
+        ............
+        ...444433...
+        ..444.4333..
+        .......333..
+        ......333...
+        .....333....
+        ............
+        .....43.....
+        .....32.....
+        ............"""),
+    "dots": ((STEEL[1:],), """
+        ............
+        ............
+        ............
+        ............
+        .44..44..44.
+        .43..43..43.
+        ............
+        ............
+        ............
+        ............"""),
+    "music": ((GREEN,), """
+        ............
+        ...33333332.
+        ...33222222.
+        ...3......2.
+        ...3......2.
+        ..33.....22.
+        .333....222.
+        .332....221.
+        ............
+        ............"""),
+    "heart": ((MAGENTA,), """
+        ............
+        ..333..332..
+        .3*33333322.
+        .3*33333322.
+        .3333333222.
+        ..33333222..
+        ...333222...
+        ....3322....
+        .....32.....
+        ............"""),
+    "anger": ((RED,), """
+        ............
+        .33......22.
+        .333....222.
+        ..333..222..
+        ..3*3..2*2..
+        ...33..22...
+        ............
+        ...322222...
+        ..33....22..
+        ............"""),
+    "sweat": ((CYAN,), """
+        ............
+        ....4.......
+        ....43......
+        ...443...4..
+        ..*4332..43.
+        ..*4332.433.
+        .*433322.3..
+        .4333322....
+        ..33222.....
+        ............"""),
+    "sparkle": ((VIOLET, CYAN, MAGENTA), """
+        ....*.......
+        ....*....d..
+        ...d*D..d*D.
+        ...d*D...D..
+        .dd***DD....
+        ...d*D......
+        ...d*D......
+        ....*.......
+        ....*.......
+        ............"""),
 }
-EMOTE_ORDER = ["exclaim", "question", "dots", "note", "heart", "anger", "sweat", "sparkle"]
 
 
-def _emote(name):
-    img = add_outline(_grid(BUBBLE), OUTLINE)
-    for x, y, run in EMOTE_SYMBOLS[name]:
-        for i, ch in enumerate(run):
-            if ch != ".":
-                img.putpixel((x + i, y), PAL[ch])
+def _emote(ramps, text):
+    """Bulle et symbole assemblés."""
+    img = _draw(ramps, BUBBLE)
+    img.alpha_composite(_paint(ramps, text, 12, 10), (2, 2))
     return img
-
-
-def build_emotes(path: str) -> None:
-    sheet = Image.new("RGBA", (S * len(EMOTE_ORDER), S), (0, 0, 0, 0))
-    for i, name in enumerate(EMOTE_ORDER):
-        sheet.alpha_composite(_emote(name), (i * S, 0))
-    sheet.save(path)
 
 
 def build_all(root: str) -> None:
     ui = os.path.join(root, "assets", "ui")
     os.makedirs(ui, exist_ok=True)
-    build_icons(os.path.join(ui, "icons.png"))
-    build_emotes(os.path.join(ui, "emotes.png"))
+    strip([_draw(*d) for d in ICONS.values()], S, S).save(os.path.join(ui, "icons.png"))
+    strip([_emote(*d) for d in EMOTES.values()], S, S).save(os.path.join(ui, "emotes.png"))
 
 
 if __name__ == "__main__":
-    build_all(os.path.dirname(HERE))
+    build_all(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

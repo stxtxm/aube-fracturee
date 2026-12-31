@@ -4,11 +4,14 @@ extends Node2D
 ## particules d'ambiance. Ne connaît rien du gameplay : voir world.gd.
 
 const TILE := 32
+## Rangées dessinées au-delà du haut et du bas, là où la caméra dépasse (world.gd › _frame_camera).
+const OVERSCAN := 6
 
 enum Tile { GRASS, TALL, PATH, WATER, TREE, FLOWER, WALL, ROOF, DOOR, SIGN, SAND }
 
-const TILESET_TEX := preload("res://assets/tileset.png")
-const TREES_TEX := preload("res://assets/trees.png")
+## Un jeu de tuiles par quartier : <thème>.png et <thème>_trees.png.
+const TILESET_PATH := "res://assets/tilesets/%s.png"
+const DEFAULT_LIGHTS := ["#ffd16b"]
 
 const WATER_FRAG_SHADER := """
 shader_type canvas_item;
@@ -45,9 +48,13 @@ void vertex() {
 """
 
 var tiles: Array = []
+## Données de la carte : tileset, lights, motes, steam, butterflies (docs/CONTENT.md).
+var data: Dictionary = {}
 var map_width := 0
 var map_height := 0
 
+var _tileset_tex: Texture2D
+var _trees_tex: Texture2D
 var _ground_layer: TileMapLayer
 var _water_layer: TileMapLayer
 var _tall_grass_layer: TileMapLayer
@@ -88,10 +95,14 @@ static func solid(tile: int) -> bool:
 	return tile == Tile.TREE or tile == Tile.WATER or tile == Tile.WALL or tile == Tile.ROOF or tile == Tile.SIGN
 
 
-func setup(grid: Array, w: int, h: int) -> void:
+func setup(grid: Array, w: int, h: int, map_data: Dictionary = {}) -> void:
 	tiles = grid
+	data = map_data
 	map_width = w
 	map_height = h
+	var theme := str(data.get("tileset", "souvenir"))
+	_tileset_tex = load(TILESET_PATH % theme)
+	_trees_tex = load(TILESET_PATH % (theme + "_trees"))
 	_clear_layers()
 	_build_layers()
 	_populate_layers()
@@ -99,11 +110,10 @@ func setup(grid: Array, w: int, h: int) -> void:
 	set_process(true)
 
 
+## Tuile d'une case ; hors de la carte, le bord se prolonge.
 func tile_at(cell: Vector2i) -> int:
-	if cell.x < 0 or cell.y < 0 or cell.x >= map_width or cell.y >= map_height:
-		return Tile.TREE
-	var row: PackedByteArray = tiles[cell.y]
-	return int(row[cell.x])
+	var row: PackedByteArray = tiles[clampi(cell.y, 0, map_height - 1)]
+	return int(row[clampi(cell.x, 0, map_width - 1)])
 
 
 func trigger_grass_rustle(cell: Vector2i) -> void:
@@ -170,7 +180,7 @@ func _build_layers() -> void:
 	_configure_layer(_water_layer, "WaterLayer", world_ts, -1)
 	var water_mat := ShaderMaterial.new()
 	water_mat.shader = _water_shader
-	water_mat.set_shader_parameter("frame_step_v", float(TILE) / float(TILESET_TEX.get_height()))
+	water_mat.set_shader_parameter("frame_step_v", float(TILE) / float(_tileset_tex.get_height()))
 	_water_layer.material = water_mat
 
 	_tall_grass_layer = TileMapLayer.new()
@@ -188,7 +198,8 @@ func _build_layers() -> void:
 	_configure_layer(_tree_top_layer, "TreeTopLayer", tree_ts, 3)
 	var tree_sway_mat := ShaderMaterial.new()
 	tree_sway_mat.shader = _sway_shader
-	tree_sway_mat.set_shader_parameter("amplitude", 0.75)
+	# En ville les obstacles sont rigides (conteneurs, colonnes) : seuls les arbres du souvenir ondulent.
+	tree_sway_mat.set_shader_parameter("amplitude", 0.75 if data.get("tileset") == "souvenir" else 0.0)
 	tree_sway_mat.set_shader_parameter("speed", 1.4)
 	_tree_top_layer.material = tree_sway_mat
 
@@ -200,10 +211,10 @@ func _create_world_tileset() -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
 	var src := TileSetAtlasSource.new()
-	src.texture = TILESET_TEX
+	src.texture = _tileset_tex
 	src.texture_region_size = Vector2i(TILE, TILE)
-	var cols := int(TILESET_TEX.get_width() / TILE)
-	var rows := int(TILESET_TEX.get_height() / TILE)
+	var cols := int(_tileset_tex.get_width() / TILE)
+	var rows := int(_tileset_tex.get_height() / TILE)
 	for r in rows:
 		for c in cols:
 			src.create_tile(Vector2i(c, r))
@@ -215,9 +226,9 @@ func _create_tree_tileset() -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
 	var src := TileSetAtlasSource.new()
-	src.texture = TREES_TEX
+	src.texture = _trees_tex
 	src.texture_region_size = Vector2i(48, 28)
-	var variants := maxi(1, int(TREES_TEX.get_width() / 48))
+	var variants := maxi(1, int(_trees_tex.get_width() / 48))
 	for v in variants:
 		var top_coord := Vector2i(v, 0)
 		var bot_coord := Vector2i(v, 1)
@@ -234,8 +245,8 @@ func _create_tree_tileset() -> TileSet:
 
 
 func _populate_layers() -> void:
-	var tree_variants := maxi(1, int(TREES_TEX.get_width() / 48))
-	for y in map_height:
+	var tree_variants := maxi(1, int(_trees_tex.get_width() / 48))
+	for y in range(-OVERSCAN, map_height + OVERSCAN):
 		for x in map_width:
 			var cell := Vector2i(x, y)
 			var tile := tile_at(cell)
@@ -275,17 +286,13 @@ func _populate_layers() -> void:
 						_ground_layer.set_cell(cell, 0, Vector2i(col, 6))
 				Tile.WALL:
 					var is_upper_wall := tile_at(Vector2i(x, y - 1)) == Tile.ROOF
-					if is_upper_wall:
-						var wcol := 5 if (x % 2 == 0) else 4
-						_ground_layer.set_cell(cell, 0, Vector2i(wcol, 7))
-					else:
-						var wcol := 5 if (x % 2 == 0) else 4
-						_ground_layer.set_cell(cell, 0, Vector2i(wcol, 6))
-						if wcol == 5:
-							_add_warm_glow(Vector2(x * TILE + 16, y * TILE + 14), 26.0)
+					var wcol := 5 if x % 3 == 1 else 4
+					_ground_layer.set_cell(cell, 0, Vector2i(wcol, 7 if is_upper_wall else 6))
+					if wcol == 5 and not is_upper_wall:
+						_add_glow(Vector2(x * TILE + 16, y * TILE + 14), 26.0, h)
 				Tile.DOOR:
 					_ground_layer.set_cell(cell, 0, Vector2i(6, 6))
-					_add_warm_glow(Vector2(x * TILE + 5, y * TILE + 12), 28.0)
+					_add_glow(Vector2(x * TILE + 16, y * TILE + 12), 28.0, h)
 				Tile.SIGN:
 					_ground_layer.set_cell(cell, 0, Vector2i(7, 6))
 				_:
@@ -351,10 +358,11 @@ func _roof_col(x: int, y: int) -> int:
 	return 1
 
 
-func _add_warm_glow(world_pos: Vector2, radius: float) -> void:
+## Lueur d'une fenêtre ou d'une porte, dans une des couleurs « lights » de la carte.
+func _add_glow(world_pos: Vector2, radius: float, seed_value: int) -> void:
 	if _glow_tex == null:
 		var grad := Gradient.new()
-		grad.colors = PackedColorArray([Color(1.0, 0.82, 0.42, 0.75), Color(1.0, 0.72, 0.25, 0.0)])
+		grad.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.75), Color(1.0, 1.0, 1.0, 0.0)])
 		_glow_tex = GradientTexture2D.new()
 		_glow_tex.gradient = grad
 		_glow_tex.fill = GradientTexture2D.FILL_RADIAL
@@ -371,13 +379,14 @@ func _add_warm_glow(world_pos: Vector2, radius: float) -> void:
 	s.scale = Vector2.ONE * (radius / 24.0)
 	s.z_index = 2
 	s.material = _glow_mat
-	s.modulate.a = 0.34
+	var lights: Array = data.get("lights", DEFAULT_LIGHTS)
+	s.modulate = Color(Color(str(lights[seed_value % lights.size()])), 0.34)
 	add_child(s)
 	_glow_nodes.append(s)
 
 
 func _build_ambient_fx() -> void:
-	# Pool de particules pour froissement d'herbes hautes (zéro allocation pendant le jeu)
+	# Étincelles des parasites traversés (réserve fixe : zéro allocation pendant le jeu)
 	for i in 4:
 		var p := CPUParticles2D.new()
 		p.emitting = false
@@ -392,13 +401,13 @@ func _build_ambient_fx() -> void:
 		p.initial_velocity_max = 36.0
 		p.scale_amount_min = 1.6
 		p.scale_amount_max = 2.8
-		p.color = Color("#8be06e")
+		p.color = Color("#7df2ff")
 		p.z_index = 2
 		add_child(p)
 		_rustle_pool.append(p)
 
-	# Fumée de cheminée si un toit avec cheminée est présent
-	for y in map_height:
+	# Vapeur des toits équipés (climatisation, cheminée)
+	for y in map_height if bool(data.get("steam", false)) else 0:
 		for x in map_width:
 			if tile_at(Vector2i(x, y)) == Tile.ROOF and _roof_col(x, y) == 3 and tile_at(Vector2i(x, y - 1)) != Tile.ROOF:
 				var smoke := CPUParticles2D.new()
@@ -416,7 +425,7 @@ func _build_ambient_fx() -> void:
 				smoke.z_index = 4
 				add_child(smoke)
 
-	# Lucioles / pollens d'aube focalisés autour du champ de vision
+	# Poussières lumineuses focalisées autour du champ de vision
 	_motes = CPUParticles2D.new()
 	_motes.position = Vector2(float(map_width) * 0.25 * float(TILE), float(map_height) * 0.25 * float(TILE))
 	_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
@@ -431,13 +440,13 @@ func _build_ambient_fx() -> void:
 	_motes.initial_velocity_max = 11.0
 	_motes.scale_amount_min = 1.3
 	_motes.scale_amount_max = 2.4
-	_motes.color = Color(1.0, 0.94, 0.68, 0.48)
+	_motes.color = Color(Color(str(data.get("motes", "#fff0ad"))), 0.48)
 	_motes.z_index = 4
 	add_child(_motes)
 
 	# Petits papillons sur les massifs de fleurs
 	var flower_colors := [Color("#fff3a8"), Color("#ffa8c8"), Color("#9cd8ff")]
-	for y in map_height:
+	for y in map_height if bool(data.get("butterflies", false)) else 0:
 		for x in map_width:
 			if tile_at(Vector2i(x, y)) == Tile.FLOWER and _hash(x, y) % 4 == 0 and _butterflies.size() < 7:
 				var idx := _butterflies.size()

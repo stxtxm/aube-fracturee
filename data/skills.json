@@ -1,6 +1,7 @@
 {
-  "dawn_strike": {"name": "Frappe d'aube", "level": 1, "ap": 2, "power": 1.8, "timed": true, "vfx": "slash_gold", "desc": "Coup puissant (×1,8). Frappe au bon moment !"},
-  "second_wind": {"name": "Second souffle", "level": 3, "ap": 3, "heal_pct": 0.45, "cure": "poison", "vfx": "heal", "desc": "Rend 45 % des PV et soigne le poison."},
-  "flash_cut": {"name": "Taille-éclair", "level": 5, "ap": 2, "power": 1.0, "timed": true, "effect": "stun", "chance": 0.7, "vfx": "slash_blue", "desc": "Dégâts normaux, 70 % d'étourdir."},
-  "sunburst": {"name": "Rayon solaire", "level": 8, "ap": 4, "power": 2.8, "timed": true, "vfx": "burst", "desc": "Déchaîne l'aube (×2,8)."}
+  "tir_charge": {"name": "Tir chargé", "level": 1, "ap": 2, "power": 1.8, "timed": true, "vfx": "burst", "desc": "Un rayon épais (×1,8). Tire au bon moment !"},
+  "iem": {"name": "Décharge IEM", "level": 3, "ap": 2, "power": 1.0, "timed": true, "effect": "stun", "chance": 0.7, "strong": "machine", "vfx": "emp", "desc": "Forte contre les machines, peut les figer."},
+  "regen": {"name": "Nano-soin", "level": 4, "ap": 3, "heal_pct": 0.45, "cure": "poison", "vfx": "heal", "desc": "Rend 45 % des PV et purge les virus."},
+  "rafale": {"name": "Rafale", "level": 6, "ap": 3, "power": 0.85, "hits": 3, "timed": true, "vfx": "impact", "desc": "Trois tirs. Peu d'effet sur les blindages."},
+  "rayon_aube": {"name": "Rayon d'aube", "level": 8, "ap": 4, "power": 2.4, "timed": true, "strong": "remanent", "vfx": "burst", "desc": "Fort contre les rémanents (×2,4)."}
 }

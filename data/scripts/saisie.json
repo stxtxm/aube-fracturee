@@ -1,0 +1,11 @@
+{
+  "commands": [
+    {"cmd": "camera", "to": [14, 15], "time": 0.6},
+    {"cmd": "say", "who": "Huissier automate", "text": "« Saisie de confort thermique. Motif : retard de onze crédits. »"},
+    {"cmd": "say", "who": "Voisine", "text": "C'est le radiateur de la petite. On est en décembre."},
+    {"cmd": "say", "who": "Huissier automate", "text": "« La petite n'est pas signataire. »"},
+    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Repose ce radiateur.", "then": [{"cmd": "battle", "enemy": "huissier", "on_win": [{"cmd": "set_flag", "flag": "saisie_empechee"}, {"cmd": "set_flag", "flag": "saisie_faite"}, {"cmd": "say", "text": "Le radiateur retombe sur ses pieds. Il n'a pas eu le temps de refroidir."}, {"cmd": "say", "who": "Voisine", "text": "Onze crédits. Ils envoient une machine à quarante mille pour onze crédits."}, {"cmd": "say", "who": "Voisine", "text": "Prenez ça. Si, si. Ma mère disait qu'on ne remercie pas les gens avec les mains vides."}, {"cmd": "give_gold", "amount": 20}]}]}, {"text": "Passer son chemin.", "then": [{"cmd": "say", "text": "Tu passes. Dans ton dos, on débranche une prise. C'est un tout petit bruit."}]}]},
+    {"cmd": "set_flag", "flag": "saisie_faite"},
+    {"cmd": "camera", "follow": true, "time": 0.6}
+  ]
+}

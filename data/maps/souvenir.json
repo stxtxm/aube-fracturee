@@ -1,0 +1,45 @@
+{
+  "name": "L'île, l'été d'avant",
+  "tileset": "souvenir",
+  "tint": "#fff6e0",
+  "music": "souvenir",
+  "ambience": "waves_loop",
+  "weather": "none",
+  "motes": "#fff3b0",
+  "butterflies": 5,
+  "spawn": {"cell": [11, 16], "facing": "up"},
+  "legend": {".": "grass", "*": "flower", "=": "path", "s": "sand", "~": "water", "#": "tree"},
+  "rows": [
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~......~~~~~~~~~",
+    "~~~~~~~~........~~~~~~~~",
+    "~~~~~~..#..........~~~~~",
+    "~~~~~.......*.*.*#..~~~~",
+    "~~~~s*#....==.....*.s~~~",
+    "~~~~..*..*.==......*.~~~",
+    "~~s*#......==......#..s~",
+    "~~s......*.=====....*ss~",
+    "~~sss...#..=====.#*...~~",
+    "~~~~.*........==......s~",
+    "~~~s.#.....*..==....#ss~",
+    "~~~s*..*...=====......~~",
+    "~~~sss*....=====..#*.s~~",
+    "~~~~~s#*...==....**sss~~",
+    "~~~~~...sss==sss.*ss~~~~",
+    "~~~~~ssssss==sss.ss~~~~~",
+    "~~~~~~~~sss==sss.s~~~~~~",
+    "~~~~~~~~sss==sssss~~~~~~",
+    "~~~~~~~~~~~ss~~~~~~~~~~~"
+  ],
+  "zones": [
+    {"id": "ile", "name": "L'île, l'été d'avant", "rect": [0, 0, 24, 20]}
+  ],
+  "entities": [
+    {"id": "ines_phare", "kind": "npc", "cell": [11, 5], "sprite": "res://assets/characters/npc_ines.png", "facing": "down", "name": "Inès", "interact": "souvenir_ines", "if": {"any": ["!reveil", "ile_fin"]}},
+    {"id": "nocturne_souvenir", "kind": "npc", "cell": [14, 6], "sprite": "res://assets/characters/npc_nocturne.png", "facing": "left", "name": "Nocturne", "if": {"any": [["nocturne_la", "!reveil"], "duel", "ile_fin"]}},
+    {"id": "phare_souvenir", "kind": "prop", "cell": [11, 4], "size": [2, 2], "sprite": "res://assets/props/lighthouse.png", "frames": 2, "frame": 1, "glow": "#8a7a4c", "light": 110},
+    {"id": "photon_souvenir", "kind": "npc", "cell": [8, 6], "sprite": "res://assets/characters/npc_photon.png", "facing": "right", "name": "Photon", "interact": [{"cmd": "sfx", "id": "meow"}, {"cmd": "emote", "actor": "self", "icon": "heart", "wait": false}, {"cmd": "say", "text": "Photon, le chat d'Inès. Trois kilos de mauvaise foi, dont deux de poils."}], "wander": 1, "prompt": "Caresser", "if": "!reveil"},
+    {"id": "barque", "kind": "prop", "cell": [16, 15], "size": [2, 1], "sprite": "res://assets/props/wreck.png", "frames": 3, "frame": 0, "interact": [{"cmd": "say", "who": "kael", "text": "La barque de papa. On disait toujours qu'on la réparerait cet été."}]},
+    {"id": "feu_saint_jean", "kind": "prop", "cell": [8, 13], "sprite": "res://assets/props/campfire.png", "frames": 4, "fps": 8, "glow": "#a86c30", "light": 70, "interact": [{"cmd": "say", "who": "kael", "text": "Le feu de la Saint-Jean. Inès sautait par-dessus. Moi, je faisais le tour."}]}
+  ]
+}

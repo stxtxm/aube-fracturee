@@ -2,7 +2,7 @@ extends Node
 ## Scène principale : assemble le monde, l'interface et les systèmes, et
 ## orchestre écran titre → exploration → scripts → combats → menus.
 ## C'est aussi l'« hôte » du lecteur de scripts (world, dialogue,
-## start_battle(), open_shop()).
+## start_battle(), open_shop(), travel()).
 
 const World = preload("res://engine/world/world.gd")
 const Hud = preload("res://engine/ui/hud.gd")
@@ -28,6 +28,10 @@ var battle: BattleScreen
 var in_game := false
 ## Coupe les transitions longues et l'écran titre (tests automatisés).
 var fast := false
+## Menu demandé : il attend la fin du pas en cours, qui peut encore déclencher un combat ou une scène.
+var _menu_wanted := false
+## Quêtes déjà annoncées : id → terminée ?
+var _quests_seen: Dictionary = {}
 
 
 func _ready() -> void:
@@ -42,6 +46,7 @@ func _ready() -> void:
 	touch = TouchControls.new()
 	add_child(touch)
 	pause_menu = PauseMenu.new()
+	pause_menu.world = world
 	add_child(pause_menu)
 	shop_panel = ShopPanel.new()
 	add_child(shop_panel)
@@ -61,6 +66,8 @@ func _ready() -> void:
 		touch.set_action_label(text)
 	)
 	Game.changed.connect(func(_what: String) -> void: _update_objective())
+	# Les personnages déplacés par un script changent les passages libres.
+	runner.finished.connect(func() -> void: world.refresh_entities())
 	title.continue_pressed.connect(continue_game)
 	title.new_game_pressed.connect(new_game)
 	title.options_pressed.connect(pause_menu.open.bind(true))
@@ -78,9 +85,9 @@ func _ready() -> void:
 func show_title() -> void:
 	in_game = false
 	hud.hide()
-	title.show_title(updates.version_text())
 	Screen.fade(0.0, 0.6)
-	updates.on_game_started()
+	await title.show_title(updates.version_text())
+	updates.on_game_started()  # après le titre : un panneau qui s'ouvre ici doit garder la sélection
 	if not Content.errors.is_empty():
 		Game.notify("Contenu invalide (%d erreurs) : voir la console." % Content.errors.size(), "gear")
 
@@ -106,6 +113,8 @@ func _enter_world(fresh: bool) -> void:
 	await Screen.fade(1.0, 0.0 if fast else 0.45)
 	title.hide_title()
 	world.load_map(Game.map_id, Game.cell, Game.facing)
+	_quests_seen.clear()
+	_announce_quests()
 	in_game = true
 	hud.show()
 	hud.refresh(false)
@@ -120,11 +129,15 @@ func _enter_world(fresh: bool) -> void:
 # --- Exploration -------------------------------------------------------------
 
 func is_exploring() -> bool:
-	return in_game and battle == null and not runner.busy and not pause_menu.is_open() \
+	return in_game and battle == null and not _menu_wanted and not runner.busy and not pause_menu.is_open() \
 		and not shop_panel.is_open() and not updates.is_open()
 
 
 func _process(delta: float) -> void:
+	if _menu_wanted and not world.is_stepping():
+		_menu_wanted = false
+		if is_exploring():
+			pause_menu.open()
 	var exploring := is_exploring()
 	world.controllable = exploring
 	var show_touch := exploring and Controls.touch_controls_wanted() and not Screen.letterbox_on()
@@ -133,8 +146,8 @@ func _process(delta: float) -> void:
 	hud.visible = in_game and battle == null and not Screen.letterbox_on()
 	if in_game:
 		Game.playtime += delta
-		if hud.target != null and world.player != null:
-			_update_target()
+		if Engine.get_process_frames() % 12 == 0:
+			_update_objective()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -145,13 +158,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
-		pause_menu.open()
+		_menu_wanted = true
 
 
 func _notification(what: int) -> void:
-	# Bouton « retour » d'Android : ouvre le menu au lieu de quitter le jeu.
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_exploring():
-		pause_menu.open()
+	# Bouton « retour » d'Android : ouvre le menu ou ferme ce qui est ouvert.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		var event := InputEventAction.new()
+		event.action = "menu" if is_exploring() else "cancel"
+		event.pressed = true
+		Input.parse_input_event(event)
+		event = event.duplicate()
+		event.pressed = false
+		Input.parse_input_event(event)
 
 
 func _on_interact(entity: Dictionary) -> void:
@@ -161,7 +180,7 @@ func _on_interact(entity: Dictionary) -> void:
 func _on_trigger(entity: Dictionary) -> void:
 	if bool(entity.get("once", false)):
 		Game.set_flag("trigger:%s" % entity["id"])
-	var script: Variant = entity.get("touch")
+	var script: Variant = entity.get("touch", entity_commands(entity))
 	var commands: Array = Content.script_commands(script) if typeof(script) == TYPE_STRING else script
 	await runner.run(commands, {"self": str(entity.get("id"))})
 
@@ -170,8 +189,7 @@ func _on_encounter(zone: Dictionary) -> void:
 	var enemy := pick_enemy(zone)
 	if enemy.is_empty():
 		return
-	var bg := str(zone.get("battle_bg", world.map_data.get("battle_bg", "meadow")))
-	await runner.run([{"cmd": "battle", "enemy": enemy, "bg": bg}])
+	await runner.run([{"cmd": "battle", "enemy": enemy}])
 
 
 ## Tire un ennemi dans la table de rencontres de la zone (poids + conditions).
@@ -206,8 +224,13 @@ func entity_commands(entity: Dictionary) -> Array:
 			return [
 				{"cmd": "sfx", "id": "save"},
 				{"cmd": "heal"},
-				{"cmd": "say", "text": "La stèle d'aube pulse doucement… Tes forces te reviennent."},
+				{"cmd": "say", "text": "La borne bourdonne. Trente secondes d'aube, piratées sur le réseau de HELIA. Ça suffit pour se rappeler qui on est."},
 				{"cmd": "save", "ask": true},
+			]
+		"exit":
+			return [
+				{"cmd": "travel", "map": entity["map"], "to": entity["to"], "face": entity["dir"]},
+				{"cmd": "save"},
 			]
 		"chest":
 			var commands: Array = [{"cmd": "sfx", "id": "chest_open"}, {"cmd": "set_flag", "flag": "chest:%s" % id}, {"cmd": "wait", "time": 0.3}]
@@ -233,11 +256,23 @@ func open_shop(id: String) -> void:
 	await shop_panel.open(id)
 
 
+func travel(map_id: String, to: Vector2i, face: String, with_fade: bool = true) -> void:
+	if with_fade:
+		await Screen.fade(1.0, 0.0 if fast else 0.3)
+	world.load_map(map_id, to, Game.DIRS.get(face, Vector2i.DOWN))
+	_update_objective()
+	if with_fade:
+		hud.show_zone(str(world.map_data.get("name", "")))
+		await Screen.fade(0.0, 0.0 if fast else 0.4)
+
+
 ## Combat complet (transition, écran de combat, retour). Renvoie win/lose/flee.
 func start_battle(enemy_id: String, opts: Dictionary = {}) -> String:
 	if Content.enemy(enemy_id).is_empty():
 		push_error("Combat : ennemi inconnu « %s »" % enemy_id)
 		return "win"
+	if not opts.has("bg"):
+		opts = opts.merged({"bg": world.map_data.get("tileset", "")})
 	Audio.play_sfx("encounter")
 	Controls.vibrate("medium")
 	if world.player != null and not fast:
@@ -268,63 +303,63 @@ func start_battle(enemy_id: String, opts: Dictionary = {}) -> String:
 	return result
 
 
-## Pilote automatique des combats (mode `fast` des tests) : soin si besoin,
-## technique si l'Élan le permet, sinon attaque.
+## Pilote automatique des combats (mode `fast` des tests) : soin si besoin, garde
+## contre une attaque chargée, meilleure technique possible, sinon attaque.
 func auto_battle_action(screen: BattleScreen) -> Dictionary:
 	var hero: Dictionary = screen.model.hero
-	if float(hero["hp"]) / float(hero["max_hp"]) < 0.35:
-		for id in ["elixir", "tonic"]:
-			if Game.item_count(id) > 0:
+	if float(hero["hp"]) / float(hero["max_hp"]) < 0.4:
+		for id in Content.items:
+			if Content.item(id).has("heal") and screen.model.can_use_item(id, Game.items):
 				return {"type": "item", "id": id}
-	var skills: Array = hero.get("skills", [])
-	for id in ["sunburst", "dawn_strike"]:
-		if skills.has(id) and screen.model.can_use_skill(id):
+	if not screen.model.foe["charging"].is_empty():
+		return {"type": "guard"}
+	var skills: Array = hero.get("skills", []).duplicate()
+	skills.reverse()
+	for id in skills:
+		if Content.skill(id).has("power") and screen.model.can_use_skill(id):
 			return {"type": "skill", "id": id}
 	return {"type": "attack"}
 
 
-## Défaite : on reprend à la dernière sauvegarde, ou au camp si aucune.
+## Défaite : on reprend à la dernière sauvegarde, ou à l'entrée du quartier si aucune.
 func _defeat() -> void:
 	if Game.has_save() and Game.load_game():
-		Game.notify("Tu reprends à la dernière stèle d'aube.", "heart")
+		Game.notify("« Pas encore », dit une voix. Retour à ta dernière sauvegarde.", "heart")
 	else:
-		var start: Dictionary = Content.config.get("start", {})
+		var spawn: Array = world.map_data["spawn"]["cell"]
 		Game.heal_full()
-		Game.map_id = str(start.get("map", Game.map_id))
-		Game.cell = Vector2i(int(start["cell"][0]), int(start["cell"][1]))
-		Game.notify("Tu reprends tes esprits sur la plage…", "heart")
+		Game.cell = Vector2i(int(spawn[0]), int(spawn[1]))
+		Game.notify("« Pas encore », dit une voix.", "heart")
 	world.load_map(Game.map_id, Game.cell, Game.facing)
 	await Screen.fade(0.0, 0.0 if fast else 0.6)
 
 
-# --- Objectifs -----------------------------------------------------------------
+# --- Quêtes ----------------------------------------------------------------------
 
+## Étape à suivre : celle de la quête choisie dans le journal, sinon de la principale.
 func current_objective() -> Dictionary:
-	for objective in Content.config.get("objectives", []):
-		if Game.check(objective.get("when")) and not Game.check(objective.get("done", false)):
-			return objective
-	return {}
+	return Game.quest_step(Game.tracked_quest())
 
 
 func _update_objective() -> void:
 	if not in_game:
 		return
-	var objective := current_objective()
-	hud.set_objective(Game.format_text(str(objective.get("text", ""))), _resolve_target(objective.get("target")))
+	_announce_quests()
+	var step := current_objective()
+	var goal: Variant = world.guide_cell(step.get("target"))
+	var quest := str(Game.tracked_quest().get("name", ""))
+	if goal == null and step.has("target") and not runner.busy:
+		quest += " · pas encore accessible"
+	hud.set_objective(Game.format_text(str(step.get("text", ""))), goal, quest)
 
 
-func _update_target() -> void:
-	hud.target = _resolve_target(current_objective().get("target"))
-
-
-## Cible d'objectif : [x, y], id d'entité, ou liste d'ids (la première présente).
-func _resolve_target(target: Variant) -> Variant:
-	if typeof(target) == TYPE_ARRAY and target.size() == 2 and typeof(target[0]) != TYPE_STRING:
-		return Vector2i(int(target[0]), int(target[1]))
-	var ids: Array = target if typeof(target) == TYPE_ARRAY else [target]
-	for id in ids:
-		if typeof(id) == TYPE_STRING:
-			var cell: Variant = world.entity_cell(id)
-			if cell != null:
-				return cell
-	return null
+## Prévient quand une quête apparaît ou se termine (en silence au chargement).
+func _announce_quests() -> void:
+	for finished: bool in [false, true]:
+		for quest in Game.quests(finished):
+			var id := str(quest["id"])
+			if _quests_seen.get(id) == finished:
+				continue
+			_quests_seen[id] = finished
+			if in_game:
+				Game.notify(("Quête terminée : %s" if finished else "Nouvelle quête : %s") % quest["name"], "scroll")

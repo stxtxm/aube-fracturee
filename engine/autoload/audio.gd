@@ -1,11 +1,11 @@
 extends Node
 ## Autoload « Audio » : effets sonores (pool polyphonique), musique en fondu
 ## enchaîné, ambiance en boucle. Les sons sont référencés par id :
-##   assets/audio/sfx/<id>.wav    assets/audio/music/<id>.wav
+##   assets/audio/sfx/<id>.wav    assets/audio/music/<id>.ogg
 ## Un id absent est ignoré silencieusement (avertissement unique).
 
 const SFX_PATH := "res://assets/audio/sfx/%s.wav"
-const MUSIC_PATH := "res://assets/audio/music/%s.wav"
+const MUSIC_PATH := "res://assets/audio/music/%s.ogg"
 const SFX_VOICES := 10
 
 var current_music := ""
@@ -15,6 +15,7 @@ var _next_voice := 0
 var _music_players: Array[AudioStreamPlayer] = []
 var _active_music := 0
 var _ambience: AudioStreamPlayer
+var _rain: AudioStreamPlayer
 var _cache: Dictionary = {}
 var _missing: Dictionary = {}
 var _music_tween: Tween
@@ -31,6 +32,7 @@ func _ready() -> void:
 	for i in 2:
 		_music_players.append(_player("Music"))
 	_ambience = _player("SFX")
+	_rain = _player("SFX")
 	_apply_volumes()
 	Settings.changed.connect(func(_key: String) -> void: _apply_volumes())
 
@@ -108,18 +110,23 @@ func stop_music(fade: float = 0.8) -> void:
 
 
 func play_ambience(id: String) -> void:
-	if id == current_ambience:
-		return
-	current_ambience = id
-	if id.is_empty():
-		_ambience.stop()
-		return
-	var stream := _stream(SFX_PATH % id, true)
-	if stream == null:
-		return
-	_ambience.stream = stream
-	_ambience.volume_db = -8.0
-	_ambience.play()
+	if id != current_ambience:
+		current_ambience = id
+		_play_loop(_ambience, id, -8.0)
+
+
+## La pluie s'entend par-dessus l'ambiance du quartier.
+func play_rain(on: bool) -> void:
+	if on != _rain.playing:
+		_play_loop(_rain, "rain_loop" if on else "", -12.0)
+
+
+func _play_loop(player: AudioStreamPlayer, id: String, volume_db: float) -> void:
+	player.stop()
+	player.stream = null if id.is_empty() else _stream(SFX_PATH % id, true)
+	player.volume_db = volume_db
+	if player.stream != null:
+		player.play()
 
 
 func _stream(path: String, looping: bool) -> AudioStream:
@@ -136,6 +143,8 @@ func _stream(path: String, looping: bool) -> AudioStream:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
 		wav.loop_end = int(round(wav.get_length() * wav.mix_rate))
+	elif looping and stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
 	_cache[path] = stream
 	return stream
 

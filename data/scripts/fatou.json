@@ -1,0 +1,10 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": ["sahar_aveu", "!badge_obtenu"], "then": [{"cmd": "say", "who": "kael", "text": "Le docteur Benali dit que vous pourriez m'ouvrir une porte."}, {"cmd": "say", "who": "Fatou", "text": "Vous voulez entrer à Saint-Lazare ? Les gens veulent sortir, d'habitude."}, {"cmd": "say", "who": "kael", "expr": "worried", "text": "Ma sœur y est encore. D'une certaine façon."}, {"cmd": "say", "who": "Fatou", "text": "Onze ans que je lave ces couloirs. Personne ne regarde jamais mon badge. Personne ne me regarde, moi. Prenez-le."}, {"cmd": "give_item", "item": "badge"}, {"cmd": "say", "who": "Fatou", "text": "Au fond, il y a une porte à code. La nuit, ça chante derrière. Je passe la serpillière plus vite."}, {"cmd": "say", "who": "Fatou", "text": "L'entrée de service est tout à l'ouest, au bout de la rue. Et essuyez vos pieds."}, {"cmd": "set_flag", "flag": "badge_obtenu"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Fatou", "text": "J'ai rendu mon tablier. Ils m'ont demandé un préavis. Je leur ai dit : « Quatre minutes. »"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "memoire_prise", "then": [{"cmd": "say", "who": "Fatou", "text": "Cette nuit, derrière la porte, ça ne chantait plus. J'ai lavé lentement, pour une fois."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "badge_obtenu", "then": [{"cmd": "say", "who": "Fatou", "text": "Vous avez essuyé vos pieds, au moins ?"}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Fatou", "text": "Cinq minutes de pause, non payées. Je les prends lentement."},
+    {"cmd": "say", "who": "Fatou", "text": "Avant, on regardait les étoiles. Maintenant, on regarde les drones. Il y en a un qui file, là. Faites un vœu."}
+  ]
+}

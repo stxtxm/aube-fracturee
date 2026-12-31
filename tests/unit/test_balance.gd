@@ -4,37 +4,44 @@ extends "res://tests/lib/test_case.gd"
 ## Un gardien doit être battable sans être trivial.
 
 const Model = preload("res://engine/battle/battle_model.gd")
+const Duel = preload("res://tests/lib/duel.gd")
 const RUNS := 300
 
-## Étapes de l'aventure : ennemi, niveau attendu, équipement, objets.
+## Étapes de l'aventure : ennemi, niveau conseillé dans le journal, et ce que possède alors
+## un joueur qui suit la flèche sans rien fouiller (mesuré par test_game_flow).
 const STAGES := [
-	{"enemy": "gobelin", "level": 1, "gear": [], "items": {"tonic": 3}, "min": 0.97, "max": 1.0},
-	{"enemy": "ambrelin", "level": 4, "gear": ["bronze_blade", "leather_coat"], "items": {"tonic": 4}, "min": 0.6, "max": 0.97},
-	{"enemy": "croc", "level": 7, "gear": ["warden_blade", "warden_coat", "heart_charm"], "items": {"tonic": 3, "elixir": 1}, "min": 0.6, "max": 0.97},
-	{"enemy": "sentinelle", "level": 9, "gear": ["warden_blade", "warden_coat", "sun_charm"], "items": {"tonic": 3, "elixir": 2}, "min": 0.6, "max": 0.97},
-	{"enemy": "nocturne", "level": 11, "gear": ["dawn_blade", "tide_cloak", "sun_charm"], "items": {"tonic": 3, "elixir": 2}, "min": 0.55, "max": 0.95},
+	{"enemy": "drone", "level": 1, "gear": ["decoupeur"], "items": {"injecteur": 2}, "min": 0.97, "max": 1.0},
+	{"enemy": "collecteur", "level": 3, "gear": ["decoupeur"], "items": {"injecteur": 3}, "min": 0.6, "max": 0.97},
+	{"enemy": "controleur", "level": 6, "gear": ["pistolet", "veste"], "items": {"injecteur": 3}, "min": 0.6, "max": 0.97},
+	{"enemy": "anesthesiste", "level": 8, "gear": ["carabine", "veste", "pace"], "items": {"injecteur": 3, "injecteur_plus": 1}, "min": 0.6, "max": 0.97},
+	{"enemy": "choeur", "level": 10, "gear": ["carabine", "manteau", "pace"], "items": {"injecteur_plus": 3}, "min": 0.6, "max": 0.97},
+	{"enemy": "zenith", "level": 12, "gear": ["lance", "manteau", "montre"], "items": {"nano": 3}, "min": 0.6, "max": 0.97},
+	{"enemy": "nocturne", "level": 13, "gear": ["lance", "exo", "montre"], "items": {"injecteur_plus": 2, "nano": 3}, "min": 0.55, "max": 0.95},
 ]
 
 
 func test_guardians_are_fair() -> void:
 	for stage in STAGES:
 		var rate := _win_rate(stage, RUNS)
-		print("    %s (Nv %d) : %d %% de victoires" % [stage["enemy"], stage["level"], int(rate * 100)])
+		print("    %s (Nv %d) : %d %% de victoires, %.1f tours" % [stage["enemy"], stage["level"], int(rate * 100), _average_turns(stage, 60)])
 		between(rate, float(stage["min"]), float(stage["max"]), "victoires contre %s" % stage["enemy"])
 
 
 func test_underleveled_guardian_is_dangerous() -> void:
-	var stage: Dictionary = STAGES[1].duplicate(true)
-	stage["level"] = 2
-	stage["gear"] = []
-	stage["items"] = {"tonic": 1}
-	ok(_win_rate(stage, RUNS) < 0.5, "Ambrelin au niveau 2 sans équipement reste risqué")
+	ok(_win_rate({"enemy": "collecteur", "level": 1, "gear": ["decoupeur"], "items": {"injecteur": 1}}, RUNS) < 0.5, "le Collecteur au niveau 1 reste risqué")
+	ok(_win_rate({"enemy": "zenith", "level": 9, "gear": ["carabine", "gilet", "pace"], "items": {"nano": 2}}, RUNS) < 0.5, "ZÉNITH au niveau 9 reste risqué")
 
 
+## Chaque ennemi courant, au niveau où on le croise et avec l'arme du moment.
 func test_regular_encounters_are_short() -> void:
-	for pair in [["gobelin", 2], ["corbeau", 4], ["loup", 5], ["spectre", 7], ["golem", 8]]:
-		var turns := _average_turns({"enemy": pair[0], "level": pair[1], "gear": [], "items": {"tonic": 2}}, 100)
-		between(turns, 1.5, 6.5, "durée d'un combat contre %s (tours)" % pair[0])
+	for stage in [
+		["rat", 1, "decoupeur"], ["pub", 4, "decoupeur"], ["huissier", 5, "pistolet"], ["usager", 6, "pistolet"], ["cables", 6, "pistolet"],
+		["brancard", 8, "carabine"], ["perfuseur", 8, "carabine"], ["choriste", 9, "carabine"], ["parefeu", 10, "carabine"],
+		["molosse", 12, "lance"], ["seraphin", 12, "lance"],
+	]:
+		var fight := {"enemy": stage[0], "level": stage[1], "gear": [stage[2]], "items": {"injecteur": 2}}
+		between(_average_turns(fight, 100), 1.5, 6.5, "durée d'un combat contre %s (tours)" % stage[0])
+		ok(_win_rate(fight, 100) > 0.9, "%s se bat sans protection au niveau %d" % [stage[0], stage[1]])
 
 
 func _hero(stage: Dictionary) -> Dictionary:
@@ -60,7 +67,7 @@ func _hero(stage: Dictionary) -> Dictionary:
 func _win_rate(stage: Dictionary, runs: int) -> float:
 	var wins := 0
 	for i in runs:
-		if _simulate(stage, i)["result"] == "win":
+		if _simulate(stage, i).is_over() == "win":
 			wins += 1
 	return float(wins) / runs
 
@@ -68,66 +75,11 @@ func _win_rate(stage: Dictionary, runs: int) -> float:
 func _average_turns(stage: Dictionary, runs: int) -> float:
 	var total := 0
 	for i in runs:
-		total += int(_simulate(stage, i)["turns"])
+		total += int(_simulate(stage, i).turn)
 	return float(total) / runs
 
 
-## Un joueur moyen : 30 % parfait / 45 % bien / 25 % raté en attaque,
-## 15 % parade / 35 % bloqué / 50 % raté en défense.
-func _simulate(stage: Dictionary, seed_value: int) -> Dictionary:
+func _simulate(stage: Dictionary, seed_value: int):
 	var model = Model.new(Content.enemy(stage["enemy"]), _hero(stage), Content.config["battle"], Content.skills, Content.items, seed_value)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value * 7919 + 13
-	var bag: Dictionary = stage["items"].duplicate()
-	for turn in 60:
-		var start: Dictionary = model.hero_turn_start()
-		if model.is_over() != "":
-			break
-		if not start["stunned"]:
-			_hero_act(model, bag, rng)
-		if model.is_over() != "":
-			break
-		var plan: Dictionary = model.foe_plan()
-		if plan["type"] == "move":
-			var move: Dictionary = plan["move"]
-			if move.has("power"):
-				for hit in int(move.get("hits", 1)):
-					model.foe_hit(move, _roll(rng, 0.15, 0.35))
-					if model.is_over() != "":
-						break
-			else:
-				model.foe_buff(move)
-		if model.is_over() != "":
-			break
-	return {"result": model.is_over(), "turns": model.turn}
-
-
-func _hero_act(model, bag: Dictionary, rng: RandomNumberGenerator) -> void:
-	var hero: Dictionary = model.hero
-	var ratio := float(hero["hp"]) / float(hero["max_hp"])
-	if ratio < 0.35:
-		for id in ["elixir", "tonic"]:
-			if int(bag.get(id, 0)) > 0:
-				bag[id] -= 1
-				model.item(id)
-				return
-		if model.can_use_skill("second_wind"):
-			model.skill("second_wind")
-			return
-	if not model.foe["charging"].is_empty():
-		model.guard()
-		return
-	for id in ["sunburst", "dawn_strike"]:
-		if model.can_use_skill(id):
-			model.skill(id, _roll(rng, 0.3, 0.45))
-			return
-	model.attack(_roll(rng, 0.3, 0.45))
-
-
-static func _roll(rng: RandomNumberGenerator, perfect: float, good: float) -> String:
-	var roll := rng.randf()
-	if roll < perfect:
-		return "perfect"
-	if roll < perfect + good:
-		return "good"
-	return "miss"
+	Duel.play(model, stage["items"].duplicate(), seed_value)
+	return model

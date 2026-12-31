@@ -42,7 +42,7 @@ func _init(enemy_data: Dictionary, hero_stats: Dictionary, battle_cfg: Dictionar
 		"hp": int(enemy.get("hp", 1)), "max_hp": int(enemy.get("hp", 1)),
 		"atk": int(enemy.get("atk", 1)), "def": int(enemy.get("def", 0)),
 		"stun": false, "guard": false, "harden": 0, "charging": {},
-		"boss": bool(enemy.get("boss", false)),
+		"boss": bool(enemy.get("boss", false)), "type": str(enemy.get("type", "")),
 	}
 
 
@@ -115,7 +115,20 @@ func skill(id: String, timing: String = "good") -> Dictionary:
 	hero["ap"] -= int(data.get("ap", 0))
 	var result := {}
 	if data.has("power"):
-		result = _strike(float(data["power"]), timing if bool(data.get("timed", false)) else "good", false)
+		var quality := timing if bool(data.get("timed", false)) else "good"
+		var strong: bool = data.has("strong") and data["strong"] == foe["type"]
+		result = _strike(float(data["power"]), quality, false, strong)
+		result["shots"] = [result["damage"]]
+		for i in range(1, int(data.get("hits", 1))):
+			if foe["hp"] <= 0:
+				break
+			var next := _strike(float(data["power"]), quality, false, strong)
+			next["shots"] = result["shots"] + [next["damage"]]
+			next["damage"] += result["damage"]
+			next["crit"] = next["crit"] or result["crit"]
+			if next["phase"].is_empty():
+				next["phase"] = result["phase"]
+			result = next
 		if str(data.get("effect", "")) == "stun" and foe["hp"] > 0:
 			var chance := float(data.get("chance", 1.0)) * (0.5 if foe["boss"] else 1.0)
 			if rng.randf() < chance:
@@ -171,7 +184,7 @@ func flee(allowed: bool = true) -> Dictionary:
 	return {"type": "flee", "ok": rng.randf() < chance}
 
 
-func _strike(power: float, timing: String, gains_ap: bool = true) -> Dictionary:
+func _strike(power: float, timing: String, gains_ap: bool = true, strong: bool = false) -> Dictionary:
 	var mult := float(cfg.get("attack_mult", {}).get(timing, 1.0))
 	var defense := float(foe["def"]) * (1.6 if foe["harden"] > 0 else 1.0)
 	var crit := rng.randf() < float(hero.get("crit", 0.0))
@@ -179,6 +192,8 @@ func _strike(power: float, timing: String, gains_ap: bool = true) -> Dictionary:
 	damage *= rng.randf_range(0.92, 1.08)
 	if crit:
 		damage *= float(cfg.get("crit_mult", 1.6))
+	if strong:
+		damage *= float(cfg.get("strong_mult", 1.4))
 	var guarded: bool = foe["guard"]
 	if guarded:
 		damage *= 0.5
@@ -188,7 +203,7 @@ func _strike(power: float, timing: String, gains_ap: bool = true) -> Dictionary:
 	var gain := 0
 	if gains_ap:
 		gain = _gain_ap({"perfect": 2, "good": 1}.get(timing, 0))
-	return {"damage": amount, "crit": crit, "timing": timing, "guarded": guarded, "ap_gain": gain, "killed": foe["hp"] <= 0, "phase": _check_phase()}
+	return {"damage": amount, "crit": crit, "strong": strong, "timing": timing, "guarded": guarded, "ap_gain": gain, "killed": foe["hp"] <= 0, "phase": _check_phase()}
 
 
 func _gain_ap(amount: int) -> int:
@@ -248,7 +263,7 @@ func _pick_move() -> Dictionary:
 	return moves[-1]
 
 
-## Effet sans dégâts (garde, carapace) : à appeler quand move n'a pas de « power ».
+## Effet sans dégâts (garde, blindage) : à appeler quand move n'a pas de « power ».
 func foe_buff(move: Dictionary) -> Dictionary:
 	match str(move.get("effect", "")):
 		"guard":

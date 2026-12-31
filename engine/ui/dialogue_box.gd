@@ -12,6 +12,7 @@ const UI = preload("res://engine/ui/ui_theme.gd")
 const PORTRAIT_PATH := "res://assets/portraits/%s.png"
 const EXPRESSIONS := {"neutral": 0, "happy": 1, "worried": 2, "surprised": 2, "sad": 2}
 const CHARS_PER_SECOND := 46.0
+const LAYER := 40
 
 var root: Control
 var panel: PanelContainer
@@ -36,12 +37,13 @@ var _pitch := 1.0
 var _last_blip := 0
 var _shown_at := 0
 var _choosing := false
+var _waiting := false
 var _tween: Tween
 var _time := 0.0
 
 
 func _ready() -> void:
-	layer = 40
+	layer = LAYER
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -50,7 +52,7 @@ func _ready() -> void:
 	add_child(root)
 	root.resized.connect(_layout)
 	panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 14, 3, 0.96))
+	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 18, 2, 0.96))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(panel)
 	var row := HBoxContainer.new()
@@ -74,14 +76,14 @@ func _ready() -> void:
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(text_label)
 	name_plate = PanelContainer.new()
-	var plate_style := UI.panel_style(UI.NIGHT, UI.GOLD, 8, 2, 1.0)
+	var plate_style := UI.panel_style(UI.NIGHT, UI.HOT, 8, 2, 1.0)
 	plate_style.content_margin_top = 4
 	plate_style.content_margin_bottom = 4
 	name_plate.add_theme_stylebox_override("panel", plate_style)
 	root.add_child(name_plate)
-	name_label = UI.label("", 21, UI.GOLD_LIGHT)
+	name_label = UI.title("", 19, UI.TEXT)
 	name_plate.add_child(name_label)
-	next_icon = UI.label("▼", 20, UI.GOLD)
+	next_icon = UI.label("▼", 20, UI.ACCENT)
 	root.add_child(next_icon)
 	_choices_scroll = ScrollContainer.new()
 	_choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -102,22 +104,29 @@ func _layout() -> void:
 	var size := root.get_viewport_rect().size
 	var insets := UI.safe_insets(size)
 	var left := maxf(16.0, insets.x)
-	var top := maxf(16.0, insets.y)
 	var right := maxf(16.0, insets.z)
 	var bottom := maxf(20.0, insets.w)
 	var available := maxf(size.x - left - right, 220.0)
-	var compact := size.x < 800.0 or size.y < 500.0
-	var width := minf(1120.0, available)
-	var height := minf(220.0 if compact else 198.0, maxf(size.y * 0.38, 120.0))
+	var compact := UI.portrait(size) or UI.compact(size)
+	var width := minf(1080.0, available)
+	var height := minf(230.0 if UI.portrait(size) else 190.0, maxf(size.y * 0.38, 120.0))
 	UI.place(panel, Rect2(0.5, 1.0, 0.5, 1.0), Rect2(-width * 0.5, -bottom - height, width * 0.5, -bottom))
-	var portrait_size := minf(136.0, minf(width * 0.26, height - 24.0))
+	var portrait_size := minf(144.0, minf(width * 0.24, height - 24.0))
 	portrait.custom_minimum_size = Vector2(portrait_size, portrait_size)
-	text_label.add_theme_font_size_override("normal_font_size", 20 if compact else 25)
-	text_label.add_theme_font_size_override("bold_font_size", 20 if compact else 25)
-	text_label.add_theme_constant_override("line_separation", 4 if compact else 6)
-	var choice_width := minf(440.0, available)
-	var choice_height := minf(190.0, maxf(size.y - bottom - height - top - 12.0, 0.0))
-	UI.place(_choices_scroll, Rect2(0.5, 1.0, 0.5, 1.0), Rect2(-choice_width * 0.5, -bottom - height - 12.0 - choice_height, choice_width * 0.5, -bottom - height - 12.0))
+	text_label.add_theme_font_size_override("normal_font_size", 20 if compact else 23)
+	text_label.add_theme_font_size_override("bold_font_size", 20 if compact else 23)
+	text_label.add_theme_constant_override("line_separation", 2 if compact else 5)
+	_place_choices()
+
+
+## Choix empilés au-dessus de la boîte ; ils défilent s'ils dépassent l'écran.
+func _place_choices() -> void:
+	var size := root.get_viewport_rect().size
+	var insets := UI.safe_insets(size)
+	var room := size.y + panel.offset_top - maxf(16.0, insets.y) - 34.0
+	var height := minf(choices.get_combined_minimum_size().y, room)
+	var half := minf(620.0, size.x - 32.0) * 0.5
+	UI.place(_choices_scroll, Rect2(0.5, 1.0, 0.5, 1.0), Rect2(-half, panel.offset_top - 34.0 - height, half, panel.offset_top - 34.0))
 
 
 func is_open() -> bool:
@@ -130,7 +139,9 @@ func say(text: String, speaker: Dictionary = {}) -> void:
 		await get_tree().process_frame
 		return
 	await _show(text, speaker)
+	_waiting = true
 	await _advanced
+	_waiting = false
 
 
 func choose(labels: Array, text: String = "", speaker: Dictionary = {}) -> int:
@@ -145,18 +156,21 @@ func choose(labels: Array, text: String = "", speaker: Dictionary = {}) -> int:
 	_choosing = true
 	next_icon.visible = false
 	for child in choices.get_children():
+		choices.remove_child(child)
 		child.queue_free()
 	for i in labels.size():
-		var button_width := minf(320.0, root.get_viewport_rect().size.x - 32.0)
-		var button := UI.button(str(labels[i]), Vector2(button_width, 56), 19 if button_width < 360.0 else 21)
+		var button := UI.button(str(labels[i]), Vector2(0, 56), 19)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.pressed.connect(func() -> void: _chosen.emit(i))
 		button.focus_entered.connect(func() -> void: Audio.play_sfx("ui_move", 1.0, -8.0))
 		choices.add_child(button)
 		button.modulate.a = 0.0
-		button.position.x += 40
 		create_tween().tween_property(button, "modulate:a", 1.0, 0.15).set_delay(i * 0.05)
 	choices.show()
+	_place_choices()
 	await get_tree().process_frame
+	# La hauteur d'un libellé sur plusieurs lignes n'est connue qu'une fois sa largeur fixée.
+	_place_choices()
 	if choices.get_child_count() > 0:
 		(choices.get_child(0) as Button).grab_focus()
 	var index: int = await _chosen
@@ -189,6 +203,7 @@ func close() -> void:
 func _show(text: String, speaker: Dictionary) -> void:
 	var who := str(speaker.get("name", ""))
 	name_label.text = who
+	name_plate.reset_size()
 	name_plate.visible = not who.is_empty()
 	_pitch = float(speaker.get("pitch", 1.0))
 	portrait.texture = _portrait(str(speaker.get("portrait", "")), str(speaker.get("expr", "neutral")))
@@ -203,6 +218,8 @@ func _show(text: String, speaker: Dictionary) -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not _open:
 		_open = true
+		# Une voix dans le noir (ou dans le blanc) reste lisible par-dessus le fondu.
+		layer = Screen.layer + 1 if Screen.fade_alpha() > 0.0 else LAYER
 		panel.show()
 		if _tween != null and _tween.is_valid():
 			_tween.kill()
@@ -235,13 +252,13 @@ func _process(delta: float) -> void:
 			_typing = false
 	var rect := panel.get_global_rect()
 	name_plate.position = rect.position + Vector2(28, -name_plate.size.y + 8)
-	next_icon.visible = not _typing and not _choosing
+	next_icon.visible = _waiting and not _typing
 	if next_icon.visible:
 		next_icon.position = Vector2(rect.end.x - 40, rect.end.y - 38 + sin(_time * 6.0) * 3.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _open or _choosing:
+	if not _waiting and not _typing:
 		return
 	var pressed := event.is_action_pressed("accept")
 	if event is InputEventScreenTouch and event.pressed:
@@ -263,10 +280,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# B pendant un choix = dernière option (« Non », « Plus tard »…).
+	# B pendant un choix vise la dernière option (« Non », « Plus tard »…) sans la valider :
+	# à force de presser B pour accélérer le texte, on ne choisit pas une fin par accident.
 	if _choosing and event.is_action_pressed("cancel") and choices.get_child_count() > 0:
 		get_viewport().set_input_as_handled()
-		_chosen.emit(choices.get_child_count() - 1)
+		(choices.get_child(-1) as Button).grab_focus()
 
 
 func _portrait(id: String, expr: String) -> Texture2D:

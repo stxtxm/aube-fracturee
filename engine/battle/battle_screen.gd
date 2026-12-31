@@ -1,8 +1,8 @@
 extends CanvasLayer
-## Écran de combat (présentation de battle_model.gd) : menu de commandes,
-## frappes et parades synchronisées (anneau doré), numéros de dégâts,
-## arrêt sur image, secousses, éclairs, VFX, écran de résultats.
-##   var result: String = await battle.start("gobelin", {"bg": "meadow"})  # "win" / "lose" / "flee"
+## Écran de combat (présentation de battle_model.gd) : menu de commandes, tirs laser
+## et parades synchronisés (viseur qui se referme), numéros de dégâts, arrêt sur
+## image, secousses, éclairs, VFX, écran de résultats.
+##   var result: String = await battle.start("drone", {"bg": "quai"})  # "win" / "lose" / "flee"
 ## Tests : `auto_timing` ("perfect"/"good"/"miss") et `autopilot` (Callable → action)
 ## pilotent le combat sans intervention humaine.
 
@@ -15,7 +15,13 @@ const CHARACTER_SHADER = preload("res://assets/shaders/pixel_character.gdshader"
 const HERO_TEX := preload("res://assets/hero_battle.png")
 const VFX_TEX := preload("res://assets/vfx_sheet.png")
 const BG_PATH := "res://assets/battle_bg_%s.png"
-const VFX := {"slash": [0, 1, 2], "slash_gold": [3, 4], "slash_blue": [0, 1, 2], "burst": [3, 4, 3, 4], "heal": [5, 6], "claw": [7]}
+## Images de assets/vfx_sheet.png ; « impact » est teinté par la couleur de l'arme.
+const VFX := {"impact": [0, 1, 2], "burst": [3, 4, 5], "heal": [6, 7, 8], "claw": [9, 10], "emp": [11, 12, 13], "virus": [14, 15]}
+## Bouche du canon dans l'image de tir de hero_battle.png (contrat avec le dessin).
+const MUZZLE := Vector2(6, 27)
+## Repères du décor de combat (480×270) : ligne où l'ennemi pose les pieds.
+const BG_SIZE := Vector2(480, 270)
+const BG_FOE_LINE := 150.0
 const POSE := {"idle": 0, "dash": 2, "windup": 3, "strike": 4, "cast": 5, "hurt": 6, "victory": 7}
 
 var model
@@ -28,6 +34,13 @@ var result := ""
 var root: Control
 var _shake_root: Control
 var _bg: TextureRect
+var _beam: Node2D
+var _beam_from := Vector2.ZERO
+var _beam_to := Vector2.ZERO
+var _beam_color := Color.WHITE
+var _beam_width := 0.0
+var _beam_alpha := 0.0
+var _weapon_color := UI.ACCENT
 var _stage: Node2D
 var _hero: Sprite2D
 var _foe: Sprite2D
@@ -52,7 +65,8 @@ var _hero_status: Label
 var _ap_box: HBoxContainer
 var _message: Label
 var _menu: GridContainer
-var _info: Label
+## Colonnes du menu affiché, sur un écran large (deux en portrait).
+var _wide_columns := 5
 var _hint: PanelContainer
 var _hint_label: Label
 
@@ -76,7 +90,6 @@ var _ring_alpha := 0.0
 var _ring_label := ""
 var _press_ms := -1
 var _listening := false
-var _hints_shown: Dictionary = {}
 var _choice_signal_value: Dictionary = {}
 
 var _waiting_continue := false
@@ -104,6 +117,7 @@ func start(id: String, opts: Dictionary = {}) -> String:
 		if result.is_empty():
 			result = await _foe_phase()
 	Game.set_hp(maxi(int(model.hero["hp"]), 0))
+	Game.steps_since_battle = 0
 	await _outro()
 	finished.emit(result)
 	return result
@@ -119,14 +133,17 @@ func _build() -> void:
 	_shake_root = Control.new()
 	_shake_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shake_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Nuit unie sous le décor : en portrait, il s'arrête au-dessus du menu.
+	var backdrop := ColorRect.new()
+	backdrop.color = Color("#0b0a1c")
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(backdrop)
 	root.add_child(_shake_root)
 	_bg = TextureRect.new()
-	var bg_path := BG_PATH % str(options.get("bg", "meadow"))
-	_bg.texture = load(bg_path) if ResourceLoader.exists(bg_path) else load(BG_PATH % "meadow")
+	_bg.texture = load(BG_PATH % options.get("bg", "quai"))
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shake_root.add_child(_bg)
 	_stage = Node2D.new()
@@ -135,14 +152,11 @@ func _build() -> void:
 	_hero_shadow = _shadow(46.0)
 	var enemy: Dictionary = model.enemy
 	_foe = Sprite2D.new()
-	var sprite_path := str(enemy.get("sprite", ""))
-	if not ResourceLoader.exists(sprite_path):
-		sprite_path = str(enemy.get("fallback_sprite", ""))
-	_foe.texture = load(sprite_path)
+	_foe.texture = load(str(enemy["sprite"]))
 	_foe.hframes = int(enemy.get("frames", 4))
 	_foe.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_foe.material = _character_material(Vector2(_foe.hframes, _foe.vframes))
-	_foe_foot = _foot_offset(_foe.texture, _foe.vframes)
+	_foe_foot = _foot_offset(_foe.texture, _foe.vframes) - float(enemy.get("hover", 0))
 	_foe.offset.y = _foe_foot
 	if enemy.has("tint"):
 		_foe.self_modulate = Color(str(enemy["tint"]))
@@ -174,7 +188,7 @@ func _build() -> void:
 		_stage.add_child(_aura)
 	_vfx = Sprite2D.new()
 	_vfx.texture = VFX_TEX
-	_vfx.hframes = 8
+	_vfx.hframes = 16
 	_vfx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_vfx.visible = false
 	_vfx.z_index = 5
@@ -193,6 +207,16 @@ func _build() -> void:
 	_sparks.scale_amount_max = 6.0
 	_sparks.z_index = 6
 	_stage.add_child(_sparks)
+	_beam = Node2D.new()
+	_beam.z_index = 4
+	var light := CanvasItemMaterial.new()
+	light.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_beam.material = light
+	_beam.draw.connect(_draw_beam)
+	_stage.add_child(_beam)
+	var weapon := Content.item(Game.equipped("weapon"))
+	if weapon.has("color"):
+		_weapon_color = Color(str(weapon["color"]))
 	_ring = Node2D.new()
 	_ring.z_index = 8
 	_ring.draw.connect(_draw_ring)
@@ -237,6 +261,7 @@ func _build_panels() -> void:
 	var foe_box := VBoxContainer.new()
 	_foe_panel.add_child(foe_box)
 	var foe_top := HBoxContainer.new()
+	foe_top.add_theme_constant_override("separation", 14)
 	foe_box.add_child(foe_top)
 	_foe_name = UI.label("", 21, UI.TEXT)
 	_foe_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -274,36 +299,30 @@ func _build_panels() -> void:
 	var ap_row := HBoxContainer.new()
 	ap_row.add_theme_constant_override("separation", 6)
 	hero_box.add_child(ap_row)
-	ap_row.add_child(UI.label("Élan", 18, UI.AP))
+	ap_row.add_child(UI.label("Charge", 17, UI.AP))
 	_ap_box = HBoxContainer.new()
 	_ap_box.add_theme_constant_override("separation", 4)
 	ap_row.add_child(_ap_box)
-	_message = UI.outlined(UI.label("", 26, UI.GOLD_LIGHT), 8)
+	_message = UI.outlined(UI.title("", 26, UI.TEXT), 8)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-360, 92, 360, 170))
 	root.add_child(_message)
 	_menu_panel = PanelContainer.new()
 	_menu_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER, 12, 2, 0.94))
+	_menu_panel.hide()
 	root.add_child(_menu_panel)
 	_menu_scroll = ScrollContainer.new()
 	_menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_menu_panel.add_child(_menu_scroll)
 	_menu = GridContainer.new()
-	_menu.columns = 1
 	_menu.add_theme_constant_override("h_separation", 8)
 	_menu.add_theme_constant_override("v_separation", 8)
 	_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_menu_scroll.add_child(_menu)
-	_info = UI.outlined(UI.label("", 18, UI.TEXT), 5)
-	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UI.place(_info, Rect2(0, 1, 0, 1), Rect2(350, -110, 820, -20))
-	_info.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	root.add_child(_info)
 	_hint = PanelContainer.new()
-	_hint.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.GOLD, 12, 3, 0.95))
-	UI.place(_hint, Rect2(0.5, 0, 0.5, 0), Rect2(-330, 180, 330, 180))
+	_hint.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.ACCENT, 12, 2, 0.95))
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hint_label = UI.label("", 20, UI.TEXT)
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -316,103 +335,86 @@ func _build_panels() -> void:
 func _layout() -> void:
 	var size := root.get_viewport_rect().size
 	var insets := UI.safe_insets(size)
-	var left := maxf(16.0, insets.x)
-	var top := maxf(16.0, insets.y)
-	var right := maxf(16.0, insets.z)
-	var bottom := maxf(16.0, insets.w)
-	_portrait = size.y >= size.x
-	var compact := _portrait or size.x < 800.0 or size.y < 500.0
+	var left := maxf(12.0, insets.x)
+	var top := maxf(12.0, insets.y)
+	var right := maxf(12.0, insets.z)
+	var bottom := maxf(12.0, insets.w)
+	_portrait = UI.portrait(size)
 	var available_width := maxf(size.x - left - right, 220.0)
-	var unit := clampf(minf(size.x / 1280.0, size.y / 620.0), 0.72, 1.35)
-	if _portrait:
-		# En portrait, la largeur décide : les personnages doivent occuper la scène.
-		unit = clampf(size.x / 520.0, 1.0, 2.3)
+	# En portrait la largeur décide de la taille des personnages, en paysage la hauteur.
+	_unit = clampf(minf(size.x / 560.0, size.y / 820.0), 0.8, 1.5) if _portrait else clampf(minf(size.x / 1280.0, size.y / 660.0), 0.66, 1.35)
 	# Un redimensionnement pendant un écrasement laisserait une échelle de base périmée.
 	_kill_squash(_hero)
 	_kill_squash(_foe)
-	if _portrait:
-		_foe_home = Vector2(size.x * 0.29, size.y * 0.36)
-		_hero_home = Vector2(size.x * 0.71, size.y * 0.47)
-	else:
-		_foe_home = Vector2(size.x * 0.27, size.y * 0.56)
-		_hero_home = Vector2(size.x * 0.67, size.y * 0.63)
-	_foe.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) * unit
-	_hero.scale = Vector2.ONE * 3.0 * unit
+	_foe.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) * _unit
+	_foe_home = Vector2(size.x * (0.3 if _portrait else 0.29), size.y * (0.47 if _portrait else 0.59))
+	# Écran trapu (tablette debout, téléphone couché) : la scène descend, l'ennemi tient sous les plaques.
+	var foe_bottom := top + _foe_panel.get_combined_minimum_size().y + 8.0
+	var plates := foe_bottom + (_hero_panel.get_combined_minimum_size().y + 8.0 if _portrait else 0.0)
+	_foe_home.y = maxf(_foe_home.y, plates + (_foe.texture.get_height() * 0.5 - _foe_foot) * _foe.scale.y)
+	# Le décor est calé sur les pieds de l'ennemi : personne ne flotte, quel que soit l'écran.
+	var bg_scale := maxf(size.x / BG_SIZE.x, _foe_home.y / BG_FOE_LINE) * 1.04
+	if not _portrait:
+		bg_scale = maxf(bg_scale, (size.y - _foe_home.y) / (BG_SIZE.y - BG_FOE_LINE) * 1.04)
+	_bg.size = BG_SIZE * bg_scale
+	_bg.position = Vector2(size.x * 0.5 - _bg.size.x * 0.5, _foe_home.y - BG_FOE_LINE * bg_scale)
+	_hero_home = Vector2(size.x * (0.74 if _portrait else 0.7), _foe_home.y + 20.0 * bg_scale)
+	_hero.scale = Vector2.ONE * 3.0 * _unit
 	_foe_scale0 = _foe.scale
 	_hero_scale0 = _hero.scale
-	_unit = unit
 	_foe.position = _foe_home
 	_hero.position = _hero_home
 	_foe_shadow.position = _foe_home
 	_hero_shadow.position = _hero_home
-	_foe_shadow.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) / 3.0 * unit
-	_hero_shadow.scale = Vector2.ONE * unit
+	_foe_shadow.scale = Vector2.ONE * (_foe.texture.get_height() * _foe.scale.y / 240.0)
+	_hero_shadow.scale = Vector2.ONE * _unit
 	_foe_shadow_scale0 = _foe_shadow.scale
 	_hero_shadow_scale0 = _hero_shadow.scale
-	_vfx.scale = Vector2.ONE * 3.2 * unit
+	_vfx.scale = Vector2.ONE * 3.2 * _unit
 	if _aura != null:
-		_aura.position = _foe_home + Vector2(0, -70 * unit)
-	var foe_width := minf(560.0 if _portrait else 420.0, available_width)
-	var hero_width := minf(560.0 if _portrait else 420.0, available_width)
+		_aura.position = _foe_center()
 	if _portrait:
 		# HUD en deux bandeaux fins en haut, pour laisser la scène libre.
-		UI.place(_foe_panel, Rect2(0.5, 0, 0.5, 0), Rect2(-foe_width * 0.5, top, foe_width * 0.5, top))
-		var foe_bottom := top + _foe_panel.get_combined_minimum_size().y + 8.0
-		UI.place(_hero_panel, Rect2(0.5, 0, 0.5, 0), Rect2(-hero_width * 0.5, foe_bottom, hero_width * 0.5, foe_bottom))
+		UI.place(_foe_panel, Rect2(0, 0, 1, 0), Rect2(left, top, -right, top))
+		UI.place(_hero_panel, Rect2(0, 0, 1, 0), Rect2(left, foe_bottom, -right, foe_bottom))
 	else:
 		# Paysage : une plaque par coin haut, la scène et le bas restent dégagés.
-		UI.place(_foe_panel, Rect2(0, 0, 0, 0), Rect2(left, top, left + foe_width, top))
-		UI.place(_hero_panel, Rect2(1, 0, 1, 0), Rect2(-right - hero_width, top, -right, top))
-	var menu_height := minf(maxf(size.y * 0.38, 200.0), 280.0)
-	var menu_width := minf(520.0, available_width * 0.5)
-	if _portrait:
-		menu_height = minf(250.0, size.y * 0.26)
-		menu_width = available_width
-		var strip := menu_height + 44.0
-		UI.place(_menu_panel, Rect2(0, 1, 1, 1), Rect2(left, -bottom - menu_height, -right, -bottom))
-		UI.place(_info, Rect2(0, 1, 1, 1), Rect2(left, -bottom - strip, -right, -bottom - menu_height - 4))
-		var message_height := minf(110.0, size.y * 0.1)
-		UI.place(_message, Rect2(0.5, 1, 0.5, 1), Rect2(-available_width * 0.48, -bottom - strip - message_height, available_width * 0.48, -bottom - strip))
-	else:
-		UI.place(_menu_panel, Rect2(0, 1, 0, 1), Rect2(left, -bottom - menu_height, left + menu_width, -bottom))
-		UI.place(_info, Rect2(0, 1, 0, 1), Rect2(left, -bottom - menu_height - 48, left + menu_width, -bottom - menu_height - 4))
-		UI.place(_message, Rect2(0, 1, 1, 1), Rect2(left + menu_width + 16, -bottom - 130, -right, -bottom - 16))
-	_menu.columns = 2 if available_width >= 640.0 else 1
-	if _portrait:
-		var hint_width := minf(660.0, available_width)
-		var hint_height := minf(220.0, size.y * 0.18)
-		UI.place(_hint, Rect2(0.5, 1, 0.5, 1), Rect2(-hint_width * 0.5, -bottom - menu_height - 44 - hint_height, hint_width * 0.5, -bottom - menu_height - 44))
-	else:
-		# À droite du menu, sous la scène : ne recouvre ni les personnages ni le HUD.
-		var hint_left := left + menu_width + 16.0
-		if size.x - right - hint_left >= 300.0:
-			UI.place(_hint, Rect2(0, 1, 1, 1), Rect2(hint_left, -bottom - 220, -right, -bottom - 16))
-		else:
-			UI.fit_center(_hint, Vector2(minf(660.0, available_width), minf(300.0, size.y * 0.5)), 16)
-	var small := 16 if _portrait else 18
-	_foe_name.add_theme_font_size_override("font_size", small + 2)
-	_foe_status.add_theme_font_size_override("font_size", small)
-	_hero_name.add_theme_font_size_override("font_size", small + 2)
-	_hero_status.add_theme_font_size_override("font_size", small)
-	_hero_hp.add_theme_font_size_override("font_size", small + 1)
-	_message.add_theme_font_size_override("font_size", 22 if _portrait else 26)
+		var plate := minf(400.0, available_width * 0.42)
+		UI.place(_foe_panel, Rect2(0, 0, 0, 0), Rect2(left, top, left + plate, top))
+		UI.place(_hero_panel, Rect2(1, 0, 1, 0), Rect2(-right - plate, top, -right, top))
+	# Le message suit les pieds du héros ; l'aide prend la place du menu, tout en bas.
+	var half := minf(available_width, 760.0) * 0.5
+	UI.place(_message, Rect2(0.5, 0, 0.5, 0), Rect2(-half, _hero_home.y + 18.0, half, _hero_home.y + 98.0))
+	UI.place(_hint, Rect2(0.5, 1, 0.5, 1), Rect2(-half, -bottom, half, -bottom))
+	_fit_menu()
+
+
+## Cale le menu en bas de l'écran, à la hauteur de ses boutons ; s'il y en a trop, il défile.
+func _fit_menu() -> void:
+	_menu.columns = 2 if _portrait else _wide_columns
+	var insets := UI.safe_insets(root.get_viewport_rect().size)
+	var bottom := -maxf(12.0, insets.w)
+	var content := _menu.get_combined_minimum_size().y + _menu_panel.get_theme_stylebox("panel").get_minimum_size().y
+	var height := minf(content, root.get_viewport_rect().size.y * 0.37)
+	UI.place(_menu_panel, Rect2(0, 1, 1, 1), Rect2(maxf(12.0, insets.x), bottom - height, -maxf(12.0, insets.z), bottom))
 
 
 func _refresh_panels(animate: bool = true) -> void:
 	var foe: Dictionary = model.foe
 	var hero: Dictionary = model.hero
-	_foe_name.text = "%s  Nv %d" % [foe["name"], foe["level"]]
+	var type: String = {"machine": " · Machine", "remanent": " · Rémanent"}.get(foe["type"], "")
+	_foe_name.text = "%s  Nv %d%s" % [foe["name"], foe["level"], type]
 	_foe_bar.max_value = foe["max_hp"]
 	_foe_ghost.max_value = foe["max_hp"]
 	var statuses: Array = []
 	if foe["stun"]:
 		statuses.append("Étourdi")
 	if foe["harden"] > 0:
-		statuses.append("Carapace")
+		statuses.append("Blindage")
 	if foe["guard"]:
 		statuses.append("En garde")
 	if not foe["charging"].is_empty():
-		statuses.append("Charge !")
+		statuses.append("Prépare un coup !")
 	_foe_status.text = " · ".join(statuses)
 	_hero_name.text = str(hero["name"])
 	_hero_bar.max_value = hero["max_hp"]
@@ -420,7 +422,7 @@ func _refresh_panels(animate: bool = true) -> void:
 	UI.tint_bar(_hero_bar, UI.hp_color(float(hero["hp"]) / maxf(hero["max_hp"], 1)))
 	var hero_statuses: Array = []
 	if hero["poison"] > 0:
-		hero_statuses.append("Poison")
+		hero_statuses.append("Virus")
 	if hero["guard"]:
 		hero_statuses.append("Garde")
 	_hero_status.text = " · ".join(hero_statuses) + "  " if not hero_statuses.is_empty() else ""
@@ -439,8 +441,8 @@ func _refresh_panels(animate: bool = true) -> void:
 	for i in int(hero["max_ap"]):
 		var pip := Label.new()
 		pip.text = "◆" if i < int(hero["ap"]) else "◇"
-		pip.add_theme_font_size_override("font_size", 22)
-		pip.add_theme_color_override("font_color", UI.AP if i < int(hero["ap"]) else Color(0.5, 0.45, 0.4))
+		pip.add_theme_font_size_override("font_size", 20)
+		pip.add_theme_color_override("font_color", UI.AP if i < int(hero["ap"]) else UI.BORDER_SOFT)
 		_ap_box.add_child(pip)
 
 
@@ -456,6 +458,8 @@ func _intro() -> void:
 	tween.tween_property(_hero, "position", _hero_home, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_hero_pose = "dash"
 	await tween.finished
+	_foe.position = _foe_home  # l'écran a pu tourner pendant l'entrée
+	_hero.position = _hero_home
 	_hero_pose = "idle"
 	_squash(_foe, _foe_scale0, 0.2)
 	_squash(_hero, _hero_scale0, 0.15)
@@ -467,14 +471,14 @@ func _intro() -> void:
 	var text := str(enemy.get("intro", "%s apparaît !" % model.foe["name"]))
 	await _say(text, 1.1 if model.foe["boss"] else 0.7)
 	if bool(options.get("tutorial", false)):
-		await _show_hint("Choisis [Attaque], puis appuie sur %s quand l'anneau doré se referme sur l'ennemi : coup bien plus fort !" % _press_word())
+		await _show_hint("Choisis Attaque, puis appuie sur %s quand le viseur se referme sur la cible : le tir est bien plus fort." % _press_word())
 
 
 func _hero_phase() -> String:
 	var start: Dictionary = model.hero_turn_start()
 	_refresh_panels()
 	if int(start["poison"]) > 0:
-		_popup(_hero_home + Vector2(0, -170), "-%d" % start["poison"], Color("#c77dff"), 30)
+		_popup(_hero_home + Vector2(0, -170), "-%d" % start["poison"], UI.VIRUS, 30)
 		_flash_sprite(_hero, Color(1.4, 0.7, 1.6))
 		Audio.play_sfx("poison")
 		await _wait(0.5)
@@ -496,7 +500,7 @@ func _hero_phase() -> String:
 			_hero_pose = "hurt"
 			_squash(_hero, _hero_scale0, 0.12)
 			Audio.play_sfx("guard")
-			_popup(_hero_home + Vector2(0, -170), "Garde  +%d Élan" % guard["ap_gain"], UI.XP, 24)
+			_popup(_hero_home + Vector2(0, -170), "Garde  +%d Charge" % guard["ap_gain"], UI.XP, 24)
 			_refresh_panels()
 			await _wait(0.5)
 		"flee":
@@ -528,9 +532,9 @@ func _foe_phase() -> String:
 			Controls.vibrate("medium")
 			await _say(str(plan["move"]["telegraph"]), 1.2)
 			_foe_frame = -1
-			if bool(options.get("tutorial", false)) or not _hints_shown.has("telegraph"):
-				_hints_shown["telegraph"] = true
-				await _show_hint("Attaque chargée ! Choisis [Garde] pour réduire les dégâts de moitié, ou pare au bon moment.")
+			if not Game.flag("aide_gros_coup"):
+				Game.set_flag("aide_gros_coup")
+				await _show_hint("L'ennemi prépare un gros coup. Choisis Garde pour réduire les dégâts de moitié, puis pare au bon moment.")
 		"move":
 			await _foe_move(plan["move"], bool(plan["charged"]))
 	_refresh_panels()
@@ -544,26 +548,30 @@ func _foe_move(move: Dictionary, charged: bool) -> void:
 		_foe_frame = 2
 		Audio.play_sfx("buff")
 		_flash_sprite(_foe, Color(1.6, 1.6, 2.2), 0.5)
-		var label: String = {"guard": "En garde", "harden": "Carapace !", "heal": "+%d" % int(buff.get("heal", 0))}.get(str(buff["effect"]), "")
-		_popup(_foe_home + Vector2(0, -200), label, UI.XP, 26)
+		var label: String = {"guard": "En garde", "harden": "Blindage !", "heal": "+%d" % int(buff.get("heal", 0))}.get(str(buff["effect"]), "")
+		_popup(_foe_text_at() + Vector2(0, -80), label, UI.XP, 26)
 		_refresh_panels()
 		await _wait(0.6)
 		_foe_frame = -1
 		return
-	if not _hints_shown.has("block") and (bool(options.get("tutorial", false)) or Game.level <= 1):
-		_hints_shown["block"] = true
+	if not Game.flag("aide_parade"):
+		Game.set_flag("aide_parade")
 		await _show_hint("L'ennemi attaque ! Appuie sur %s juste avant l'impact pour parer." % _press_word())
 	var hits := int(move.get("hits", 1))
+	var ranged := bool(move.get("ranged", false))
 	_squash(_foe, _foe_scale0, -0.1, 0.35)
 	for i in hits:
 		_foe_frame = 2
-		var lunge_to := _hero_home + Vector2(-140, 0)
-		var apex := _foe_home + Vector2(-85, -52 * _unit)
 		var lead := 0.7 if i == 0 else 0.5
 		var tween := create_tween()
-		tween.tween_property(_foe, "position", _foe_home + Vector2(-26, 0), lead * 0.4).set_trans(Tween.TRANS_SINE)
-		tween.tween_property(_foe, "position", apex, lead * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tween.tween_property(_foe, "position", lunge_to, lead * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		if ranged:
+			# Tir à distance : l'ennemi recule d'un cran et vise.
+			_flash_sprite(_foe, Color(1.7, 1.2, 1.4), lead)
+			tween.tween_property(_foe, "position", _foe_home + Vector2(-22 * _unit, 0), lead * 0.8).set_trans(Tween.TRANS_SINE)
+		else:
+			tween.tween_property(_foe, "position", _foe_home + Vector2(-26, 0), lead * 0.4).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(_foe, "position", _foe_home + Vector2(-85, -52) * _unit, lead * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tween.tween_property(_foe, "position", _hero_home + Vector2(-140 * _unit, 0), lead * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		_squash(_foe, _foe_scale0, -0.08, 0.3)
 		var started := Time.get_ticks_msec()
 		var timing := await _timing(_hero_home + Vector2(0, -80), lead, true)
@@ -571,6 +579,11 @@ func _foe_move(move: Dictionary, charged: bool) -> void:
 		if wait_ms > 0:
 			await _wait(wait_ms / 1000.0)
 		var hit: Dictionary = model.foe_hit(move, timing)
+		if ranged:
+			Audio.play_sfx("laser_big" if charged else "laser", 0.8)
+			_fire(_foe_center(), _hero_home + Vector2(0, -80 * _unit), Color(str(model.enemy.get("aura", "#ff4a55"))), 18.0 if charged else 8.0)
+		else:
+			Audio.play_sfx("swing", 0.85)
 		_impact_on_hero(hit, charged)
 		var back := create_tween()
 		back.tween_property(_foe, "position", _foe_home, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -589,8 +602,8 @@ func _impact_on_hero(hit: Dictionary, charged: bool) -> void:
 		Audio.play_sfx("parry")
 		Controls.vibrate("medium")
 		_hero_pose = "strike"
-		_spark(at, UI.GOLD_LIGHT)
-		_popup(at + Vector2(0, -90), "PARADE !", UI.GOLD_LIGHT, 34)
+		_spark(at, UI.ACCENT)
+		_popup(at + Vector2(0, -90), "PARADE !", UI.ACCENT, 34)
 		Screen.hit_stop(0.09)
 	elif block == "good":
 		Audio.play_sfx("guard")
@@ -612,47 +625,50 @@ func _impact_on_hero(hit: Dictionary, charged: bool) -> void:
 	knock.tween_property(_hero, "position:x", _hero_home.x, 0.22).set_trans(Tween.TRANS_BACK)
 	_popup(at + Vector2(24, -30), str(hit["damage"]), Color.WHITE if block != "miss" else UI.BAD, 40 if charged else 34)
 	if int(hit.get("ap_gain", 0)) > 0:
-		_popup(at + Vector2(-60, 10), "+%d Élan" % hit["ap_gain"], UI.AP, 22)
+		_popup(at + Vector2(-60, 10), "+%d Charge" % hit["ap_gain"], UI.AP, 22)
 	if hit.has("status"):
-		var status := "Empoisonné !" if hit["status"] == "poison" else "Étourdi !"
-		_popup(at + Vector2(0, -130), status, Color("#c77dff"), 26)
+		var status := "Virus !" if hit["status"] == "poison" else "Étourdi !"
+		if hit["status"] == "poison":
+			_play_vfx(at, "virus")
+		_popup(at + Vector2(0, -130), status, UI.VIRUS, 26)
 		Audio.play_sfx(str(hit["status"]))
 	if int(hit.get("drained", 0)) > 0:
-		_popup(_foe_home + Vector2(0, -200), "+%d" % hit["drained"], UI.GOOD, 28)
+		_popup(_foe_text_at() + Vector2(0, -80), "+%d" % hit["drained"], UI.GOOD, 28)
 
 
-## Attaque de base ou technique offensive : élan, anneau de timing, impact.
+## Attaque de base ou technique offensive : visée synchronisée, puis un ou plusieurs tirs.
 func _hero_strike(kind: String, skill_id: String) -> Dictionary:
 	var skill: Dictionary = model.skills.get(skill_id, {})
 	var timed := kind == "attack" or bool(skill.get("timed", false))
-	_hero_pose = "dash"
-	var strike_from := _hero.position
-	var strike_to := _foe_home + Vector2(170, 0)
-	var dash_mid := strike_from.lerp(strike_to, 0.5) + Vector2(0, -54 * _unit)
-	var dash := create_tween()
-	dash.tween_property(_hero, "position", dash_mid, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	dash.tween_property(_hero, "position", strike_to, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await dash.finished
+	var vfx := str(skill.get("vfx", "impact"))
 	_hero_pose = "windup"
-	_squash(_hero, _hero_scale0, -0.12, 0.32)
-	Audio.play_sfx("swing", 0.85)
+	_squash(_hero, _hero_scale0, -0.08, 0.3)
+	Audio.play_sfx("charge", 1.5, -8.0)
+	var advance := create_tween()
+	advance.tween_property(_hero, "position:x", _hero_home.x - 36.0 * _unit, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var timing := "good"
 	if timed:
-		timing = await _timing(_foe_home + Vector2(0, -_foe_height() * 0.5), 0.62, false)
+		timing = await _timing(_foe_center(), 0.62, false)
 	else:
 		await _wait(0.3)
-	_hero_pose = "strike"
 	var hit: Dictionary = model.attack(timing) if kind == "attack" else model.skill(skill_id, timing)
-	var vfx := str(skill.get("vfx", "slash"))
-	if timing == "perfect" and kind == "attack":
-		vfx = "slash_gold"
-	_strike_feedback(hit, vfx)
-	await _wait(0.32)
-	_hero_pose = "dash"
+	var shots: Array = hit.get("shots", [hit["damage"]])
+	for i in shots.size():
+		_hero_pose = "strike"
+		var width := 34.0 if vfx == "burst" else (13.0 if timing == "perfect" else 8.0)
+		Audio.play_sfx("laser_big" if vfx == "burst" else ("emp" if vfx == "emp" else "laser"), randf_range(0.95, 1.08))
+		_fire(_muzzle(), _foe_center(), UI.GOLD_LIGHT if vfx == "burst" else _weapon_color, width)
+		_hero.position.x = _hero_home.x - 18.0 * _unit
+		if i < shots.size() - 1:
+			_play_vfx(_foe_center(), vfx)
+			_popup(_foe_text_at() + Vector2(randf_range(-50, 50), -40), str(shots[i]), Color.WHITE, 30)
+			_flash_sprite(_foe, Color(3, 3, 3), 0.1)
+			Audio.play_sfx("hit", 1.15, -4.0)
+			await _wait(0.16)
+	_strike_feedback(hit, vfx, int(shots[-1]))
+	await _wait(0.34)
 	var back := create_tween()
-	var mid := strike_to.lerp(_hero_home, 0.55) + Vector2(0, -34 * _unit)
-	back.tween_property(_hero, "position", mid, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	back.tween_property(_hero, "position", _hero_home, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	back.tween_property(_hero, "position:x", _hero_home.x, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await back.finished
 	_hero_pose = "idle"
 	_refresh_panels()
@@ -660,8 +676,9 @@ func _hero_strike(kind: String, skill_id: String) -> Dictionary:
 	return hit
 
 
-func _strike_feedback(hit: Dictionary, vfx: String) -> void:
-	var at := _foe_home + Vector2(0, -_foe_height() * 0.5)
+func _strike_feedback(hit: Dictionary, vfx: String, amount: int) -> void:
+	var at := _foe_center()
+	var text_at := _foe_text_at()
 	var timing := str(hit.get("timing", "good"))
 	var big := timing == "perfect" or bool(hit.get("crit", false))
 	_play_vfx(at, vfx)
@@ -671,12 +688,13 @@ func _strike_feedback(hit: Dictionary, vfx: String) -> void:
 	Audio.play_sfx("hit_crit" if big else "hit", randf_range(0.95, 1.05))
 	if timing == "perfect":
 		Audio.play_sfx("perfect")
-		_spark(at, UI.GOLD_LIGHT)
-		_popup(at + Vector2(0, -110), "PARFAIT !", UI.GOLD_LIGHT, 36)
+		_spark(at, _weapon_color.lightened(0.4))
+		_popup(text_at + Vector2(0, -110), "PARFAIT !", UI.ACCENT, 36)
 	elif timing == "good":
-		_popup(at + Vector2(0, -110), "Bien", UI.TEXT, 26)
+		_popup(text_at + Vector2(0, -110), "Bien", UI.TEXT, 26)
 	else:
-		_popup(at + Vector2(0, -110), "Raté…", UI.TEXT_DIM, 24)
+		Audio.play_sfx("miss")
+		_popup(text_at + Vector2(0, -110), "Raté…", UI.TEXT_DIM, 24)
 	Controls.vibrate("heavy" if big else "medium")
 	Screen.hit_stop(0.11 if big else 0.06)
 	_shake_screen(12.0 if big else 6.0)
@@ -684,16 +702,49 @@ func _strike_feedback(hit: Dictionary, vfx: String) -> void:
 	knock.tween_property(_foe, "position:x", _foe_home.x - (36 if big else 18), 0.06)
 	knock.tween_property(_foe, "position:x", _foe_home.x, 0.3).set_trans(Tween.TRANS_BACK)
 	knock.tween_callback(func() -> void: _foe_frame = -1)
-	var text := str(hit["damage"])
+	var text := str(amount)
 	if bool(hit.get("crit", false)):
 		text += " CRITIQUE"
-	_popup(at + Vector2(-30, -40), text, UI.GOLD if big else Color.WHITE, 46 if big else 36)
+	_popup(text_at + Vector2(-30, -40), text, UI.GOLD if big else Color.WHITE, 46 if big else 36)
+	if bool(hit.get("strong", false)):
+		_popup(text_at + Vector2(0, 30), "Point faible", UI.HOT, 24)
 	if int(hit.get("ap_gain", 0)) > 0:
-		_popup(_hero_home + Vector2(0, -180), "+%d Élan" % hit["ap_gain"], UI.AP, 22)
+		_popup(_hero_home + Vector2(0, -180), "+%d Charge" % hit["ap_gain"], UI.AP, 22)
 	if bool(hit.get("stunned", false)):
-		_popup(at + Vector2(40, -150), "Étourdi !", UI.AP, 26)
+		_popup(text_at + Vector2(40, -150), "Étourdi !", UI.AP, 26)
 	if bool(hit.get("guarded", false)):
-		_popup(at + Vector2(-60, -150), "Paré à moitié", UI.TEXT_DIM, 20)
+		_popup(text_at + Vector2(-60, -150), "Paré à moitié", UI.TEXT_DIM, 20)
+
+
+## Position à l'écran de la bouche du canon.
+func _muzzle() -> Vector2:
+	var frame := Vector2(HERO_TEX.get_width() / 8.0, HERO_TEX.get_height())
+	return _hero.position + (MUZZLE - frame * 0.5 + _hero.offset) * _hero.scale
+
+
+func _fire(from: Vector2, to: Vector2, color: Color, width: float) -> void:
+	_beam_from = from
+	_beam_to = to
+	_beam_color = color
+	_beam_width = width * _unit
+	_beam_alpha = 1.0
+	create_tween().tween_property(self, "_beam_alpha", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## Rayon laser (halo, faisceau, cœur blanc) et lueur du canon pendant la visée.
+func _draw_beam() -> void:
+	if _hero_pose == "windup":
+		var focus := clampf((110.0 - _ring_radius) / 80.0, 0.1, 1.0)
+		_beam.draw_circle(_muzzle(), 16.0 * focus * _unit, Color(_weapon_color, 0.35))
+		_beam.draw_circle(_muzzle(), 6.0 * focus * _unit, Color(1, 1, 1, 0.9))
+	if _beam_alpha <= 0.0:
+		return
+	var width := _beam_width * (0.3 + 0.7 * _beam_alpha)
+	_beam.draw_line(_beam_from, _beam_to, Color(_beam_color, 0.22 * _beam_alpha), width * 3.4, true)
+	_beam.draw_line(_beam_from, _beam_to, Color(_beam_color, 0.7 * _beam_alpha), width * 1.5, true)
+	_beam.draw_line(_beam_from, _beam_to, Color(1, 1, 1, _beam_alpha), maxf(width * 0.6, 1.0), true)
+	_beam.draw_circle(_beam_from, width * 1.8, Color(_beam_color, 0.6 * _beam_alpha))
+	_beam.draw_circle(_beam_to, width * 2.4, Color(_beam_color, 0.5 * _beam_alpha))
 
 
 func _after_foe_damage(hit: Dictionary) -> void:
@@ -721,7 +772,7 @@ func _hero_skill(id: String) -> void:
 	Audio.play_sfx("heal")
 	_popup(_hero_home + Vector2(0, -170), "+%d" % int(result.get("heal", 0)), UI.GOOD, 36)
 	if bool(result.get("cured", false)):
-		_popup(_hero_home + Vector2(0, -215), "Poison soigné", UI.GOOD, 22)
+		_popup(_hero_home + Vector2(0, -215), "Virus effacé", UI.GOOD, 22)
 	_refresh_panels()
 	await _wait(0.6)
 	_hero_pose = "idle"
@@ -738,9 +789,9 @@ func _hero_item(id: String) -> void:
 	if result.has("heal"):
 		_popup(_hero_home + Vector2(0, -170), "+%d" % int(result["heal"]), UI.GOOD, 36)
 	if int(result.get("ap_gain", 0)) > 0:
-		_popup(_hero_home + Vector2(0, -170), "+%d Élan" % result["ap_gain"], UI.AP, 30)
+		_popup(_hero_home + Vector2(0, -170), "+%d Charge" % result["ap_gain"], UI.AP, 30)
 	if bool(result.get("cured", false)):
-		_popup(_hero_home + Vector2(0, -215), "Poison soigné", UI.GOOD, 22)
+		_popup(_hero_home + Vector2(0, -215), "Virus effacé", UI.GOOD, 22)
 	_refresh_panels()
 	await _wait(0.5)
 	_hero_pose = "idle"
@@ -768,7 +819,7 @@ func _victory() -> void:
 	_kill_squash(_foe)
 	Audio.play_sfx("enemy_die")
 	Controls.vibrate("heavy")
-	_spark(_foe_home + Vector2(0, -_foe_height() * 0.5), Color(str(model.enemy.get("aura", "#ffe6a3"))))
+	_spark(_foe_center(), Color(str(model.enemy.get("aura", "#8ff0ff"))))
 	if model.foe["boss"]:
 		for i in 3:
 			_flash_sprite(_foe, Color(3, 3, 3), 0.12)
@@ -795,51 +846,55 @@ func _victory() -> void:
 	for drop in rewards["drops"]:
 		Game.add_item(drop)
 	var growth: Dictionary = Game.gain_xp(int(rewards["xp"]))
-	Game.steps_since_battle = 0
 	await _results(rewards, growth)
 
 
 func _results(rewards: Dictionary, growth: Dictionary) -> void:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.GOLD, 16, 3, 0.96))
-	UI.place(panel, Rect2(0.5, 0.5, 0.5, 0.5), Rect2(-300, -200, 300, 200))
+	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.ACCENT, 16, 2, 0.96))
+	var width := minf(560.0, root.get_viewport_rect().size.x - 32.0)
+	panel.custom_minimum_size.x = width
+	# À la place de l'ennemi vaincu (sous la scène en portrait) : le héros reste visible.
+	var spot := Vector2(0.5, 0.76) if _portrait else Vector2(0.36, 0.5)
+	UI.place(panel, Rect2(spot, spot), Rect2())
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	root.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
-	var title := UI.outlined(UI.label("VICTOIRE !", 44, UI.GOLD_LIGHT), 10)
+	var title := UI.outlined(UI.title("CIBLE NEUTRALISÉE" if model.foe["type"] == "machine" else "ÉCHO APAISÉ", 32, UI.ACCENT), 8)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var xp_label := UI.label("XP +0", 24, UI.XP)
 	box.add_child(xp_label)
-	var gold_label := UI.label("Or +0", 24, UI.GOLD_LIGHT)
+	var gold_label := UI.label("Crédits +0", 24, UI.GOLD_LIGHT)
 	box.add_child(gold_label)
 	for drop in rewards["drops"]:
 		box.add_child(UI.label("Butin : %s" % Content.item(drop).get("name", drop), 22, UI.GOOD))
-	panel.pivot_offset = Vector2(300, 200)
+	panel.pivot_offset = Vector2(width * 0.5, 100)
 	panel.scale = Vector2(0.6, 0.6)
 	panel.modulate.a = 0.0
 	var tween := create_tween().set_parallel()
 	tween.tween_property(panel, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(panel, "modulate:a", 1.0, 0.2)
 	tween.chain().tween_method(func(v: float) -> void: xp_label.text = "XP +%d" % int(v), 0.0, float(rewards["xp"]), 0.6)
-	tween.parallel().tween_method(func(v: float) -> void: gold_label.text = "Or +%d" % int(v), 0.0, float(rewards["gold"]), 0.6)
+	tween.parallel().tween_method(func(v: float) -> void: gold_label.text = "Crédits +%d" % int(v), 0.0, float(rewards["gold"]), 0.6)
 	await tween.finished
 	Audio.play_sfx("coin")
 	if int(growth.get("levels", 0)) > 0:
 		await _wait(0.2)
 		Audio.jingle("level_up")
 		Controls.vibrate("heavy")
-		Screen.flash(Color(1, 0.9, 0.6, 0.5), 0.4)
+		Screen.flash(Color(0.6, 0.95, 1.0, 0.5), 0.4)
 		var before: Dictionary = growth["before"]
 		var after: Dictionary = growth["after"]
-		var level := UI.outlined(UI.label("NIVEAU %d !" % after["level"], 32, UI.GOLD), 8)
+		var level := UI.outlined(UI.title("NIVEAU %d" % after["level"], 32, UI.HOT), 8)
 		level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(level)
 		box.add_child(UI.label("PV %d → %d   ATQ %d → %d   DÉF %d → %d" % [before["max_hp"], after["max_hp"], before["atk"], after["atk"], before["def"], after["def"]], 20, UI.TEXT))
 		for id in growth.get("learned", []):
 			box.add_child(UI.label("Nouvelle technique : %s !" % Content.skill(id).get("name", id), 21, UI.AP))
-		_popup(_hero_home + Vector2(0, -200), "NIVEAU +%d" % growth["levels"], UI.GOLD, 34)
 	var hint := UI.label("%s  Continuer" % Controls.glyph("accept") if Controls.device != Controls.TOUCH else "Touchez pour continuer", 18, UI.TEXT_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	box.add_child(hint)
@@ -852,6 +907,7 @@ func _choose_action() -> Dictionary:
 	if autopilot.is_valid():
 		await get_tree().process_frame
 		return autopilot.call(self)
+	_menu_panel.show()
 	_show_main_menu()
 	await _action_chosen
 	_hide_menu()
@@ -859,53 +915,48 @@ func _choose_action() -> Dictionary:
 
 
 func _show_main_menu() -> void:
-	_clear_menu()
-	_info.text = ""
+	_clear_menu(5)
 	var entries := [
-		["Attaque", "attack", {"type": "attack"}, "Frappe synchronisée : appuie au bon moment !"],
-		["Techniques", "star", {"type": "menu_skills"}, "Dépense de l'Élan pour des coups spéciaux."],
-		["Objets", "bag", {"type": "menu_items"}, "Utilise un objet du sac."],
-		["Garde", "shield", {"type": "guard"}, "Divise les dégâts par deux ce tour et donne +1 Élan."],
-		["Fuite", "run", {"type": "flee"}, "Tenter de s'enfuir."],
+		["Attaque", "attack", {"type": "attack"}, "Tir en rythme"],
+		["Techniques", "star", {"type": "menu_skills"}, "Coûte des ◆"],
+		["Objets", "bag", {"type": "menu_items"}, "Soins et piles"],
+		["Garde", "shield", {"type": "guard"}, "Dégâts ÷2, +1◆"],
+		["Fuite", "run", {"type": "flee"}, "Sans gloire"],
 	]
 	for entry in entries:
 		var disabled: bool = entry[1] == "run" and (not bool(options.get("can_flee", true)) or model.foe["boss"])
 		_add_command(entry[0], entry[1], entry[2], entry[3], disabled)
+	_fit_menu()
 	_focus_first()
 
 
 func _show_skills() -> void:
-	_clear_menu()
+	_clear_menu(3)
 	for id in model.hero.get("skills", []):
 		var skill: Dictionary = model.skills.get(id, {})
-		var label := "%s  ·  %d ◆" % [skill.get("name", id), int(skill.get("ap", 0))]
-		_add_command(label, "star", {"type": "skill", "id": id}, str(skill.get("desc", "")), not model.can_use_skill(id))
+		_add_command(str(skill.get("name", id)), "star", {"type": "skill", "id": id}, str(skill.get("desc", "")), not model.can_use_skill(id), "%d ◆" % int(skill.get("ap", 0)))
 	_add_command("Retour", "", {"type": "back"}, "", false)
+	_fit_menu()
 	_focus_first()
 
 
 func _show_items() -> void:
-	_clear_menu()
+	_clear_menu(3)
 	for id in Content.items:
 		if model.can_use_item(id, Game.items):
 			var item := Content.item(id)
-			_add_command("%s  ×%d" % [item.get("name", id), Game.item_count(id)], str(item.get("icon", "bag")), {"type": "item", "id": id}, str(item.get("desc", "")), false)
+			_add_command(str(item.get("name", id)), str(item.get("icon", "bag")), {"type": "item", "id": id}, str(item.get("desc", "")), false, "×%d" % Game.item_count(id))
 	_add_command("Retour", "", {"type": "back"}, "", false)
+	_fit_menu()
 	_focus_first()
 
 
-func _add_command(text: String, icon: String, action: Dictionary, desc: String, disabled: bool) -> void:
-	var wide := _menu.columns > 1
-	var button := UI.button(text, Vector2(0 if wide else 310, 50), 18 if wide else 20)
+func _add_command(text: String, icon: String, action: Dictionary, desc: String, disabled: bool, right: String = "") -> void:
+	var button := UI.card_button(text, desc, Icons.texture(icon), right, 2 if _portrait and not right.is_empty() else 1, disabled)
+	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 66.0)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.icon = Icons.texture(icon) if not icon.is_empty() else null
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	button.disabled = disabled
-	button.focus_entered.connect(func() -> void:
-		_info.text = desc
-		Audio.play_sfx("ui_move", 1.0, -8.0)
-	)
+	button.set_meta("action", action)
+	button.focus_entered.connect(Audio.play_sfx.bind("ui_move", 1.0, -8.0))
 	button.pressed.connect(_on_command.bind(action))
 	_menu.add_child(button)
 
@@ -929,12 +980,13 @@ func _on_command(action: Dictionary) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _menu != null and _menu.visible and _menu.get_child_count() > 0 and event.is_action_pressed("cancel"):
 		var last: Button = _menu.get_child(_menu.get_child_count() - 1)
-		if last.text == "Retour":
+		if last.get_meta("action") == {"type": "back"}:
 			get_viewport().set_input_as_handled()
 			_on_command({"type": "back"})
 
 
-func _clear_menu() -> void:
+func _clear_menu(wide_columns: int = _wide_columns) -> void:
+	_wide_columns = wide_columns
 	for child in _menu.get_children():
 		_menu.remove_child(child)
 		child.queue_free()
@@ -945,7 +997,7 @@ func _hide_menu() -> void:
 	if _menu != null:
 		_clear_menu()
 		_menu.hide()
-		_info.text = ""
+		_menu_panel.hide()
 
 
 func _focus_first() -> void:
@@ -958,7 +1010,7 @@ func _focus_first() -> void:
 
 # --- Timing ------------------------------------------------------------
 
-## Anneau qui se referme sur `at` en `lead` secondes ; le joueur appuie (A,
+## Viseur qui se referme sur `at` en `lead` secondes ; le joueur appuie (A,
 ## toucher, clic) au moment où il se referme. Renvoie perfect / good / miss.
 func _timing(at: Vector2, lead: float, defend: bool) -> String:
 	var windows: Dictionary = Content.config.get("battle", {}).get("timing", {})
@@ -1008,10 +1060,14 @@ func _draw_ring() -> void:
 	if _ring_alpha <= 0.0:
 		return
 	var close := clampf((110.0 - _ring_radius) / 80.0, 0.0, 1.0)
-	var color := UI.GOLD_LIGHT.lerp(Color.WHITE, close)
-	_ring.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 40, Color(1, 1, 1, 0.5 * _ring_alpha), 3.0, true)
-	_ring.draw_arc(Vector2.ZERO, _ring_radius, 0.0, TAU, 48, Color(color, _ring_alpha), 5.0, true)
-	var font := ThemeDB.fallback_font
+	var color := UI.HOT.lerp(Color.WHITE, close)
+	_ring.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 40, Color(UI.ACCENT, 0.7 * _ring_alpha), 3.0, true)
+	# Quatre arcs et quatre mires : un viseur qui tourne en se refermant.
+	for i in 4:
+		var angle := TAU * i / 4.0 + (1.0 - close) * 0.9
+		_ring.draw_arc(Vector2.ZERO, _ring_radius, angle + 0.18, angle + TAU / 4.0 - 0.18, 14, Color(color, _ring_alpha), 5.0, true)
+		_ring.draw_line(Vector2.from_angle(angle) * (_ring_radius - 9.0), Vector2.from_angle(angle) * (_ring_radius + 12.0), Color(color, _ring_alpha), 3.0, true)
+	var font := UI.FONT_BOLD
 	var size := font.get_string_size(_ring_label, HORIZONTAL_ALIGNMENT_CENTER, -1, 24)
 	_ring.draw_string_outline(font, Vector2(-size.x * 0.5, 9), _ring_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0, 0, 0, 0.8))
 	_ring.draw_string(font, Vector2(-size.x * 0.5, 9), _ring_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1, _ring_alpha))
@@ -1035,6 +1091,7 @@ func _process(delta: float) -> void:
 	_update_shadow(_foe_shadow, _foe, _foe_home, _foe_shadow_scale0)
 	_update_shadow(_hero_shadow, _hero, _hero_home, _hero_shadow_scale0)
 	_ring.queue_redraw()
+	_beam.queue_redraw()
 	if _shake > 0.1:
 		_shake_root.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
 		_shake = lerpf(_shake, 0.0, clampf(delta * 10.0, 0.0, 1.0))
@@ -1097,10 +1154,10 @@ func _spark(at: Vector2, color: Color) -> void:
 
 
 func _play_vfx(at: Vector2, name: String) -> void:
-	var frames: Array = VFX.get(name, VFX["slash"])
+	var frames: Array = VFX.get(name, VFX["impact"])
 	_vfx.position = at
 	_vfx.visible = true
-	_vfx.modulate = Color(0.7, 0.85, 1.6) if name == "slash_blue" else Color.WHITE
+	_vfx.modulate = _weapon_color.lightened(0.35) if name == "impact" else Color.WHITE
 	var tween := create_tween()
 	for frame in frames:
 		tween.tween_callback(func() -> void: _vfx.frame = int(frame))
@@ -1113,11 +1170,14 @@ func _popup(at: Vector2, text: String, color: Color, size: int) -> void:
 	if text.is_empty():
 		return
 	var label := UI.outlined(UI.label(text, size, color), maxi(size / 5, 4))
-	label.position = at - Vector2(text.length() * size * 0.28, 0)
-	label.pivot_offset = Vector2(text.length() * size * 0.28, size * 0.5)
-	label.scale = Vector2(0.3, 0.3)
+	label.theme = root.theme  # la scène n'est pas un Control : le thème ne descend pas jusqu'ici
 	label.z_index = 20
 	_stage.add_child(label)
+	var half := label.get_minimum_size() * 0.5
+	var edge := half.x + 24.0
+	label.position = Vector2(clampf(at.x, edge, maxf(root.size.x - edge, edge)) - half.x, at.y)
+	label.pivot_offset = half
+	label.scale = Vector2(0.3, 0.3)
 	var drift := randf_range(-20.0, 20.0)
 	var tween := label.create_tween().set_parallel()
 	tween.tween_property(label, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1134,7 +1194,7 @@ func _say(text: String, hold: float) -> void:
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_message, "modulate:a", 1.0, 0.12)
 	tween.tween_property(_message, "scale", Vector2.ONE, 0.2)
-	await _wait(hold)
+	await _wait(maxf(hold, text.length() * 0.028))  # le temps de lire les longues répliques
 	var out := create_tween()
 	out.tween_property(_message, "modulate:a", 0.0, 0.15)
 
@@ -1168,6 +1228,15 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 
 
-func _foe_height() -> float:
-	# Échelle de base : un écrasement en cours ne doit pas déplacer les popups.
-	return _foe.texture.get_height() * _foe_scale0.y
+## Centre du dessin de l'ennemi (à l'échelle de base : un écrasement en cours ne doit
+## pas déplacer les tirs ni les numéros).
+func _foe_center() -> Vector2:
+	return _foe_home + Vector2(0, _foe_foot * _foe_scale0.y)
+
+
+## D'où jaillissent les textes sur l'ennemi. Sur un écran bas (téléphone couché) ils descendent
+## tous ensemble : le plus haut part 150 px au-dessus, monte de 46, et s'arrête sous la plaque de PV.
+func _foe_text_at() -> Vector2:
+	var plate := _hero_panel if _portrait else _foe_panel
+	var at := _foe_center()
+	return Vector2(at.x, maxf(at.y, plate.get_rect().end.y + 196.0))

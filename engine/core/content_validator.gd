@@ -12,7 +12,10 @@ const Icons = preload("res://engine/ui/icons.gd")
 const ITEM_KINDS := ["consumable", "weapon", "armor", "charm", "key"]
 const MOVE_EFFECTS := ["guard", "harden", "poison", "stun", "drain", "heal"]
 const SKILL_EFFECTS := ["stun", "poison"]
-const BATTLE_BGS := ["meadow", "forest", "shore", "lighthouse"]
+## Nature d'un ennemi : certaines techniques sont plus fortes contre l'une d'elles.
+const ENEMY_TYPES := ["machine", "remanent"]
+const BATTLE_BG := "res://assets/battle_bg_%s.png"
+const PORTRAIT := "res://assets/portraits/%s.png"
 
 
 static func validate(content: Object) -> Array:
@@ -39,24 +42,55 @@ static func _check_config(content: Object, errors: Array) -> void:
 		if not ResourceLoader.exists(str(hero.get(key, ""))):
 			errors.append("game.json : hero.%s introuvable (%s)" % [key, hero.get(key)])
 	var start: Dictionary = cfg.get("start", {})
-	if not content.maps.has(str(start.get("map", ""))):
-		errors.append("game.json : start.map « %s » n'existe pas dans data/maps" % start.get("map"))
+	for key in ["map", "rescue"]:
+		if not content.maps.has(str(start.get(key, ""))):
+			errors.append("game.json : start.%s « %s » n'existe pas dans data/maps" % [key, start.get(key)])
 	if start.has("script") and not content.scripts.has(str(start["script"])):
 		errors.append("game.json : start.script « %s » n'existe pas dans data/scripts" % start["script"])
 	for id in start.get("items", {}):
 		if not content.items.has(id):
 			errors.append("game.json : start.items référence l'objet inconnu « %s »" % id)
-	for tint in cfg.get("dawn", {}).get("tints", []):
-		if not Color.html_is_valid(str(tint)):
-			errors.append("game.json : teinte d'aube invalide « %s »" % tint)
-	var objectives: Array = cfg.get("objectives", [])
-	for i in objectives.size():
-		var objective: Dictionary = objectives[i]
-		if str(objective.get("text", "")).is_empty():
-			errors.append("game.json : objectives[%d] sans texte" % i)
-		for key in ["when", "done"]:
-			for e in Conditions.lint(objective.get(key)):
-				errors.append("game.json : objectives[%d].%s : %s" % [i, key, e])
+	for state in cfg.get("dawn", []):
+		for key in ["tint", "sun"]:
+			if state.has(key):
+				_check_color(state[key], "game.json : dawn", errors)
+		for e in Conditions.lint(state.get("if")):
+			errors.append("game.json : dawn : %s" % e)
+	for id in cfg.get("speakers", {}):
+		var speaker: Dictionary = cfg["speakers"][id]
+		if speaker.has("portrait") and not ResourceLoader.exists(PORTRAIT % speaker["portrait"]):
+			errors.append("game.json : speakers « %s » : portrait introuvable (%s)" % [id, speaker["portrait"]])
+	_check_quests(content, cfg.get("quests", []), errors)
+
+
+static func _check_quests(content: Object, quests: Array, errors: Array) -> void:
+	var known := {}
+	for map_id in content.maps:
+		for entity in content.maps[map_id].get("entities", []):
+			known[str(entity.get("id"))] = true
+	var ids := {}
+	for quest in quests:
+		var where := "game.json : quête « %s »" % quest.get("id", "?")
+		if ids.has(quest.get("id")) or str(quest.get("name", "")).is_empty() or quest.get("steps", []).is_empty():
+			errors.append("%s : id unique, name et steps requis" % where)
+		ids[quest.get("id")] = true
+		for e in Conditions.lint(quest.get("if")):
+			errors.append("%s : if : %s" % [where, e])
+		for step in quest.get("steps", []):
+			var here := "%s, étape « %s »" % [where, step.get("id", "?")]
+			if str(step.get("text", "")).is_empty():
+				errors.append("%s : texte manquant" % here)
+			for e in Conditions.lint(step.get("done")):
+				errors.append("%s : done : %s" % [here, e])
+			var target: Variant = step.get("target", [])
+			for id in target if typeof(target) == TYPE_ARRAY else [target]:
+				if not known.has(str(id)):
+					errors.append("%s : cible inconnue « %s »" % [here, id])
+
+
+static func _check_color(value: Variant, where: String, errors: Array) -> void:
+	if not Color.html_is_valid(str(value)):
+		errors.append("%s : couleur invalide « %s »" % [where, value])
 
 
 static func _check_items(content: Object, errors: Array) -> void:
@@ -71,6 +105,8 @@ static func _check_items(content: Object, errors: Array) -> void:
 			errors.append("%s : icône inconnue « %s »" % [where, item.get("icon")])
 		if float(item.get("price", 0)) < 0:
 			errors.append("%s : prix négatif" % where)
+		if item.get("kind") == "weapon":
+			_check_color(item.get("color"), where, errors)
 
 
 static func _check_skills(content: Object, errors: Array) -> void:
@@ -83,15 +119,18 @@ static func _check_skills(content: Object, errors: Array) -> void:
 			errors.append("%s : power ou heal_pct requis" % where)
 		if skill.has("effect") and not SKILL_EFFECTS.has(str(skill["effect"])):
 			errors.append("%s : effet inconnu « %s »" % [where, skill["effect"]])
+		if skill.has("strong") and not ENEMY_TYPES.has(skill["strong"]):
+			errors.append("%s : strong doit être parmi %s" % [where, ENEMY_TYPES])
 
 
 static func _check_enemies(content: Object, errors: Array) -> void:
 	for id in content.enemies:
 		var enemy: Dictionary = content.enemies[id]
 		var where := "enemies.json « %s »" % id
-		var sprite_ok := ResourceLoader.exists(str(enemy.get("sprite", ""))) or ResourceLoader.exists(str(enemy.get("fallback_sprite", "")))
-		if not sprite_ok:
+		if not ResourceLoader.exists(str(enemy.get("sprite", ""))):
 			errors.append("%s : sprite introuvable (%s)" % [where, enemy.get("sprite")])
+		if not ENEMY_TYPES.has(enemy.get("type")):
+			errors.append("%s : type doit être parmi %s" % [where, ENEMY_TYPES])
 		for key in ["hp", "atk", "level"]:
 			if float(enemy.get(key, 0)) <= 0:
 				errors.append("%s : %s doit être > 0" % [where, key])
@@ -158,8 +197,6 @@ static func _check_map(content: Object, map_id: String, data: Dictionary, errors
 		var rect: Array = zone.get("rect", [])
 		if rect.size() != 4:
 			errors.append("%s : zone « %s » : rect [x, y, l, h] attendu" % [where, zone.get("id")])
-		if zone.has("battle_bg") and not BATTLE_BGS.has(str(zone["battle_bg"])):
-			errors.append("%s : zone « %s » : battle_bg inconnu" % [where, zone.get("id")])
 		for e in Conditions.lint(zone.get("if")):
 			errors.append("%s : zone « %s » : %s" % [where, zone.get("id"), e])
 		var table: Dictionary = zone.get("encounters", {})
@@ -170,6 +207,12 @@ static func _check_map(content: Object, map_id: String, data: Dictionary, errors
 				errors.append("%s : zone « %s » : %s" % [where, zone.get("id"), e])
 	if data.has("music"):
 		_check_audio("music", str(data["music"]), where, errors)
+	var theme := str(data.get("tileset", ""))
+	for path in [MapView.TILESET_PATH % theme, MapView.TILESET_PATH % (theme + "_trees"), BATTLE_BG % theme]:
+		if not ResourceLoader.exists(path):
+			errors.append("%s : tileset « %s » : image introuvable (%s)" % [where, theme, path])
+	for color in data.get("lights", []) + [data.get("motes", "#ffffff"), data.get("tint", "#ffffff")]:
+		_check_color(color, where, errors)
 	var ids := {}
 	var entities: Array = data.get("entities", [])
 	for i in entities.size():
@@ -191,6 +234,10 @@ static func _check_map(content: Object, map_id: String, data: Dictionary, errors
 		var kind := str(entity.get("kind", ""))
 		if EntitySchema.DEFAULT_SPRITES.has(kind) and not entity.has("sprite") and not ResourceLoader.exists(EntitySchema.DEFAULT_SPRITES[kind]):
 			errors.append("%s : sprite par défaut introuvable (%s)" % [here, EntitySchema.DEFAULT_SPRITES[kind]])
+		if kind == "exit":
+			_check_arrival(content, entity, here, errors)
+			if not EntitySchema.EXIT_SPRITES.has(entity.get("dir")):
+				errors.append("%s : dir doit être parmi %s" % [here, EntitySchema.EXIT_SPRITES.keys()])
 		if kind == "shop" and not content.shops.has(str(entity.get("shop", ""))):
 			errors.append("%s : boutique inconnue « %s »" % [here, entity.get("shop")])
 		if kind == "chest" and entity.has("item") and not content.items.has(str(entity["item"])):
@@ -204,6 +251,22 @@ static func _check_map(content: Object, map_id: String, data: Dictionary, errors
 					errors.append("%s : script « %s » introuvable dans data/scripts" % [here, script])
 			else:
 				_check_commands(content, script, "%s.%s" % [here, key], errors)
+
+
+## Arrivée sur une carte (passage ou commande travel) : case libre d'une carte existante.
+static func _check_arrival(content: Object, data: Dictionary, where: String, errors: Array) -> void:
+	var map: Dictionary = content.maps.get(str(data.get("map", "")), {})
+	var to: Array = data.get("to", [])
+	if map.is_empty() or to.size() != 2:
+		errors.append("%s : map et to [x, y] d'une carte existante requis" % where)
+		return
+	var rows: Array = map.get("rows", [])
+	var x := int(to[0])
+	var y := int(to[1])
+	if y < 0 or y >= rows.size() or x < 0 or x >= str(rows[y]).length():
+		errors.append("%s : arrivée hors de la carte « %s »" % [where, data["map"]])
+	elif MapView.solid(MapView.TILE_NAMES.find(str(map.get("legend", {}).get(str(rows[y])[x])))):
+		errors.append("%s : arrivée dans un obstacle de « %s »" % [where, data["map"]])
 
 
 static func _check_script(content: Object, where: String, data: Variant, errors: Array) -> void:
@@ -236,10 +299,17 @@ static func _check_commands(content: Object, list: Variant, where: String, error
 			"battle":
 				if not content.enemies.has(str(cmd.get("enemy", ""))):
 					errors.append("%s : ennemi inconnu « %s »" % [label, cmd.get("enemy")])
-				if cmd.has("bg") and not BATTLE_BGS.has(str(cmd["bg"])):
+				if cmd.has("bg") and not ResourceLoader.exists(BATTLE_BG % cmd["bg"]):
 					errors.append("%s : décor inconnu « %s »" % [label, cmd["bg"]])
 				if cmd.has("music"):
 					_check_audio("music", str(cmd["music"]), label, errors)
+			"travel":
+				_check_arrival(content, cmd, label, errors)
+			"say":
+				# Un nom libre commence par une majuscule ; en minuscules, c'est un id de speakers.
+				var who := str(cmd.get("who", ""))
+				if not who.is_empty() and who == who.to_lower() and not content.config.get("speakers", {}).has(who):
+					errors.append("%s : interlocuteur inconnu « %s »" % [label, who])
 			"music":
 				if cmd.get("id") != null and not str(cmd.get("id", "")).is_empty():
 					_check_audio("music", str(cmd["id"]), label, errors)
@@ -257,6 +327,6 @@ static func _check_commands(content: Object, list: Variant, where: String, error
 
 
 static func _check_audio(kind: String, id: String, where: String, errors: Array) -> void:
-	var path := "res://assets/audio/%s/%s.wav" % [kind, id]
+	var path := "res://assets/audio/%s/%s.%s" % [kind, id, "ogg" if kind == "music" else "wav"]
 	if not ResourceLoader.exists(path):
 		errors.append("%s : son introuvable (%s)" % [where, path])

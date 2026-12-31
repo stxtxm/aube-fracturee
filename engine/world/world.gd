@@ -16,13 +16,15 @@ const MapView = preload("res://engine/world/map_view.gd")
 const Actor = preload("res://engine/world/actor.gd")
 const Prop = preload("res://engine/world/prop.gd")
 const EntitySchema = preload("res://engine/world/entity_schema.gd")
+const UI = preload("res://engine/ui/ui_theme.gd")
 const TILE := 32
-const ZOOM := 2.6
+## Part minimale de la carte visible, en pixels de décor : règle le zoom selon l'écran.
+const MIN_VIEW := Vector2(320.0, 270.0)
 const RUN_FACTOR := 0.62
 const TURN_DELAY := 0.085
 const DEFAULT_PROMPTS := {
-	"npc": "Parler", "shop": "Acheter", "stele": "Se reposer", "chest": "Ouvrir",
-	"sign": "Lire", "fracture": "Examiner", "prop": "Examiner",
+	"npc": "Parler", "shop": "Acheter", "stele": "Se poser", "chest": "Ouvrir",
+	"sign": "Lire", "fracture": "Toucher", "prop": "Examiner",
 }
 const SOLID_BY_DEFAULT := ["npc", "shop", "stele", "chest", "prop", "fracture", "sign"]
 
@@ -39,6 +41,8 @@ var nodes: Dictionary = {}
 
 var _grid: Array = []
 var _entities: Array = []
+## Les mêmes par identifiant.
+var _defs: Dictionary = {}
 var _stepping := false
 var _held := 0.0
 var _turn_timer := 0.0
@@ -56,10 +60,18 @@ var _follow: Node2D
 var _camera_tween: Tween
 var _wander: Dictionary = {}
 var _fired_triggers: Dictionary = {}
+var _route: AStarGrid2D
+var _route_key: Array = []
+var _route_cells: Array[Vector2i] = []
 
 
 func _ready() -> void:
 	Game.changed.connect(_on_game_changed)
+	get_viewport().size_changed.connect(func() -> void:
+		if camera != null:
+			_frame_camera()
+			_place_rain()
+	)
 
 
 func _on_game_changed(what: String) -> void:
@@ -73,15 +85,22 @@ func load_map(id: String, at: Vector2i, facing: Vector2i = Vector2i.DOWN) -> voi
 	nodes.clear()
 	_wander.clear()
 	_fired_triggers.clear()
+	_stepping = false  # un pas interrompu par le chargement ne finira jamais
 	map_id = id
 	map_data = Content.maps.get(id, {})
 	var rows: Array = map_data.get("rows", [])
 	size = Vector2i(str(rows[0]).length() if not rows.is_empty() else 0, rows.size())
 	_grid = MapView.parse(rows, map_data.get("legend", {}))
 	_entities = map_data.get("entities", [])
+	_defs = {}
+	for entity in _entities:
+		_defs[str(entity.get("id"))] = entity
+	if MapView.solid(tile_at(at)):
+		# Sauvegarde d'une ancienne version : la case est devenue un mur, ou n'existe plus.
+		at = _vec(map_data.get("spawn", {}).get("cell", [0, 0]))
 	map_view = MapView.new()
 	add_child(map_view)
-	map_view.setup(_grid, size.x, size.y)
+	map_view.setup(_grid, size.x, size.y, map_data)
 	objects = Node2D.new()
 	objects.name = "Objects"
 	objects.y_sort_enabled = true
@@ -95,13 +114,11 @@ func load_map(id: String, at: Vector2i, facing: Vector2i = Vector2i.DOWN) -> voi
 	player.face(facing)
 	player.footstep.connect(_on_footstep)
 	camera = Camera2D.new()
-	camera.zoom = Vector2(ZOOM, ZOOM)
+	_frame_camera()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 7.0
 	camera.limit_left = 0
-	camera.limit_top = 0
 	camera.limit_right = size.x * TILE
-	camera.limit_bottom = size.y * TILE
 	add_child(camera)
 	camera.make_current()
 	_follow = player
@@ -110,7 +127,9 @@ func load_map(id: String, at: Vector2i, facing: Vector2i = Vector2i.DOWN) -> voi
 	_tint = CanvasModulate.new()
 	add_child(_tint)
 	_tint.color = dawn_color()
-	set_weather(str(map_data.get("weather", "none")))
+	_let_sun_in()
+	_rain = null
+	set_weather(str(_sky().get("weather", map_data.get("weather", "none"))))
 	refresh_entities(false)
 	_zone_name = _zone_name_at(at)
 	Audio.play_music(str(map_data.get("music", "")))
@@ -146,17 +165,14 @@ func is_blocked(at: Vector2i, ignore: Node = null) -> bool:
 
 
 func entity_def(id: String) -> Dictionary:
-	for entity in _entities:
-		if str(entity.get("id")) == id:
-			return entity
-	return {}
+	return _defs.get(id, {})
 
 
-## Entité présente occupant cette case (hors déclencheurs).
+## Entité présente occupant cette case (hors déclencheurs, passages et simples ornements).
 func entity_at(at: Vector2i) -> Dictionary:
 	for id in nodes:
 		var entity := entity_def(id)
-		if entity.get("kind") == "trigger":
+		if entity.get("kind") in ["trigger", "exit"] or not (_is_solid(entity) or _can_interact(entity)):
 			continue
 		var occupied: Array = [nodes[id].cell] if nodes[id] is Actor else cells_of(entity)
 		if occupied.has(at):
@@ -205,13 +221,147 @@ func facing_cell() -> Vector2i:
 	return player.cell + player.facing
 
 
+## Lumière du moment : la teinte propre à la carte, sinon le premier état de
+## `game.json › dawn` dont la condition est vraie. `gain` > 1 éclaircit la nuit.
 func dawn_color() -> Color:
-	var dawn: Dictionary = Content.config.get("dawn", {})
-	var tints: Array = dawn.get("tints", ["#ffffff"])
-	if Game.flag(str(dawn.get("final_flag", ""))):
-		return Color(str(tints[-1]))
-	var index := clampi(Game.item_count(str(dawn.get("item", "dawn_shard"))), 0, tints.size() - 2)
-	return Color(str(tints[index]))
+	var sky := _sky()
+	var gain := float(sky.get("gain", 1.0))
+	var tint := Color(str(sky.get("tint", "#ffffff")))
+	return Color(tint.r * gain, tint.g * gain, tint.b * gain)
+
+
+## Le jour, quand une fin l'a ramené (`dawn › sun`) : une lumière rasante, partout où il pleuvait.
+func _let_sun_in() -> void:
+	if map_data.get("weather") != "rain" or not _sky().has("sun"):
+		return
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(str(_sky()["sun"])))
+	gradient.set_color(1, Color.BLACK)
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(1.0, 0.0)
+	texture.fill_to = Vector2(-0.3, 1.0)
+	var light := TextureRect.new()
+	light.texture = texture
+	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	light.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	light.material = CanvasItemMaterial.new()
+	light.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var layer := CanvasLayer.new()
+	layer.add_child(light)
+	add_child(layer)
+
+
+func _sky() -> Dictionary:
+	if map_data.has("tint"):
+		return {"tint": map_data["tint"]}
+	for state in Content.config.get("dawn", []):
+		if Game.check(state.get("if")):
+			return state
+	return {}
+
+
+## Zoom qui montre assez de décor : large en portrait, proche en paysage.
+func base_zoom() -> Vector2:
+	var view := get_viewport_rect().size / MIN_VIEW
+	return Vector2.ONE * clampf(minf(view.x, view.y), 1.6, 3.2)
+
+
+## Règle la caméra sur l'écran. Au bord de la carte elle dépasse un peu : ni le héros,
+## ni un gardien, ni une sortie ne reste caché sous le HUD ou les boutons.
+func _frame_camera() -> void:
+	camera.zoom = base_zoom()
+	var cover := UI.hud_cover(get_viewport_rect().size) / camera.zoom.y
+	camera.limit_top = -int(cover.x)
+	camera.limit_bottom = size.y * TILE + int(cover.y)
+
+
+# --- Guidage -----------------------------------------------------------------
+
+## Case à rejoindre pour atteindre `target` (id d'entité ou liste d'ids) : la première
+## présente ici, sinon la sortie qui mène à la carte où elle se trouve ; null si aucune.
+func guide_cell(target: Variant) -> Variant:
+	if target == null:
+		return null
+	var ids: Array = target if typeof(target) == TYPE_ARRAY else [target]
+	ids = ids.filter(func(id: Variant) -> bool: return not Game.flag("chest:%s" % id))  # caisse déjà vidée
+	for id in ids:
+		var at: Variant = entity_cell(str(id))
+		if at != null:
+			return at
+	for id in ids:
+		var next := _map_toward(str(id))
+		if next.is_empty():
+			continue
+		# Plusieurs passages peuvent mener au même quartier : le plus proche.
+		var nearest: Variant = null
+		for exit in exits():
+			var at := _vec(exit["cell"])
+			if exit["map"] == next and (nearest == null or player.cell.distance_squared_to(at) < player.cell.distance_squared_to(nearest)):
+				nearest = at
+		return nearest
+	return null
+
+
+## Prochaine carte sur le chemin de l'entité `id` : parcours en largeur, de passage
+## ouvert en passage ouvert ; vide si elle est introuvable.
+func _map_toward(id: String) -> String:
+	var queue: Array = [[map_id, ""]]
+	var seen := {map_id: true}
+	while not queue.is_empty():
+		var step: Array = queue.pop_front()
+		for entity in Content.maps.get(step[0], {}).get("entities", []):
+			if not Game.check(entity.get("if")):
+				continue
+			if str(entity.get("id")) == id and step[0] != map_id:
+				return step[1]
+			if entity.get("kind") == "exit" and not seen.has(entity["map"]):
+				seen[entity["map"]] = true
+				queue.append([entity["map"], entity["map"] if step[1].is_empty() else step[1]])
+	return ""
+
+
+## Trajet praticable du héros jusqu'à `goal`, cases comprises ; vide si rien n'y mène.
+func route_to(goal: Vector2i) -> Array[Vector2i]:
+	if _route == null or not _route.is_in_boundsv(goal):
+		return []
+	var key: Array = [player.cell, goal]
+	if key != _route_key:
+		_route_key = key
+		# La cible (personnage, machine…) occupe sa case : on la libère le temps du calcul.
+		var occupied := _route.is_point_solid(goal)
+		_route.set_point_solid(goal, false)
+		_route_cells = _route.get_id_path(player.cell, goal)
+		_route.set_point_solid(goal, occupied)
+	return _route_cells
+
+
+func _rebuild_route() -> void:
+	_route = AStarGrid2D.new()
+	_route.region = Rect2i(Vector2i.ZERO, size)
+	_route.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	_route.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	_route.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	_route.update()
+	for y in size.y:
+		for x in size.x:
+			if MapView.solid(tile_at(Vector2i(x, y))):
+				_route.set_point_solid(Vector2i(x, y))
+	for id in nodes:
+		var entity := entity_def(id)
+		# Un personnage qui se promène ne ferme pas un passage.
+		if _is_solid(entity) and not _wander.has(id):
+			for at in [nodes[id].cell] if nodes[id] is Actor else cells_of(entity):
+				if _route.is_in_boundsv(at):
+					_route.set_point_solid(at)
+	_route_key = []
+
+
+## Passages ouverts de la carte.
+func exits() -> Array:
+	return _entities.filter(func(entity: Dictionary) -> bool:
+		return entity.get("kind") == "exit" and nodes.has(str(entity["id"])))
 
 
 # --- Entités -----------------------------------------------------------------
@@ -239,6 +389,7 @@ func refresh_entities(animate: bool = true) -> void:
 				node.queue_free()
 		if nodes.has(id) and nodes[id] is Prop:
 			_apply_state(entity, nodes[id])
+	_rebuild_route()
 	_update_prompt()
 
 
@@ -247,12 +398,25 @@ func _spawn(entity: Dictionary) -> Node2D:
 	var origin := _vec(entity.get("cell"))
 	var footprint := _vec(entity.get("size", [1, 1]))
 	var anchor := Vector2((origin.x + footprint.x * 0.5) * TILE, (origin.y + 1) * TILE - 1)
-	match kind:
+	match "trigger" if kind == "prop" and not entity.has("sprite") else kind:
 		"trigger":
 			var marker := Node2D.new()
 			marker.name = str(entity.get("id"))
 			objects.add_child(marker)
 			return marker
+		"exit":
+			var floor_marks := Node2D.new()
+			floor_marks.name = str(entity.get("id"))
+			floor_marks.z_index = -1
+			objects.add_child(floor_marks)
+			var chevrons: Texture2D = load(EntitySchema.EXIT_SPRITES[str(entity["dir"])])
+			for at: Vector2i in cells_of(entity):
+				var chevron := Prop.new()
+				chevron.position = Vector2((at.x + 0.5) * TILE, (at.y + 1) * TILE)
+				floor_marks.add_child(chevron)
+				chevron.setup(chevrons, 4, 6.0)
+				chevron._time = 0.0
+			return floor_marks
 		"npc":
 			var npc := Actor.new(load(str(entity["sprite"])))
 			npc.id = str(entity["id"])
@@ -286,19 +450,19 @@ func _spawn(entity: Dictionary) -> Node2D:
 	prop.name = str(entity.get("id"))
 	prop.position = anchor
 	objects.add_child(prop)
-	if kind == "sign" and not entity.has("sprite"):
-		prop.setup(MapView.TILESET_TEX, 1, 0.0, Rect2(7 * TILE, 6 * TILE, TILE, TILE))
-		return prop
+	if not _is_solid(entity):
+		prop.z_index = -1  # posé au sol : le héros marche dessus
 	var path := str(entity.get("sprite", EntitySchema.DEFAULT_SPRITES.get(kind, "")))
 	var frames := int(entity.get("frames", EntitySchema.DEFAULT_FRAMES.get(kind, 1)))
-	var fps := float(entity.get("fps", {"stele": 5.0, "fracture": 8.0}.get(kind, 0.0)))
+	var fps := float(entity.get("fps", {"stele": 5.0, "fracture": 8.0, "sign": 1.5}.get(kind, 0.0)))
 	prop.setup(load(path), frames, fps)
+	prop.loop = int(entity.get("loop", frames))
 	return prop
 
 
 func _apply_state(entity: Dictionary, prop: Prop) -> void:
 	var kind := str(entity.get("kind"))
-	var glow: Variant = entity.get("glow", {"stele": "#ffd77a", "fracture": "#ff9a5c"}.get(kind))
+	var glow: Variant = entity.get("glow", {"stele": "#ffd77a", "fracture": "#c9a6ff"}.get(kind))
 	var frame := int(entity.get("frame", -1))
 	if kind == "chest":
 		frame = 1 if Game.flag("chest:%s" % entity.get("id")) else 0
@@ -375,6 +539,10 @@ func _walk(dir: Vector2i) -> void:
 	_stepping = false
 
 
+func is_stepping() -> bool:
+	return _stepping
+
+
 func step_duration() -> float:
 	return player.step_time * (RUN_FACTOR if is_running() else 1.0)
 
@@ -412,7 +580,7 @@ func _after_step() -> bool:
 		if not zone_name.is_empty():
 			zone_entered.emit(zone_name)
 	for entity in _entities:
-		if entity.get("kind") != "trigger" or not nodes.has(str(entity.get("id"))):
+		if not entity.get("kind") in ["trigger", "exit"] or not nodes.has(str(entity.get("id"))):
 			continue
 		var cells := cells_of(entity)
 		# Seulement en entrant dans la zone, pas à chaque pas à l'intérieur.
@@ -519,6 +687,7 @@ func _update_wander(delta: float) -> void:
 func _npc_step(npc: Actor, dir: Vector2i) -> void:
 	await npc.step(dir)
 	npc.stop()
+	_update_prompt()
 
 
 func _on_footstep(pos: Vector2) -> void:
@@ -557,7 +726,7 @@ func camera_follow(node: Node2D) -> void:
 
 
 func reset_camera(time: float = 0.5) -> void:
-	await camera_to(player, time, ZOOM)
+	await camera_to(player, time, base_zoom().x)
 
 
 func _update_camera(delta: float) -> void:
@@ -587,16 +756,13 @@ func set_weather(type: String) -> void:
 	if _rain != null:
 		_rain.queue_free()
 		_rain = null
-	Audio.play_ambience("rain_loop" if type != "none" else str(map_data.get("ambience", "")))
+	Audio.play_rain(type != "none")
 	if type == "none":
 		return
 	_rain = CPUParticles2D.new()
-	_rain.amount = 160 if type == "storm" else 90
-	_rain.lifetime = 0.55
 	_rain.preprocess = 0.6
 	_rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_rain.emission_rect_extents = Vector2(300, 10)
-	_rain.position = Vector2(0, -170)
+	_place_rain()
 	_rain.direction = Vector2(-0.25, 1)
 	_rain.spread = 3.0
 	_rain.gravity = Vector2.ZERO
@@ -606,9 +772,20 @@ func set_weather(type: String) -> void:
 	_rain.scale_amount_max = 1.0
 	_rain.color = Color(0.75, 0.82, 1.0, 0.5)
 	_rain.z_index = 10
-	_rain.texture = _rain_texture()
+	_rain.texture = rain_texture()
 	camera.add_child(_rain)
 	_lightning_timer = randf_range(4.0, 8.0)
+
+
+## La pluie couvre tout l'écran, quels que soient son format et le zoom.
+func _place_rain() -> void:
+	if _rain == null:
+		return
+	var view := get_viewport_rect().size / base_zoom()
+	_rain.emission_rect_extents = Vector2(view.x * 0.5 + 40.0, 10.0)
+	_rain.position = Vector2(20.0, -view.y * 0.5 - 20.0)
+	_rain.lifetime = maxf(view.y / 520.0, 0.3)
+	_rain.amount = maxi(int(view.x * view.y * (0.0012 if _weather == "storm" else 0.0007)), 20)
 
 
 func _update_weather(delta: float) -> void:
@@ -621,7 +798,7 @@ func _update_weather(delta: float) -> void:
 		Audio.play_sfx("thunder", randf_range(0.9, 1.05), -4.0)
 
 
-static func _rain_texture() -> Texture2D:
+static func rain_texture() -> Texture2D:
 	var image := Image.create(1, 7, false, Image.FORMAT_RGBA8)
 	for y in 7:
 		image.set_pixel(0, y, Color(1, 1, 1, float(y + 1) / 7.0))

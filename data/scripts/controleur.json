@@ -1,0 +1,10 @@
+{
+  "commands": [
+    {"cmd": "sfx", "id": "glitch"},
+    {"cmd": "shake", "power": 3, "time": 0.5},
+    {"cmd": "say", "text": "Des tourniquets, des tickets, une casquette. Rien dessous."},
+    {"cmd": "say", "who": "Contrôleur", "text": "« Votre titre de transport. Votre titre de séjour. Votre titre de vie. »"},
+    {"cmd": "if", "cond": {"not": {"level": 6}}, "then": [{"cmd": "say", "text": "(Il composte l'air devant ton visage. Niveau conseillé : 6.)"}]},
+    {"cmd": "choice", "options": [{"text": "J'ai un passe.", "then": [{"cmd": "say", "who": "Contrôleur", "text": "« Au nom de Kervella. Monsieur Kervella est mort. Vous aussi, un peu. Ça fait deux infractions. »"}, {"cmd": "battle", "enemy": "controleur", "music": "boss", "can_flee": false, "on_win": [{"cmd": "set_flag", "flag": "controleur_vaincu"}, {"cmd": "say", "who": "Contrôleur", "text": "« Terminus. Tout le monde… descend. »"}, {"cmd": "say", "text": "Il te tend un ticket, en s'effaçant. Un aller simple, valable jusqu'à la mer. Daté d'aujourd'hui."}, {"cmd": "give_gold", "amount": 20, "quiet": true}, {"cmd": "save"}]}]}, {"text": "Je descends à la prochaine.", "then": []}]}
+  ]
+}

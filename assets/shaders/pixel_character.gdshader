@@ -1,40 +1,22 @@
 shader_type canvas_item;
+// Liseré froid sur le bord des silhouettes : il les détache des décors nocturnes.
 
 uniform vec2 frame_grid = vec2(8.0, 4.0);
-uniform vec4 outline_color : source_color = vec4(0.055, 0.09, 0.14, 1.0);
-uniform vec4 rim_color : source_color = vec4(0.96, 0.76, 0.38, 0.18);
-uniform float outline_width : hint_range(0.0, 2.0) = 1.0;
+uniform vec4 rim_color : source_color = vec4(0.45, 0.85, 1.0, 0.16);
 
 void fragment() {
-	vec4 base = texture(TEXTURE, UV);
-	vec4 modulation = COLOR;
-	vec2 frame = floor(UV * frame_grid);
+	// COLOR contient déjà la texture et la teinte : ne pas les multiplier à nouveau.
 	vec2 local_uv = fract(UV * frame_grid);
-	vec2 pixel_step = TEXTURE_PIXEL_SIZE * outline_width;
-	float neighbors = 0.0;
-	float transparent_neighbors = 0.0;
-
+	float edge = 0.0;
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
-			if (x == 0 && y == 0) {
-				continue;
+			vec2 offset = vec2(float(x), float(y)) * TEXTURE_PIXEL_SIZE;
+			vec2 neighbor = local_uv + offset * frame_grid;
+			// L'image voisine de la planche ne compte pas.
+			if (all(greaterThanEqual(neighbor, vec2(0.0))) && all(lessThan(neighbor, vec2(1.0)))) {
+				edge = max(edge, 1.0 - texture(TEXTURE, UV + offset).a);
 			}
-			vec2 local_sample = local_uv + vec2(float(x), float(y)) * pixel_step * frame_grid;
-			if (any(lessThan(local_sample, vec2(0.0))) || any(greaterThanEqual(local_sample, vec2(1.0)))) {
-				continue;
-			}
-			vec2 sample_uv = UV + vec2(float(x), float(y)) * pixel_step;
-			float alpha = texture(TEXTURE, sample_uv).a;
-			neighbors = max(neighbors, alpha);
-			transparent_neighbors = max(transparent_neighbors, 1.0 - alpha);
 		}
 	}
-
-	if (base.a > 0.01) {
-		COLOR = base * modulation;
-		COLOR.rgb = mix(COLOR.rgb, rim_color.rgb, transparent_neighbors * rim_color.a);
-	} else {
-		COLOR = outline_color;
-		COLOR.a *= neighbors * modulation.a;
-	}
+	COLOR.rgb = mix(COLOR.rgb, rim_color.rgb, edge * rim_color.a);
 }

@@ -1,0 +1,11 @@
+{
+  "commands": [
+    {"cmd": "say", "text": "Un homme en costume attend au milieu de la passerelle. On voit les rails à travers lui."},
+    {"cmd": "say", "who": "Usager", "text": "Excusez-moi. C'est bien la direction du bureau ?"},
+    {"cmd": "say", "who": "kael", "text": "Il n'y a plus de bureau, monsieur. Il n'y a plus de train."},
+    {"cmd": "say", "who": "Usager", "text": "Je ne peux pas être en retard. Ils ont dit : encore un retard, et…"},
+    {"cmd": "say", "text": "Il ne retrouve pas la fin de sa phrase. Alors il pousse."},
+    {"cmd": "battle", "enemy": "usager", "on_win": [{"cmd": "say", "text": "« Ah », dit-il, très calme. « C'était donc ma station. » Il desserre sa cravate, et il s'efface."}]},
+    {"cmd": "set_flag", "flag": "passerelle_libre"}
+  ]
+}

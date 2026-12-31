@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"cmd": "sfx", "id": "glitch"},
+    {"cmd": "shake", "power": 3, "time": 0.4},
+    {"cmd": "say", "text": "Fausse note. Les cierges s'éteignent, et un masque se décroche du plafond."},
+    {"cmd": "set_flag", "flag": "cierges", "value": false},
+    {"cmd": "battle", "enemy": "choriste"}
+  ]
+}

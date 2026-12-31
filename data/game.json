@@ -1,134 +1,135 @@
 {
   "title": "Aube Fracturée",
-  "chapter": "Chapitre 1 — Le Phare éteint",
+  "tagline": "L'aube est devenue un abonnement.",
   "hero": {
     "name": "Kael",
     "sprite": "res://assets/hero_overworld.png",
     "battle_sprite": "res://assets/hero_battle.png",
     "portrait": "kael",
-    "base": {
-      "max_hp": 36,
-      "atk": 11,
-      "def": 3,
-      "max_ap": 5,
-      "crit": 0.08
-    },
-    "growth": {
-      "max_hp": 6,
-      "atk": 2,
-      "def": 1
-    },
+    "base": {"max_hp": 36, "atk": 11, "def": 3, "max_ap": 5, "crit": 0.08},
+    "growth": {"max_hp": 6, "atk": 2, "def": 1},
     "xp_base": 20,
     "xp_growth": 14,
     "max_level": 30
   },
   "start": {
-    "map": "island",
-    "cell": [
-      3,
-      9
-    ],
-    "facing": "right",
-    "gold": 20,
-    "items": {
-      "tonic": 1
-    },
+    "map": "souvenir",
+    "cell": [11, 16],
+    "facing": "up",
+    "gold": 32,
+    "items": {"injecteur": 1},
     "equipment": {},
     "flags": {},
-    "script": "prologue"
+    "script": "prologue",
+    "rescue": "quai"
   },
   "battle": {
     "start_ap": 1,
     "encounter_grace_steps": 4,
-    "timing": {
-      "perfect": 0.09,
-      "good": 0.2
-    },
-    "attack_mult": {
-      "perfect": 1.5,
-      "good": 1.15,
-      "miss": 0.9
-    },
-    "block_mult": {
-      "perfect": 0.25,
-      "good": 0.6,
-      "miss": 1.0
-    },
+    "timing": {"perfect": 0.09, "good": 0.2},
+    "attack_mult": {"perfect": 1.5, "good": 1.15, "miss": 0.9},
+    "block_mult": {"perfect": 0.25, "good": 0.6, "miss": 1.0},
     "guard_mult": 0.5,
     "crit_mult": 1.6,
+    "strong_mult": 1.4,
     "flee_chance": 0.6,
     "victory_heal": 4
   },
-  "dawn": {
-    "item": "dawn_shard",
-    "tints": [
-      "#8f93c9",
-      "#a9a3cf",
-      "#cdb5c6",
-      "#ead2bf",
-      "#ffffff"
-    ],
-    "final_flag": "dawn_restored"
-  },
-  "objectives": [
+  "dawn": [
+    {"if": "fin_souvenir", "tint": "#fff0d8", "gain": 1.3, "weather": "none", "sun": "#a87c50"},
+    {"if": "fin_eteindre", "tint": "#ffe3cf", "gain": 1.25, "weather": "none", "sun": "#a8683e"},
+    {"if": "fin_rallumer", "tint": "#fff2c9", "gain": 1.2},
+    {"tint": "#ffffff"}
+  ],
+  "quests": [
     {
-      "id": "tutorial",
-      "text": "Traverser les hautes herbes au sud du camp",
-      "when": "intro_done",
-      "done": "first_battle_done",
-      "target": [
-        11,
-        15
+      "id": "principale",
+      "name": "06 h 12",
+      "steps": [
+        {"id": "phare", "text": "Rejoindre Inès au phare", "done": "reveil", "target": "ines_phare"},
+        {"id": "orso", "text": "Suivre la ligne jaune jusqu'au camp d'Orso", "done": "arme", "target": "orso"},
+        {"id": "parasites", "text": "Se faire la main dans les parasites, à l'ouest du camp", "done": "premier_combat", "target": "test_parasites"},
+        {"id": "dedale", "text": "Fouiller le dédale, à l'ouest, et s'y endurcir (niveau {level}, 3 conseillé)", "done": {"level": 3}, "target": ["fusible_quai", "echo_3", "coffre_quai_1"]},
+        {"id": "collecteur", "text": "Passer la porte nord, tenue par le Collecteur", "done": "collecteur_vaincu", "target": "collecteur"},
+        {"id": "mira", "text": "Montrer le colis à Mira, dans les Néons", "done": "mira_rencontree", "target": "etal_mira"},
+        {"id": "sahar", "text": "Faire examiner ce cœur à la clinique de rue", "done": "sahar_examen", "target": "sahar"},
+        {"id": "metro", "text": "Lire le prisme sur ZÉRO, au terminus de la Ligne Zéro (niveau 6 conseillé)", "done": "voix_lue", "target": ["tourniquet_ferme", "controleur", "lecteur_zero"]},
+        {"id": "materiel", "text": "Repasser chez Mira, en allant à la clinique : elle a reçu du matériel", "done": "mira_carabines", "target": "etal_mira"},
+        {"id": "aveu_sahar", "text": "Demander au Dr Benali ce qui s'est passé à Saint-Lazare", "done": "sahar_aveu", "target": "sahar"},
+        {"id": "fatou", "text": "Trouver Fatou, au bord du canal", "done": "badge_obtenu", "target": "fatou"},
+        {"id": "dossier", "text": "Retrouver le dossier d'Inès à Saint-Lazare", "done": "dossier_lu", "target": "dossier_ines"},
+        {"id": "adieux", "text": "Ouvrir l'Unité des Adieux. Quel code ?", "done": "adieux_ouverts", "target": "porte_adieux"},
+        {"id": "memoire", "text": "Reprendre la Mémoire d'Inès (niveau 8 conseillé)", "done": "memoire_prise", "target": ["anesthesiste", "berceau_ines"]},
+        {"id": "aveu_mira", "text": "Demander des comptes à Mira", "done": "aveu_mira", "target": "etal_mira"},
+        {"id": "nef", "text": "Retrouver Lou à la Nef, au nord-est des Néons", "done": "lou_nef", "target": "lou_nef"},
+        {"id": "cantique", "text": "Lire le cantique, dans l'allée de la Nef", "done": "cantique_lu", "target": "cantique"},
+        {"id": "cierges", "text": "Allumer les trois cierges, dans l'ordre du cantique", "done": "cierges_ok", "target": "cantique"},
+        {"id": "choeur", "text": "Reprendre le Cœur d'Inès à l'autel (niveau 10 conseillé)", "done": "coeur_pris", "target": ["choeur", "autel"]},
+        {"id": "veillee", "text": "Retrouver les autres chez Mira", "done": "veillee", "target": "orso_veillee"},
+        {"id": "etapes_1_3", "text": "Résilier AUBE+ à la Tour Phare : étapes 1 à 3, guichet 1", "done": "etape_1", "target": "guichet_1"},
+        {"id": "etapes_4_6", "text": "Résilier AUBE+ : étapes 4 à 6, service Fidélité", "done": "etape_2", "target": "guichet_2"},
+        {"id": "etape_7", "text": "Résilier AUBE+ : étape 7, service Adieux", "done": "resilie", "target": "guichet_3"},
+        {"id": "eve", "text": "Voir Ève Castellane, au dernier étage", "done": "eve_vue", "target": "eve"},
+        {"id": "zenith", "text": "Monter jusqu'au soleil (niveau 12 conseillé)", "done": "fin", "target": ["zenith", "soleil"]},
+        {"id": "libre", "text": "C'est l'heure. Port-Brumaire est à toi."}
       ]
     },
     {
-      "id": "shards",
-      "text": "Refermer les fissures · éclats d'aube {item:dawn_shard}/3",
-      "when": "first_battle_done",
-      "done": [
-        "fracture_prairie",
-        "fracture_foret",
-        "fracture_ruines"
-      ],
-      "target": [
-        "fracture_prairie",
-        "fracture_foret",
-        "fracture_ruines"
+      "id": "toujours_la",
+      "name": "Toujours là",
+      "if": "achour_quete",
+      "steps": [
+        {"id": "cassette", "text": "Chercher la cassette de Karim aux objets trouvés de la Ligne Zéro", "done": {"item": "cassette"}, "target": ["tourniquet_ferme", "objets_trouves"]},
+        {"id": "retour", "text": "Rapporter la cassette à Mme Achour", "done": "cassette_rendue", "target": "achour"}
       ]
     },
     {
-      "id": "lighthouse",
-      "text": "Rallumer le Phare de l'Aube, au nord-est",
-      "when": [
-        "fracture_prairie",
-        "fracture_foret",
-        "fracture_ruines"
-      ],
-      "done": "dawn_restored",
-      "target": "lighthouse"
+      "id": "derniere_course",
+      "name": "Dernière course",
+      "if": "tomas_quete",
+      "steps": [
+        {"id": "ana", "text": "Porter la veilleuse à Ana, dans les Néons", "done": "ana_vue", "target": "ana"},
+        {"id": "tomas", "text": "Rapporter la réponse d'Ana à Tomas", "done": "tomas_rentre", "target": "tomas"}
+      ]
     },
     {
-      "id": "free",
-      "text": "L'aube est revenue · Explore l'île librement",
-      "when": "dawn_restored",
-      "done": false
+      "id": "bloc12",
+      "name": "Bloc 12",
+      "if": "bloc12_quete",
+      "steps": [
+        {"id": "fusibles", "text": "Trouver des fusibles 400 A ({item:fusible}/3)", "done": {"item": "fusible", "gte": 3}, "target": ["fusible_quai", "fusible_neons", "tourniquet_ferme", "fusible_metro"]},
+        {"id": "tableau", "text": "Remettre le courant au Bloc 12", "done": "bloc12_allume", "target": "tableau_bloc12"}
+      ]
+    },
+    {
+      "id": "dette",
+      "name": "Quatre minutes",
+      "if": "dette_connue",
+      "steps": [
+        {"id": "echos", "text": "Rassembler les échos ({item:echo}/8)", "done": {"item": "echo", "gte": 8}, "target": ["echo_1", "echo_3", "echo_2", "echo_5", "tourniquet_ferme", "echo_6", "echo_4", "porte_nef", "echo_7", "ascenseur_1", "ascenseur_2", "echo_8"]},
+        {"id": "nocturne", "text": "Rendre ses quatre minutes à Nocturne, au bord du canal", "done": "dette_payee", "target": "nocturne"}
+      ]
+    },
+    {
+      "id": "photon",
+      "name": "Le chat d'Inès",
+      "if": "photon",
+      "steps": [
+        {"id": "suivre", "text": "Retrouver Photon ({flag:photon}/5)", "done": {"flag": "photon", "gte": 5}, "target": ["photon_quai", "photon_neons", "tourniquet_ferme", "photon_metro", "photon_hopital", "photon_nef"]}
+      ]
     }
   ],
   "speakers": {
-    "kael": {
-      "name": "{hero}",
-      "portrait": "kael",
-      "pitch": 1.05
-    },
-    "orso": {
-      "name": "Orso",
-      "portrait": "orso",
-      "pitch": 0.78
-    },
-    "mira": {
-      "name": "Mira",
-      "portrait": "mira",
-      "pitch": 1.3
-    }
+    "kael": {"name": "{hero}", "portrait": "kael", "pitch": 1.05},
+    "ines": {"name": "Inès", "portrait": "ines", "pitch": 1.32},
+    "aube": {"name": "AUBE", "portrait": "aube", "pitch": 1.32},
+    "orso": {"name": "Orso", "portrait": "orso", "pitch": 0.72},
+    "mira": {"name": "Mira", "portrait": "mira", "pitch": 1.2},
+    "sahar": {"name": "Dr Benali", "portrait": "sahar", "pitch": 1.1},
+    "lou": {"name": "Lou", "portrait": "lou", "pitch": 1.45},
+    "achour": {"name": "Mme Achour", "portrait": "achour", "pitch": 1.25},
+    "tomas": {"name": "Tomas", "portrait": "tomas", "pitch": 0.9},
+    "eve": {"name": "Ève Castellane", "portrait": "eve", "pitch": 1.0},
+    "nocturne": {"name": "Nocturne", "portrait": "nocturne", "pitch": 0.55}
   }
 }

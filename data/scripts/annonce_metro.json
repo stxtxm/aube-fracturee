@@ -1,0 +1,10 @@
+{
+  "commands": [
+    {"cmd": "sfx", "id": "hologram"},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Votre attention, s'il vous plaît. Le prochain train entrera en gare… jamais. Merci de vous éloigner du bord."},
+    {"cmd": "sfx", "id": "glitch"},
+    {"cmd": "say", "who": "aube", "expr": "worried", "text": "Kael, pas par le quai, il s'est… Prenez la passerelle. — HELIA vous rappelle que l'espoir est interdit sur les voies."},
+    {"cmd": "emote", "actor": "player", "icon": "question"},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Elle m'a appelé par mon prénom."}
+  ]
+}

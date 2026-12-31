@@ -27,6 +27,8 @@ const COMMANDS := {
 	"jump": {"req": ["actor"], "opt": ["height"]},
 	"pose": {"req": ["actor", "pose"], "opt": []},
 	"teleport": {"req": ["actor", "to"], "opt": ["face"]},
+	# Change de carte. fade = false : le script gère lui-même le noir (réveil, cinématique…)
+	"travel": {"req": ["map", "to"], "opt": ["face", "fade"]},
 	# Caméra et écran
 	"camera": {"req": [], "opt": ["to", "actor", "follow", "time", "zoom", "wait"]},
 	"shake": {"req": [], "opt": ["power", "time"]},

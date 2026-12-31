@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## Autoload « Screen » : effets plein écran au-dessus de tout le jeu —
 ## fondus, flashs, bandes cinéma, cartons titre, arrêt sur image et la
-## transition « fracture » (l'écran éclate en éclats de verre).
+## transition « fracture » (l'écran éclate en éclats de verre). Il règle aussi la
+## taille logique de l'interface selon la fenêtre (téléphone, rotation, bureau).
 ## Toutes les méthodes longues sont awaitables : `await Screen.fade(1.0)`.
 
 const UI = preload("res://engine/ui/ui_theme.gd")
@@ -41,6 +42,15 @@ func _ready() -> void:
 	_fade = _rect(Color(0, 0, 0, 0))
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_banner()
+	get_tree().root.size_changed.connect(_fit_window)
+	_fit_window()
+
+
+func _fit_window() -> void:
+	var window := get_tree().root
+	var base := UI.base_size(Vector2(window.size), UI.screen_density(Controls.is_mobile()))
+	if window.content_scale_size != base:
+		window.content_scale_size = base
 
 
 # --- Fondus et flashs ------------------------------------------------------
@@ -141,12 +151,12 @@ func shatter(duration: float = 0.85) -> void:
 		shard.position = centroid
 		root.add_child(shard)
 		shards.append(shard)
-	# Fissures dorées qui apparaissent avant l'éclatement.
+	# Fissures de lumière qui apparaissent avant l'éclatement.
 	var cracks := Node2D.new()
 	root.add_child(cracks)
 	cracks.draw.connect(func() -> void:
 		for tri in triangles:
-			cracks.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(1.0, 0.92, 0.7, 0.9), 2.0)
+			cracks.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.75, 0.96, 1.0, 0.9), 2.0)
 	)
 	cracks.queue_redraw()
 	await get_tree().create_timer(0.14).timeout
@@ -197,6 +207,7 @@ func _rect(color: Color, parent: Node = self) -> ColorRect:
 
 func _build_banner() -> void:
 	_banner = VBoxContainer.new()
+	_banner.theme = UI.build()
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.alignment = BoxContainer.ALIGNMENT_CENTER
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -204,13 +215,15 @@ func _build_banner() -> void:
 	_banner.hide()
 	add_child(_banner)
 	_banner.resized.connect(func() -> void: _banner.pivot_offset = _banner.size * 0.5)
-	_banner_title = UI.label("", 46, UI.GOLD_LIGHT)
+	_banner_title = UI.title("", 44, UI.TEXT)
 	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner_title.add_theme_constant_override("outline_size", 12)
 	_banner_title.add_theme_color_override("font_outline_color", UI.NIGHT)
 	_banner.add_child(_banner_title)
-	_banner_subtitle = UI.label("", 22, UI.TEXT)
+	_banner_subtitle = UI.label("", 22, UI.ACCENT)
 	_banner_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner_subtitle.add_theme_constant_override("outline_size", 8)
 	_banner_subtitle.add_theme_color_override("font_outline_color", UI.NIGHT)
 	_banner.add_child(_banner_subtitle)

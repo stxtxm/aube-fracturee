@@ -1,0 +1,8 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "bloc12_allume", "then": [{"cmd": "say", "text": "Le tableau ronronne. Quelqu'un a collé une étiquette : « Ne pas couper. Vraiment. — Le Bloc »"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": ["bloc12_quete", {"item": "fusible", "gte": 3}], "then": [{"cmd": "sfx", "id": "charge"}, {"cmd": "take_item", "item": "fusible", "count": 3}, {"cmd": "wait", "time": 0.7}, {"cmd": "shake", "power": 4, "time": 0.6}, {"cmd": "sfx", "id": "ignite"}, {"cmd": "flash", "color": "#ffe6a0", "time": 0.6}, {"cmd": "set_flag", "flag": "bloc12_allume"}, {"cmd": "say", "text": "Une fenêtre s'allume. Puis quatre. Puis quarante. Quelqu'un applaudit. Quelqu'un crie d'éteindre, par habitude."}, {"cmd": "say", "who": "achour", "expr": "happy", "text": "Ma télé ! Ils ont changé toutes les chaînes !"}, {"cmd": "say", "who": "lou", "expr": "happy", "text": "C'est la plus belle infraction de ma vie. Tiens, HELIA te remercie.", "if": {"any": ["!aveu_mira", "fin"]}}, {"cmd": "say", "who": "Message", "text": "« C'est Lou. Tout le Bloc m'appelle, j'entends la fête d'ici. Tiens, HELIA te remercie. »", "if": ["aveu_mira", "!fin"]}, {"cmd": "give_gold", "amount": 120}, {"cmd": "give_item", "item": "cellule", "count": 2}, {"cmd": "say", "text": "En façade, au sixième, une lampe clignote : trois fois, puis quatre. Comme si l'immeuble avait un cœur."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "bloc12_quete", "then": [{"cmd": "say", "text": "Trois logements vides pour des fusibles 400 A. Il t'en manque encore. ({item:fusible}/3)"}, {"cmd": "end"}]},
+    {"cmd": "say", "text": "Un tableau électrique sous scellés. « Coupé par HELIA. Toute lumière sera considérée comme un vol. »"}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Passant", "text": "J'ai rêvé de rien, cette nuit. Rien du tout. C'était splendide."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Passant", "text": "Je loue mes rêves. Vingt minutes de pub par nuit. Hier, j'ai rêvé de yaourt."},
+    {"cmd": "say", "who": "Passant", "text": "J'étais le yaourt."}
+  ]
+}
