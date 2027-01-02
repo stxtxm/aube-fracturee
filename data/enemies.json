@@ -1,49 +1,46 @@
 {
   "drone": {
-    "name": "Drone récupérateur",
+    "name": "Drone HELIA",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_drone.png",
-    "frames": 4,
-    "scale": 3.0,
-    "hover": 26,
+    "sprite": "res://assets/enemies/drone.webp",
     "level": 1,
     "hp": 26,
     "atk": 8,
     "def": 2,
     "xp": 14,
     "gold": 6,
-    "intro": "Un drone récupérateur scanne tes chaussures : « Objet abandonné. »",
-    "drops": [{"item": "injecteur", "chance": 0.18}],
+    "intro": "Un drone d'HELIA fonce sur toi.",
+    "drops": [
+      {"item": "injecteur", "chance": 0.18}
+    ],
     "moves": [
-      {"name": "Pinces", "power": 1.0, "weight": 3},
-      {"name": "Se couvre", "effect": "guard", "weight": 1}
+      {"name": "Coup de pince", "power": 1.0, "weight": 3},
+      {"name": "Se protège", "effect": "guard", "weight": 1}
     ]
   },
   "rat": {
-    "name": "Rat de soute",
+    "name": "Rat-robot",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_rat.png",
-    "frames": 4,
-    "scale": 3.0,
+    "sprite": "res://assets/enemies/rat.webp",
     "level": 1,
     "hp": 30,
     "atk": 7,
     "def": 1,
     "xp": 14,
     "gold": 5,
-    "intro": "Un rat de soute, mi-poil mi-port USB, te montre les dents.",
-    "drops": [{"item": "antivirus", "chance": 0.22}],
+    "intro": "Un rat mécanique sort de l'ombre.",
+    "drops": [
+      {"item": "antivirus", "chance": 0.22}
+    ],
     "moves": [
       {"name": "Morsure", "power": 0.9, "weight": 3},
-      {"name": "Câble infecté", "power": 0.6, "effect": "poison", "chance": 0.5, "weight": 2}
+      {"name": "Morsure infectée", "power": 0.6, "effect": "poison", "chance": 0.5, "weight": 2}
     ]
   },
   "collecteur": {
     "name": "Le Collecteur",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_collecteur.png",
-    "frames": 4,
-    "scale": 2.3,
+    "sprite": "res://assets/enemies/collecteur.webp",
     "aura": "#ff5a3c",
     "boss": true,
     "level": 3,
@@ -52,27 +49,20 @@
     "def": 4,
     "xp": 60,
     "gold": 50,
-    "intro": "« COLIS NON LIVRÉ. PROPRIÉTÉ DE HELIA. RESTITUTION OU SAISIE. »",
+    "intro": "« PAIEMENT EN RETARD. SAISIE IMMÉDIATE. »",
     "moves": [
-      {"name": "Saisie", "power": 1.0, "weight": 3},
+      {"name": "Grosse pince", "power": 1.0, "weight": 3},
       {"name": "Coup de grue", "power": 0.6, "hits": 2, "weight": 2},
-      {"name": "Mise en demeure", "power": 1.9, "telegraph": "Le Collecteur lève sa griffe et lit tes droits très vite…", "weight": 1}
+      {"name": "Écrasement", "power": 1.9, "telegraph": "Le Collecteur lève sa pince très haut…", "weight": 1}
     ],
     "phases": [
-      {"hp_below": 0.45, "message": "« MAJORATION DE RETARD APPLIQUÉE. »", "moves": [
-        {"name": "Saisie", "power": 1.1, "weight": 3},
-        {"name": "Blindage contractuel", "effect": "harden", "weight": 1},
-        {"name": "Mise en demeure", "power": 2.0, "telegraph": "Le Collecteur lève sa griffe et lit tes droits très vite…", "weight": 2}
-      ]}
+      {"hp_below": 0.45, "message": "« PÉNALITÉ DE RETARD. »", "moves": [{"name": "Grosse pince", "power": 1.1, "weight": 3}, {"name": "Blindage", "effect": "harden", "weight": 1}, {"name": "Écrasement", "power": 2.0, "telegraph": "Le Collecteur lève sa pince très haut…", "weight": 2}]}
     ]
   },
   "pub": {
-    "name": "Publicité agressive",
+    "name": "Publicité enragée",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_pub.png",
-    "frames": 4,
-    "scale": 3.0,
-    "hover": 20,
+    "sprite": "res://assets/enemies/pub.webp",
     "aura": "#ffc04a",
     "level": 3,
     "hp": 34,
@@ -80,41 +70,40 @@
     "def": 3,
     "xp": 20,
     "gold": 9,
-    "intro": "« BONJOUR, KAEL ! NE FERMEZ PAS LES YEUX : L'OFFRE COMMENCE. »",
-    "drops": [{"item": "cafe", "chance": 0.3}],
+    "intro": "« OFFRE SPÉCIALE ! NE BOUGE PLUS ! »",
+    "drops": [
+      {"item": "cafe", "chance": 0.3}
+    ],
     "moves": [
-      {"name": "Offre flash", "power": 0.8, "ranged": true, "weight": 3},
-      {"name": "Popup, popup, popup", "power": 0.45, "hits": 3, "ranged": true, "weight": 2},
-      {"name": "Conditions générales", "power": 0.4, "effect": "stun", "chance": 0.35, "ranged": true, "weight": 1}
+      {"name": "Flash publicitaire", "power": 0.8, "ranged": true, "weight": 3},
+      {"name": "Fenêtres surgissantes", "power": 0.45, "hits": 3, "ranged": true, "weight": 2},
+      {"name": "Petites lignes", "power": 0.4, "effect": "stun", "chance": 0.35, "ranged": true, "weight": 1}
     ]
   },
   "huissier": {
-    "name": "Huissier automate",
+    "name": "Huissier-robot",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_huissier.png",
-    "frames": 4,
-    "scale": 3.0,
+    "sprite": "res://assets/enemies/huissier.webp",
     "level": 4,
     "hp": 46,
     "atk": 13,
     "def": 5,
     "xp": 25,
     "gold": 14,
-    "intro": "« Vous avez vingt et un jours. Ils viennent d'expirer. »",
-    "drops": [{"item": "injecteur", "chance": 0.22}],
+    "intro": "« Vous avez une dette. Je viens la chercher. »",
+    "drops": [
+      {"item": "injecteur", "chance": 0.22}
+    ],
     "moves": [
       {"name": "Coup de tampon", "power": 1.0, "weight": 3},
-      {"name": "Recouvrement", "power": 0.7, "effect": "drain", "weight": 1},
-      {"name": "Saisie-exécution", "power": 2.0, "telegraph": "L'huissier soulève son chapeau. C'est mauvais signe…", "weight": 1}
+      {"name": "Double tampon", "power": 0.7, "effect": "drain", "weight": 1},
+      {"name": "Grand tampon", "power": 2.0, "telegraph": "L'huissier lève son tampon très haut…", "weight": 1}
     ]
   },
   "usager": {
-    "name": "Usager rémanent",
-    "type": "remanent",
-    "sprite": "res://assets/enemies/enemy_usager.png",
-    "frames": 4,
-    "scale": 3.0,
-    "hover": 6,
+    "name": "Ombre perdue",
+    "type": "ombre",
+    "sprite": "res://assets/enemies/usager.webp",
     "aura": "#b88cff",
     "level": 5,
     "hp": 48,
@@ -122,20 +111,20 @@
     "def": 4,
     "xp": 28,
     "gold": 11,
-    "intro": "Un usager attend sa rame. Il attend depuis très longtemps.",
-    "drops": [{"item": "cellule", "chance": 0.15}],
+    "intro": "Une Ombre s'approche de ta lumière.",
+    "drops": [
+      {"item": "cellule", "chance": 0.15}
+    ],
     "moves": [
-      {"name": "Bousculade", "power": 1.0, "weight": 3},
-      {"name": "Correspondance manquée", "power": 0.8, "effect": "drain", "weight": 2},
-      {"name": "Heure de pointe", "power": 0.5, "hits": 3, "weight": 1}
+      {"name": "Main froide", "power": 1.0, "weight": 3},
+      {"name": "Brouillard", "power": 0.8, "effect": "drain", "weight": 2},
+      {"name": "Ruée", "power": 0.5, "hits": 3, "weight": 1}
     ]
   },
   "cables": {
     "name": "Nid de câbles",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_cables.png",
-    "frames": 4,
-    "scale": 3.0,
+    "sprite": "res://assets/enemies/cables.webp",
     "aura": "#2de2ff",
     "level": 6,
     "hp": 62,
@@ -143,71 +132,64 @@
     "def": 6,
     "xp": 32,
     "gold": 14,
-    "intro": "Un paquet de câbles se retourne. Il avait des pattes.",
-    "drops": [{"item": "cellule", "chance": 0.15}, {"item": "injecteur", "chance": 0.15}],
+    "intro": "Des câbles se dressent comme des serpents.",
+    "drops": [
+      {"item": "cellule", "chance": 0.15},
+      {"item": "injecteur", "chance": 0.15}
+    ],
     "moves": [
       {"name": "Fouet", "power": 1.1, "weight": 3},
       {"name": "Court-circuit", "power": 0.6, "effect": "stun", "chance": 0.35, "ranged": true, "weight": 2},
-      {"name": "Surtension", "power": 2.1, "telegraph": "Les câbles se tendent, l'air sent l'ozone…", "ranged": true, "weight": 1}
+      {"name": "Surtension", "power": 2.1, "telegraph": "Les câbles se chargent d'électricité…", "ranged": true, "weight": 1}
     ]
   },
   "controleur": {
     "name": "Le Contrôleur",
-    "type": "remanent",
-    "sprite": "res://assets/enemies/enemy_controleur.png",
-    "frames": 4,
-    "scale": 2.3,
-    "hover": 10,
+    "type": "ombre",
+    "sprite": "res://assets/enemies/controleur.webp",
     "aura": "#b88cff",
     "boss": true,
     "level": 6,
-    "hp": 240,
-    "atk": 28,
+    "hp": 225,
+    "atk": 27,
     "def": 6,
     "xp": 125,
     "gold": 90,
-    "intro": "« Présentez-vous au composteur. Tout entier. »",
+    "intro": "« VOTRE TICKET N'EST PAS VALABLE. »",
     "moves": [
       {"name": "Coup de poinçon", "power": 1.0, "weight": 3},
-      {"name": "Double compostage", "power": 0.6, "hits": 2, "weight": 2},
-      {"name": "Amende forfaitaire", "power": 0.8, "effect": "drain", "weight": 1},
-      {"name": "Terminus", "power": 2.0, "telegraph": "Le Contrôleur consulte une montre arrêtée à 6 h 12…", "weight": 1}
+      {"name": "Double poinçon", "power": 0.6, "hits": 2, "weight": 2},
+      {"name": "Amende", "power": 0.8, "effect": "drain", "weight": 1},
+      {"name": "Terminus !", "power": 2.0, "telegraph": "Le Contrôleur lève sa poinçonneuse géante…", "weight": 1}
     ],
     "phases": [
-      {"hp_below": 0.5, "message": "« Vous voyagez sans être tout à fait mort. C'est une infraction. »", "moves": [
-        {"name": "Coup de poinçon", "power": 1.1, "weight": 3},
-        {"name": "Portillon", "power": 0.4, "effect": "stun", "chance": 0.4, "weight": 1},
-        {"name": "Terminus", "power": 2.1, "telegraph": "Le Contrôleur consulte une montre arrêtée à 6 h 12…", "weight": 2}
-      ]}
+      {"hp_below": 0.5, "message": "« TERMINUS. TOUT LE MONDE DESCEND. »", "moves": [{"name": "Coup de poinçon", "power": 1.1, "weight": 3}, {"name": "Portillon", "power": 0.4, "effect": "stun", "chance": 0.4, "weight": 1}, {"name": "Terminus !", "power": 2.1, "telegraph": "Le Contrôleur lève sa poinçonneuse géante…", "weight": 2}]}
     ]
   },
   "brancard": {
-    "name": "Brancardier automate",
+    "name": "Brancard fou",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_brancard.png",
-    "frames": 4,
-    "scale": 3.0,
+    "sprite": "res://assets/enemies/brancard.webp",
     "level": 7,
     "hp": 80,
     "atk": 17,
     "def": 9,
     "xp": 40,
     "gold": 17,
-    "intro": "« Allongez-vous. Allongez-vous. Allongez-vous. »",
-    "drops": [{"item": "injecteur_plus", "chance": 0.15}],
+    "intro": "« Allongez-vous. Allongez-vous. »",
+    "drops": [
+      {"item": "injecteur_plus", "chance": 0.15}
+    ],
     "moves": [
       {"name": "Sangles", "power": 1.1, "weight": 3},
-      {"name": "Barrières relevées", "effect": "harden", "weight": 1},
-      {"name": "Transfert urgent", "power": 2.1, "telegraph": "Le brancard recule au bout du couloir et prend son élan…", "weight": 1}
+      {"name": "Barrières", "effect": "harden", "weight": 1},
+      {"name": "Course folle", "power": 2.1, "telegraph": "Le brancard recule pour prendre son élan…", "weight": 1}
     ]
   },
   "perfuseur": {
-    "name": "Perfuseur",
+    "name": "Robot perfuseur",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_perfuseur.png",
-    "frames": 4,
-    "scale": 3.0,
-    "hover": 30,
+    "sprite": "res://assets/enemies/perfuseur.webp",
     "aura": "#8dffc0",
     "level": 8,
     "hp": 70,
@@ -215,21 +197,21 @@
     "def": 6,
     "xp": 42,
     "gold": 18,
-    "intro": "Un perfuseur dérive vers toi, comme une méduse qui aurait un diplôme.",
-    "drops": [{"item": "antivirus", "chance": 0.35}, {"item": "injecteur_plus", "chance": 0.1}],
+    "intro": "« Ne bougez pas. Ça va piquer. »",
+    "drops": [
+      {"item": "antivirus", "chance": 0.35},
+      {"item": "injecteur_plus", "chance": 0.1}
+    ],
     "moves": [
       {"name": "Aiguilles", "power": 0.55, "hits": 2, "weight": 3},
-      {"name": "Perfusion douteuse", "power": 0.6, "effect": "poison", "chance": 0.7, "ranged": true, "weight": 2},
+      {"name": "Poison", "power": 0.6, "effect": "poison", "chance": 0.7, "ranged": true, "weight": 2},
       {"name": "Se remplit", "effect": "heal", "weight": 1}
     ]
   },
   "anesthesiste": {
     "name": "L'Anesthésiste",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_anesthesiste.png",
-    "frames": 4,
-    "scale": 2.3,
-    "hover": 16,
+    "sprite": "res://assets/enemies/anesthesiste.webp",
     "aura": "#8dffc0",
     "boss": true,
     "level": 8,
@@ -238,29 +220,21 @@
     "def": 9,
     "xp": 180,
     "gold": 130,
-    "intro": "« Comptez à rebours à partir de quatre. Ce sera la dernière fois. »",
+    "intro": "« Comptez jusqu'à dix. Vous n'irez pas au bout. »",
     "moves": [
       {"name": "Scalpels", "power": 0.6, "hits": 2, "weight": 3},
-      {"name": "Pré-médication", "power": 0.6, "effect": "poison", "chance": 0.7, "ranged": true, "weight": 2},
-      {"name": "Endormissement", "power": 0.5, "effect": "stun", "chance": 0.4, "weight": 1},
-      {"name": "Incision", "power": 2.1, "telegraph": "Douze bras s'immobilisent en même temps…", "weight": 1}
+      {"name": "Piqûre", "power": 0.6, "effect": "poison", "chance": 0.7, "ranged": true, "weight": 2},
+      {"name": "Gaz endormant", "power": 0.5, "effect": "stun", "chance": 0.4, "weight": 1},
+      {"name": "Grande entaille", "power": 2.1, "telegraph": "Ses six bras s'immobilisent en même temps…", "weight": 1}
     ],
     "phases": [
-      {"hp_below": 0.5, "message": "« Le patient résiste. J'augmente la dose. »", "moves": [
-        {"name": "Scalpels", "power": 0.65, "hits": 2, "weight": 3},
-        {"name": "Suture", "effect": "heal", "weight": 1},
-        {"name": "Surdosage", "power": 0.8, "effect": "poison", "chance": 0.8, "ranged": true, "weight": 2},
-        {"name": "Incision", "power": 2.2, "telegraph": "Douze bras s'immobilisent en même temps…", "weight": 2}
-      ]}
+      {"hp_below": 0.5, "message": "« Le patient résiste. J'augmente la dose. »", "moves": [{"name": "Scalpels", "power": 0.65, "hits": 2, "weight": 3}, {"name": "Suture", "effect": "heal", "weight": 1}, {"name": "Surdose", "power": 0.8, "effect": "poison", "chance": 0.8, "ranged": true, "weight": 2}, {"name": "Grande entaille", "power": 2.2, "telegraph": "Ses six bras s'immobilisent en même temps…", "weight": 2}]}
     ]
   },
   "choriste": {
-    "name": "Choriste",
-    "type": "remanent",
-    "sprite": "res://assets/enemies/enemy_choriste.png",
-    "frames": 4,
-    "scale": 3.0,
-    "hover": 22,
+    "name": "Ombre chantante",
+    "type": "ombre",
+    "sprite": "res://assets/enemies/choriste.webp",
     "aura": "#8fa8ff",
     "level": 9,
     "hp": 84,
@@ -268,20 +242,20 @@
     "def": 7,
     "xp": 50,
     "gold": 21,
-    "intro": "Un masque chante. Tu reconnais presque l'air.",
-    "drops": [{"item": "cellule", "chance": 0.2}],
+    "intro": "Une Ombre se met à chanter.",
+    "drops": [
+      {"item": "cellule", "chance": 0.2}
+    ],
     "moves": [
-      {"name": "Vibrato", "power": 1.0, "ranged": true, "weight": 3},
-      {"name": "Requiem", "power": 0.5, "effect": "stun", "chance": 0.35, "ranged": true, "weight": 2},
-      {"name": "Appel des morts", "power": 0.8, "effect": "drain", "ranged": true, "weight": 2}
+      {"name": "Note aiguë", "power": 1.0, "ranged": true, "weight": 3},
+      {"name": "Chant triste", "power": 0.5, "effect": "stun", "chance": 0.35, "ranged": true, "weight": 2},
+      {"name": "Chant volé", "power": 0.8, "effect": "drain", "ranged": true, "weight": 2}
     ]
   },
   "parefeu": {
     "name": "Pare-feu",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_parefeu.png",
-    "frames": 4,
-    "scale": 3.0,
+    "sprite": "res://assets/enemies/parefeu.webp",
     "aura": "#ff8a3c",
     "level": 10,
     "hp": 112,
@@ -289,54 +263,44 @@
     "def": 13,
     "xp": 57,
     "gold": 25,
-    "intro": "« Connexion entrante non sollicitée. »",
-    "drops": [{"item": "injecteur_plus", "chance": 0.18}],
+    "intro": "Un mur de flammes te barre la route.",
+    "drops": [
+      {"item": "injecteur_plus", "chance": 0.18}
+    ],
     "moves": [
       {"name": "Bouclier brûlant", "power": 1.1, "weight": 3},
-      {"name": "Règle 443", "effect": "harden", "weight": 1},
-      {"name": "Mise en quarantaine", "power": 2.1, "telegraph": "Les flammes du Pare-feu virent au blanc…", "weight": 1}
+      {"name": "Boule de feu", "effect": "harden", "weight": 1},
+      {"name": "Mur de feu", "power": 2.1, "telegraph": "Les flammes deviennent blanches…", "weight": 1}
     ]
   },
   "choeur": {
     "name": "Le Chœur",
-    "type": "remanent",
-    "sprite": "res://assets/enemies/enemy_choeur.png",
-    "frames": 4,
-    "scale": 2.3,
-    "hover": 12,
+    "type": "ombre",
+    "sprite": "res://assets/enemies/choeur.webp",
     "aura": "#8fa8ff",
     "boss": true,
     "level": 10,
-    "hp": 470,
-    "atk": 46,
+    "hp": 440,
+    "atk": 44,
     "def": 11,
     "xp": 250,
     "gold": 170,
-    "intro": "« Prenez place. On reprend au début. »",
+    "intro": "« CHANTE AVEC NOUS. NE PENSE PLUS. »",
     "moves": [
-      {"name": "Unisson", "power": 1.0, "ranged": true, "weight": 3},
-      {"name": "Canon à trois voix", "power": 0.45, "hits": 3, "ranged": true, "weight": 2},
-      {"name": "Communion", "power": 0.8, "effect": "drain", "ranged": true, "weight": 1},
-      {"name": "Grand jeu", "power": 2.1, "telegraph": "Mille bouches prennent leur souffle…", "ranged": true, "weight": 1}
+      {"name": "D'une seule voix", "power": 1.0, "ranged": true, "weight": 3},
+      {"name": "Trois voix", "power": 0.45, "hits": 3, "ranged": true, "weight": 2},
+      {"name": "Chant volé", "power": 0.8, "effect": "drain", "ranged": true, "weight": 1},
+      {"name": "Grand orgue", "power": 2.1, "telegraph": "Les trois masques prennent une grande inspiration…", "ranged": true, "weight": 1}
     ],
     "phases": [
-      {"hp_below": 0.6, "message": "« Chante avec nous, Kael. Ta sœur connaît les paroles. »", "moves": [
-        {"name": "Unisson", "power": 1.1, "ranged": true, "weight": 3},
-        {"name": "Silence", "power": 0.4, "effect": "stun", "chance": 0.45, "ranged": true, "weight": 2},
-        {"name": "Grand jeu", "power": 2.2, "telegraph": "Mille bouches prennent leur souffle…", "ranged": true, "weight": 2}
-      ]},
-      {"hp_below": 0.25, "message": "Les voix se séparent. Une par une, elles se souviennent de leur nom.", "moves": [
-        {"name": "Dissonance", "power": 0.5, "hits": 3, "ranged": true, "weight": 3},
-        {"name": "Dernier souffle", "power": 1.2, "effect": "drain", "ranged": true, "weight": 2}
-      ]}
+      {"hp_below": 0.6, "message": "« TU ES SEUL. TU ES SEUL. TU ES SEUL. »", "moves": [{"name": "D'une seule voix", "power": 1.1, "ranged": true, "weight": 3}, {"name": "Silence", "power": 0.4, "effect": "stun", "chance": 0.45, "ranged": true, "weight": 2}, {"name": "Grand orgue", "power": 2.2, "telegraph": "Les trois masques prennent une grande inspiration…", "ranged": true, "weight": 2}]},
+      {"hp_below": 0.25, "message": "Les masques se fissurent. Les voix ne chantent plus ensemble.", "moves": [{"name": "Dissonance", "power": 0.5, "hits": 3, "ranged": true, "weight": 3}, {"name": "Dernier souffle", "power": 1.2, "effect": "drain", "ranged": true, "weight": 2}]}
     ]
   },
   "molosse": {
-    "name": "Molosse",
+    "name": "Chien de garde",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_molosse.png",
-    "frames": 4,
-    "scale": 3.0,
+    "sprite": "res://assets/enemies/molosse.webp",
     "aura": "#ffd77a",
     "level": 11,
     "hp": 118,
@@ -344,21 +308,20 @@
     "def": 11,
     "xp": 63,
     "gold": 28,
-    "intro": "Un chien blanc et or. Garanti sans aboiement ni remords.",
-    "drops": [{"item": "injecteur_plus", "chance": 0.18}],
+    "intro": "Un chien de métal te montre les dents.",
+    "drops": [
+      {"item": "injecteur_plus", "chance": 0.18}
+    ],
     "moves": [
-      {"name": "Mâchoire polie", "power": 1.1, "weight": 3},
+      {"name": "Morsure", "power": 1.1, "weight": 3},
       {"name": "Double morsure", "power": 0.65, "hits": 2, "weight": 2},
-      {"name": "Au pied !", "power": 2.1, "telegraph": "Les oreilles du molosse se couchent. Quelqu'un a donné l'ordre…", "weight": 1}
+      {"name": "Bond", "power": 2.1, "telegraph": "Le chien se baisse, prêt à bondir…", "weight": 1}
     ]
   },
   "seraphin": {
     "name": "Séraphin",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_seraphin.png",
-    "frames": 4,
-    "scale": 3.0,
-    "hover": 26,
+    "sprite": "res://assets/enemies/seraphin.webp",
     "aura": "#ffd77a",
     "level": 12,
     "hp": 126,
@@ -366,58 +329,46 @@
     "def": 11,
     "xp": 69,
     "gold": 32,
-    "intro": "« N'ayez crainte. Ceci est une évacuation. »",
-    "drops": [{"item": "cellule", "chance": 0.2}, {"item": "nano", "chance": 0.06}],
+    "intro": "« À GENOUX DEVANT LA LUMIÈRE. »",
+    "drops": [
+      {"item": "cellule", "chance": 0.2},
+      {"item": "nano", "chance": 0.06}
+    ],
     "moves": [
-      {"name": "Rayon de service", "power": 1.0, "ranged": true, "weight": 3},
-      {"name": "Plumes tranchantes", "power": 0.5, "hits": 3, "weight": 2},
-      {"name": "Auto-réparation", "effect": "heal", "weight": 1},
-      {"name": "Jugement", "power": 2.1, "telegraph": "Les anneaux du Séraphin s'alignent…", "ranged": true, "weight": 1}
+      {"name": "Rayon", "power": 1.0, "ranged": true, "weight": 3},
+      {"name": "Plumes de métal", "power": 0.5, "hits": 3, "weight": 2},
+      {"name": "Se répare", "effect": "heal", "weight": 1},
+      {"name": "Jugement", "power": 2.1, "telegraph": "Ses ailes s'ouvrent et se chargent de lumière…", "ranged": true, "weight": 1}
     ]
   },
   "zenith": {
     "name": "ZÉNITH",
     "type": "machine",
-    "sprite": "res://assets/enemies/enemy_zenith.png",
-    "frames": 4,
-    "scale": 2.4,
-    "hover": 18,
+    "sprite": "res://assets/enemies/zenith.webp",
     "aura": "#ffd040",
     "boss": true,
     "level": 13,
-    "hp": 680,
-    "atk": 54,
+    "hp": 625,
+    "atk": 50,
     "def": 12,
     "xp": 400,
     "gold": 250,
-    "intro": "« BIENVENUE DANS LE MIDI PERPÉTUEL. PERSONNE NE RÉSILIE. JAMAIS. »",
+    "intro": "« JE SUIS LE SOLEIL, MAINTENANT. »",
     "moves": [
-      {"name": "Midi", "power": 1.0, "ranged": true, "weight": 3},
+      {"name": "Coup de soleil", "power": 1.0, "ranged": true, "weight": 3},
       {"name": "Rayons", "power": 0.45, "hits": 3, "ranged": true, "weight": 2},
-      {"name": "Insolation", "power": 0.6, "effect": "poison", "chance": 0.8, "ranged": true, "weight": 1},
-      {"name": "Éruption", "power": 2.1, "telegraph": "ZÉNITH sourit. La salle devient blanche…", "ranged": true, "weight": 1}
+      {"name": "Brûlure", "power": 0.6, "effect": "poison", "chance": 0.8, "ranged": true, "weight": 1},
+      {"name": "Éruption", "power": 2.1, "telegraph": "ZÉNITH se met à briller très fort…", "ranged": true, "weight": 1}
     ],
     "phases": [
-      {"hp_below": 0.65, "message": "« NOUS AVONS UNE OFFRE SPÉCIALE POUR LES CLIENTS HÉSITANTS. »", "moves": [
-        {"name": "Midi", "power": 1.1, "ranged": true, "weight": 3},
-        {"name": "Fidélisation", "power": 0.8, "effect": "drain", "ranged": true, "weight": 2},
-        {"name": "Gel des prix", "effect": "harden", "weight": 1},
-        {"name": "Éruption", "power": 2.2, "telegraph": "ZÉNITH sourit. La salle devient blanche…", "ranged": true, "weight": 2}
-      ]},
-      {"hp_below": 0.3, "message": "Le sourire se fend. Dessous, il y a la nuit, et quelqu'un qui compte les secondes.", "moves": [
-        {"name": "Rayons", "power": 0.55, "hits": 3, "ranged": true, "weight": 3},
-        {"name": "Éblouissement", "power": 0.4, "effect": "stun", "chance": 0.4, "ranged": true, "weight": 1},
-        {"name": "Supernova", "power": 2.4, "telegraph": "La lumière se retire d'un coup, comme la mer avant la vague…", "ranged": true, "weight": 2}
-      ]}
+      {"hp_below": 0.65, "message": "« SANS HELIA, VOUS N'AVEZ RIEN. »", "moves": [{"name": "Coup de soleil", "power": 1.1, "ranged": true, "weight": 3}, {"name": "Vol de lumière", "power": 0.8, "effect": "drain", "ranged": true, "weight": 2}, {"name": "Blindage doré", "effect": "harden", "weight": 1}, {"name": "Éruption", "power": 2.2, "telegraph": "ZÉNITH se met à briller très fort…", "ranged": true, "weight": 2}]},
+      {"hp_below": 0.3, "message": "Le masque se fend. Derrière, la vraie lumière pousse pour sortir.", "moves": [{"name": "Rayons", "power": 0.55, "hits": 3, "ranged": true, "weight": 3}, {"name": "Flash", "power": 0.4, "effect": "stun", "chance": 0.4, "ranged": true, "weight": 1}, {"name": "Supernova", "power": 2.4, "telegraph": "ZÉNITH se met à briller très fort…", "ranged": true, "weight": 2}]}
     ]
   },
   "nocturne": {
-    "name": "Nocturne",
-    "type": "remanent",
-    "sprite": "res://assets/enemies/enemy_nocturne.png",
-    "frames": 4,
-    "scale": 2.3,
-    "hover": 6,
+    "name": "La Nuit",
+    "type": "ombre",
+    "sprite": "res://assets/enemies/nocturne.webp",
     "aura": "#c9a6ff",
     "boss": true,
     "level": 13,
@@ -426,24 +377,16 @@
     "def": 12,
     "xp": 500,
     "gold": 0,
-    "intro": "« Alors dansons, petit débiteur. »",
+    "intro": "« Montre-moi que tu n'as pas peur de moi. »",
     "moves": [
       {"name": "Coup de faux", "power": 1.05, "weight": 3},
       {"name": "Plumes", "power": 0.5, "hits": 3, "ranged": true, "weight": 2},
-      {"name": "Dernier passage", "power": 0.8, "effect": "drain", "weight": 1},
-      {"name": "L'heure juste", "power": 2.2, "telegraph": "Nocturne sort une montre. Elle marque 6 h 11…", "weight": 1}
+      {"name": "Souffle froid", "power": 0.8, "effect": "drain", "weight": 1},
+      {"name": "Minuit", "power": 2.2, "telegraph": "La Nuit lève sa faux. Tout devient noir…", "weight": 1}
     ],
     "phases": [
-      {"hp_below": 0.6, "message": "« Personne n'avait tenu une minute depuis 1911. »", "moves": [
-        {"name": "Coup de faux", "power": 1.1, "weight": 3},
-        {"name": "Brume", "power": 0.4, "effect": "stun", "chance": 0.4, "ranged": true, "weight": 2},
-        {"name": "L'heure juste", "power": 2.3, "telegraph": "Nocturne sort une montre. Elle marque 6 h 11…", "weight": 2}
-      ]},
-      {"hp_below": 0.25, "message": "Son masque se fend. Il rit, et c'est un rire presque tendre.", "moves": [
-        {"name": "Coup de faux", "power": 0.65, "hits": 2, "weight": 3},
-        {"name": "Dernier passage", "power": 1.0, "effect": "drain", "weight": 2},
-        {"name": "L'heure juste", "power": 2.4, "telegraph": "Nocturne sort une montre. Elle marque 6 h 11…", "weight": 2}
-      ]}
+      {"hp_below": 0.6, "message": "« Pas mal. Continue. »", "moves": [{"name": "Coup de faux", "power": 1.1, "weight": 3}, {"name": "Brume", "power": 0.4, "effect": "stun", "chance": 0.4, "ranged": true, "weight": 2}, {"name": "Minuit", "power": 2.3, "telegraph": "La Nuit lève sa faux. Tout devient noir…", "weight": 2}]},
+      {"hp_below": 0.25, "message": "« Encore un peu. Je commence à avoir sommeil. »", "moves": [{"name": "Coup de faux", "power": 0.65, "hits": 2, "weight": 3}, {"name": "Souffle froid", "power": 1.0, "effect": "drain", "weight": 2}, {"name": "Minuit", "power": 2.4, "telegraph": "La Nuit lève sa faux. Tout devient noir…", "weight": 2}]}
     ]
   }
 }

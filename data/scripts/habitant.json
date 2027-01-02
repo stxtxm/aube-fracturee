@@ -1,9 +1,9 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "tomas_rentre", "then": [{"cmd": "say", "who": "Marcel", "text": "Tomas est remonté ce matin. Il a plié sa tente, il a dit au revoir au quai. On a applaudi. Quarante personnes, ça résonne bien, ici."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "voix_lue", "then": [{"cmd": "say", "who": "Marcel", "text": "Il y a une sortie de secours au terminus, maintenant. La porte s'est ouverte toute seule, avec une petite musique."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Marcel", "text": "On est quarante à vivre sur le quai. On a un règlement, un potager à LED, et une liste d'attente."},
-    {"cmd": "say", "who": "Marcel", "text": "Si tu vas par le sud, passe voir Tomas. Il est dans l'alcôve, avec sa… Bref. Il ne mange plus beaucoup."},
-    {"cmd": "say", "who": "Marcel", "text": "Et au terminus, il y a le Contrôleur. Il n'a jamais été embauché. Il n'est jamais parti non plus."}
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Marcel", "text": "On remonte vivre là-haut, tous les quarante. Mais on gardera le jardin."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "cle_metro", "then": [{"cmd": "say", "who": "Marcel", "text": "Le Contrôleur est parti, et la lumière est revenue sur le quai. Merci, mon gars."}, {"cmd": "say", "who": "Marcel", "text": "La sortie de secours est ouverte, au bout de la ligne. Elle remonte aux Néons."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Marcel", "text": "On est quarante à vivre ici. On n'arrivait plus à payer la lumière, là-haut."},
+    {"cmd": "say", "who": "Marcel", "text": "Tu cherches la clé ? C'est le Contrôleur qui la garde, au bout de la ligne."},
+    {"cmd": "say", "who": "Marcel", "text": "Le quai est bloqué. Prends la passerelle, au sud. Et fais attention aux Ombres."}
   ]
 }

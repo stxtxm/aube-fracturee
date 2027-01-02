@@ -3,7 +3,7 @@ extends RefCounted
 ## mise de côté des anciens formats. Tout ce qui est lu d'un fichier est validé ici
 ## avant d'atteindre le jeu (le fichier peut être corrompu ou modifié).
 
-const FORMAT_VERSION := 3
+const FORMAT_VERSION := 4
 const FACINGS := ["up", "down", "left", "right"]
 
 
@@ -44,9 +44,9 @@ static func read_data(path: String) -> Dictionary:
 		push_warning("Sauvegarde illisible ; elle est ignorée.")
 		return {}
 	var data: Dictionary = parsed
-	if is_int(data.get("format_version")) and int(data["format_version"]) in [1, 2]:
-		# L'île des versions 1 et 2 n'existe plus : la partie est gardée à côté, jamais effacée.
-		DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(archive_path(path)))
+	if is_int(data.get("format_version")) and int(data["format_version"]) in range(1, FORMAT_VERSION):
+		# L'histoire et les quartiers de cette partie n'existent plus : elle est gardée à côté, jamais effacée.
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(archive_path(path, int(data["format_version"]))))
 		return {}
 	if not is_valid(data):
 		push_warning("Sauvegarde invalide ou incompatible ; elle est ignorée.")
@@ -59,9 +59,13 @@ static func delete(path: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-## Où est rangée une partie d'avant la refonte (formats 1 et 2).
-static func archive_path(path: String) -> String:
-	return path.get_basename() + "_ancienne_ile.json"
+## Où est rangée une partie d'un ancien format.
+static func archive_path(path: String, version: int) -> String:
+	return "%s_ancienne_v%d.json" % [path.get_basename(), version]
+
+
+static func has_archive(path: String) -> bool:
+	return range(1, FORMAT_VERSION).any(func(version: int) -> bool: return FileAccess.file_exists(archive_path(path, version)))
 
 
 static func is_valid(data: Dictionary) -> bool:

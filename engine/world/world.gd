@@ -16,17 +16,18 @@ const MapView = preload("res://engine/world/map_view.gd")
 const Actor = preload("res://engine/world/actor.gd")
 const Prop = preload("res://engine/world/prop.gd")
 const EntitySchema = preload("res://engine/world/entity_schema.gd")
+const Guide = preload("res://engine/world/guide.gd")
 const UI = preload("res://engine/ui/ui_theme.gd")
 const TILE := 32
 ## Part minimale de la carte visible, en pixels de décor : règle le zoom selon l'écran.
-const MIN_VIEW := Vector2(320.0, 270.0)
+const MIN_VIEW := Vector2(352.0, 296.0)
 const RUN_FACTOR := 0.62
 const TURN_DELAY := 0.085
 const DEFAULT_PROMPTS := {
-	"npc": "Parler", "shop": "Acheter", "stele": "Se poser", "chest": "Ouvrir",
-	"sign": "Lire", "fracture": "Toucher", "prop": "Examiner",
+	"npc": "Parler", "shop": "Acheter", "stele": "Se soigner", "chest": "Ouvrir",
+	"sign": "Lire", "prop": "Examiner",
 }
-const SOLID_BY_DEFAULT := ["npc", "shop", "stele", "chest", "prop", "fracture", "sign"]
+const SOLID_BY_DEFAULT := ["npc", "shop", "stele", "chest", "prop", "sign"]
 
 var map_id := ""
 var map_data: Dictionary = {}
@@ -34,6 +35,8 @@ var map_view: MapView
 var objects: Node2D
 var player: Actor
 var camera: Camera2D
+## Petite lumière qui montre le chemin ; null tant que `game.json › guide › if` est faux.
+var guide: Guide
 var controllable := false
 var size := Vector2i.ZERO
 ## id d'entité → nœud (Actor ou Prop). Seules les entités présentes y figurent.
@@ -81,8 +84,10 @@ func _on_game_changed(what: String) -> void:
 
 func load_map(id: String, at: Vector2i, facing: Vector2i = Vector2i.DOWN) -> void:
 	for child in get_children():
+		remove_child(child)
 		child.queue_free()
 	nodes.clear()
+	guide = null
 	_wander.clear()
 	_fired_triggers.clear()
 	_stepping = false  # un pas interrompu par le chargement ne finira jamais
@@ -100,12 +105,13 @@ func load_map(id: String, at: Vector2i, facing: Vector2i = Vector2i.DOWN) -> voi
 		at = _vec(map_data.get("spawn", {}).get("cell", [0, 0]))
 	map_view = MapView.new()
 	add_child(map_view)
-	map_view.setup(_grid, size.x, size.y, map_data)
+	map_view.setup(id, _grid, size.x, size.y, Color(str(map_data.get("motes", "#fff0ad"))))
 	objects = Node2D.new()
 	objects.name = "Objects"
 	objects.y_sort_enabled = true
 	objects.z_index = 1
 	add_child(objects)
+	map_view.place_obstacles(objects)
 	player = Actor.new(load(str(Content.config.get("hero", {}).get("sprite"))))
 	player.id = "player"
 	player.name = "Player"
@@ -215,6 +221,13 @@ func entity_cell(id: String) -> Variant:
 
 func cell_to_screen(at: Vector2i) -> Vector2:
 	return get_viewport().get_canvas_transform() * Actor.cell_center(at)
+
+
+## Point de la carte où signaler ce qui se trouve en `at` : un gardien ou un étal occupe
+## plusieurs cases et en fait trois de haut, on vise alors au-dessus de son milieu.
+func above(at: Vector2i) -> Vector2:
+	var width := int(entity_at(at).get("size", [1, 1])[0])
+	return Actor.cell_center(at) + Vector2((width - 1) * 0.5, -1.5 if width > 1 else 0.0) * TILE
 
 
 func facing_cell() -> Vector2i:
@@ -350,8 +363,9 @@ func _rebuild_route() -> void:
 				_route.set_point_solid(Vector2i(x, y))
 	for id in nodes:
 		var entity := entity_def(id)
-		# Un personnage qui se promène ne ferme pas un passage.
-		if _is_solid(entity) and not _wander.has(id):
+		# Un personnage qui se promène ne ferme pas un passage ; une sortie, elle, mène ailleurs :
+		# le trajet ne la traverse que si elle est le but.
+		if (_is_solid(entity) and not _wander.has(id)) or entity.get("kind") == "exit":
 			for at in [nodes[id].cell] if nodes[id] is Actor else cells_of(entity):
 				if _route.is_in_boundsv(at):
 					_route.set_point_solid(at)
@@ -391,6 +405,11 @@ func refresh_entities(animate: bool = true) -> void:
 			_apply_state(entity, nodes[id])
 	_rebuild_route()
 	_update_prompt()
+	var light: Dictionary = Content.config.get("guide", {})
+	if guide == null and not light.is_empty() and Game.check(light.get("if")):
+		guide = Guide.new(self, Color(str(light["color"])))
+		guide.position = player.position
+		add_child(guide)
 
 
 func _spawn(entity: Dictionary) -> Node2D:
@@ -414,8 +433,10 @@ func _spawn(entity: Dictionary) -> Node2D:
 				var chevron := Prop.new()
 				chevron.position = Vector2((at.x + 0.5) * TILE, (at.y + 1) * TILE)
 				floor_marks.add_child(chevron)
-				chevron.setup(chevrons, 4, 6.0)
-				chevron._time = 0.0
+				chevron.setup(chevrons, 1.0)
+			var pulse := floor_marks.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			pulse.tween_property(floor_marks, "modulate:a", 0.45, 0.7)
+			pulse.tween_property(floor_marks, "modulate:a", 1.0, 0.7)
 			return floor_marks
 		"npc":
 			var npc := Actor.new(load(str(entity["sprite"])))
@@ -433,17 +454,16 @@ func _spawn(entity: Dictionary) -> Node2D:
 			stall.position = anchor
 			objects.add_child(stall)
 			var texture: Texture2D = load(str(entity.get("sprite", EntitySchema.DEFAULT_SPRITES["shop"])))
-			stall.setup(texture, 2)
-			stall.fixed_frame = 0
+			stall.setup(texture, footprint.x + 1)
 			var keeper := Actor.new(load(str(entity["keeper"])))
 			keeper.id = stall.name
-			keeper.position = Vector2(0, -18)
+			keeper.position = Vector2(0, -22)
 			keeper.cell = origin + Vector2i(int(footprint.x / 2), 0)
 			stall.add_child(keeper)
 			stall.set_meta("keeper", keeper)
 			var front := Prop.new()
 			stall.add_child(front)
-			front.setup(texture, 2)
+			front.setup(texture, footprint.x + 1)
 			front.fixed_frame = 1
 			return stall
 	var prop := Prop.new()
@@ -452,27 +472,19 @@ func _spawn(entity: Dictionary) -> Node2D:
 	objects.add_child(prop)
 	if not _is_solid(entity):
 		prop.z_index = -1  # posé au sol : le héros marche dessus
-	var path := str(entity.get("sprite", EntitySchema.DEFAULT_SPRITES.get(kind, "")))
-	var frames := int(entity.get("frames", EntitySchema.DEFAULT_FRAMES.get(kind, 1)))
-	var fps := float(entity.get("fps", {"stele": 5.0, "fracture": 8.0, "sign": 1.5}.get(kind, 0.0)))
-	prop.setup(load(path), frames, fps)
-	prop.loop = int(entity.get("loop", frames))
+	prop.setup(load(str(entity.get("sprite", EntitySchema.DEFAULT_SPRITES.get(kind, "")))), footprint.x + 1, float(entity.get("span", 0.0)))
 	return prop
 
 
 func _apply_state(entity: Dictionary, prop: Prop) -> void:
-	var kind := str(entity.get("kind"))
-	var glow: Variant = entity.get("glow", {"stele": "#ffd77a", "fracture": "#c9a6ff"}.get(kind))
-	var frame := int(entity.get("frame", -1))
-	if kind == "chest":
-		frame = 1 if Game.flag("chest:%s" % entity.get("id")) else 0
+	var glow: Variant = entity.get("glow", "#ffd77a" if entity.get("kind") == "stele" else null)
+	var frame := 1 if Game.flag("chest:%s" % entity.get("id")) else 0
 	for state in entity.get("states", []):
 		if Game.check(state.get("if")):
 			frame = int(state.get("frame", frame))
 			glow = state.get("glow", glow)
 			break
-	if prop.frames > 1 or frame >= 0:
-		prop.fixed_frame = frame
+	prop.fixed_frame = frame
 	if glow != null and Color.html_is_valid(str(glow)):
 		prop.set_glow(Color(str(glow)), float(entity.get("light", 46.0)))
 	else:
@@ -768,9 +780,10 @@ func set_weather(type: String) -> void:
 	_rain.gravity = Vector2.ZERO
 	_rain.initial_velocity_min = 520.0
 	_rain.initial_velocity_max = 640.0
-	_rain.scale_amount_min = 1.0
-	_rain.scale_amount_max = 1.0
-	_rain.color = Color(0.75, 0.82, 1.0, 0.5)
+	_rain.particle_flag_align_y = true
+	_rain.scale_amount_min = 0.25
+	_rain.scale_amount_max = 0.4
+	_rain.color = Color(0.78, 0.86, 1.0, 0.42)
 	_rain.z_index = 10
 	_rain.texture = rain_texture()
 	camera.add_child(_rain)
@@ -798,10 +811,12 @@ func _update_weather(delta: float) -> void:
 		Audio.play_sfx("thunder", randf_range(0.9, 1.05), -4.0)
 
 
+## Trait de pluie, dessiné quatre fois plus grand que dans le décor.
 static func rain_texture() -> Texture2D:
-	var image := Image.create(1, 7, false, Image.FORMAT_RGBA8)
-	for y in 7:
-		image.set_pixel(0, y, Color(1, 1, 1, float(y + 1) / 7.0))
+	var image := Image.create(4, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 4:
+			image.set_pixel(x, y, Color(1, 1, 1, sin(PI * y / 63.0) * (1.0 if x in [1, 2] else 0.35)))
 	return ImageTexture.create_from_image(image)
 
 

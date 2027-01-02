@@ -9,11 +9,8 @@ const Model = preload("res://engine/battle/battle_model.gd")
 const Duel = preload("res://tests/lib/duel.gd")
 
 ## Question posée → réponse qui fait avancer (la première partout ailleurs).
-const ANSWERS := {
-	"Quatre chiffres. Derrière la porte, quelqu'un chante.": 1,
-	"« Souhaitez-vous ne pas renoncer à votre abonnement ? »": 1,
-	"« Vous êtes sur le point de résilier. »": 1,
-}
+const ANSWERS := {"Quel code ?": 1}
+const ENDINGS := ["fin_soleil", "fin_ines", "fin_ensemble"]
 
 
 ## Le vrai jeu, sauf les combats (résolus sans écran) et les achats.
@@ -64,7 +61,7 @@ class Reader extends DialogueBox:
 	var ending := 0
 
 	func choose(labels: Array, text: String = "", speaker: Dictionary = {}) -> int:
-		auto_choice = ending if text == "6 h 11." else int(ANSWERS.get(text, 0))
+		auto_choice = ending if text == "Que faire ?" else int(ANSWERS.get(text, 0))
 		return await super(labels, text, speaker)
 
 
@@ -88,7 +85,7 @@ func test_arrow_alone_leads_to_the_end() -> void:
 	await game.new_game()
 	ok(game.is_exploring(), "le prologue rend la main au joueur")
 	await _follow("principale")
-	ok(Game.flag("fin_eteindre"), "première fin")
+	ok(Game.flag(ENDINGS[0]), "première fin")
 	ok(game.defeats.size() <= 6, "un joueur moyen perd rarement : %s" % [game.defeats])
 
 
@@ -98,19 +95,21 @@ func test_every_quest_and_ending() -> void:
 	await _follow("principale", "metro")
 	for giver: String in ["achour", "lou", "nocturne"]:
 		await _reach(giver, giver, _talked.bind(giver))
-	await _follow("principale", "aveu_sahar")
+	await _follow("principale", "controleur")
 	await _reach("tomas", "tomas", _talked.bind("tomas"))
-	for quest: String in ["toujours_la", "derniere_course", "bloc12"]:
+	for quest: String in ["karim", "ana", "bloc12"]:
 		await _follow(quest)
-	await _follow("principale", "etape_7")
-	for quest: String in ["photon", "dette"]:
+	await _follow("principale", "tour")
+	for quest: String in ["photon", "messages"]:
 		await _follow(quest)
 	await _follow("principale")
-	ok(Game.flag("fin") and Game.flag("fin_eteindre"), "première fin")
+	ok(Game.flag("fin") and Game.flag(ENDINGS[0]), "première fin")
 	for i in [1, 2]:
 		game.dialogue.ending = i
-		await _reach(["soleil", "fissure_soleil"], "refaire le choix", func() -> bool: return Game.flag(["", "fin_rallumer", "fin_souvenir"][i]))
-		eq(["fin_eteindre", "fin_rallumer", "fin_souvenir"].filter(func(id: String) -> bool: return Game.flag(id)).size(), 1, "une seule fin à la fois")
+		if game.world.map_id == "souvenir":
+			await _reach("barque", "quitter l'île", func() -> bool: return game.world.map_id != "souvenir")
+		await _reach(["soleil", "machine_vide"], "refaire le choix", func() -> bool: return Game.flag(ENDINGS[i]))
+		eq(ENDINGS.filter(func(id: String) -> bool: return Game.flag(id)).size(), 1, "une seule fin à la fois")
 		ok(game.is_exploring(), "on se promène encore après la fin")
 	eq(Game.quests().map(func(quest: Dictionary) -> String: return quest["id"]), ["principale"], "toutes les quêtes annexes sont bouclées")
 	ok(game.defeats.size() <= 5, "un joueur moyen perd rarement : %s" % [game.defeats])
@@ -118,21 +117,21 @@ func test_every_quest_and_ending() -> void:
 
 func test_a_quest_followed_too_early_says_so() -> void:
 	Engine.time_scale = 60.0
-	for flag in ["reveil", "achour_quete"]:
+	for flag in ["colis_ouvert", "achour_quete"]:
 		Game.set_flag(flag)
 	Game.map_id = "neons"
 	Game.cell = Vector2i(27, 38)
 	Game.save_game()
 	await game.continue_game()
-	Game.set_flag("suivi", "toujours_la")
+	Game.set_flag("suivi", "karim")
 	ok(game.hud.target == null and game.hud._quest_label.text.contains("pas encore accessible"), "le métro est fermé : pas de flèche, mais on sait pourquoi")
-	Game.set_flag("sahar_examen")
+	Game.set_flag("mira_rencontree")
 	ok(game.hud.target != null and not game.hud._quest_label.text.contains("pas encore"), "la flèche revient avec le passage")
 
 
 func test_continue_restores_place_and_flags() -> void:
 	Engine.time_scale = 60.0
-	Game.set_flag("reveil")
+	Game.set_flag("colis_ouvert")
 	Game.map_id = "neons"
 	Game.cell = Vector2i(27, 38)
 	Game.save_game()
@@ -140,7 +139,7 @@ func test_continue_restores_place_and_flags() -> void:
 	await game.continue_game()
 	eq(game.world.map_id, "neons", "quartier rechargé")
 	eq(game.world.player.cell, Vector2i(27, 38), "à la même place")
-	ok(Game.flag("reveil"), "drapeaux rechargés")
+	ok(Game.flag("colis_ouvert"), "drapeaux rechargés")
 	ok(game.hud.target != null, "la flèche sait déjà où aller")
 	game.world._stepping = true
 	await press("menu")
@@ -158,15 +157,11 @@ func _follow(quest_id: String, until: String = "") -> void:
 		if step["id"] in [until, "libre"]:
 			return
 		var label := "%s › %s" % [quest_id, step["id"]]
-		if step["id"] == "dedale" and not game.world.nodes.has("echo_3"):
-			# Tout est ramassé : on arpente les parasites jusqu'au niveau conseillé.
+		if step["id"] == "niveau" and not game.world.nodes.has("message_1"):
+			# Tout est ramassé : on arpente les conteneurs jusqu'au niveau conseillé.
 			await _walk(Vector2i(6, 14))
 			await _walk(Vector2i(16, 14))
 			continue
-		if step["id"] == "cierges":  # l'ordre est dans le cantique, pas sur la flèche
-			for id: String in ["cierge_voix", "cierge_memoire"]:
-				await _reach(id, label, _talked.bind(id))
-			step["target"] = "cierge_coeur"
 		var parts: Array = game.world.nodes.keys()
 		if not await _reach(step.get("target"), label, func() -> bool: return game.current_objective().get("id") != step["id"] or game.world.nodes.keys() != parts):
 			return

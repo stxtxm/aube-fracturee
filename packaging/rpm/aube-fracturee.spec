@@ -33,8 +33,8 @@ Requires:       libdecor
 Recommends:     polkit
 
 %description
-Port-Brumaire n'a pas vu le soleil depuis neuf ans ; une entreprise vend
-l'aube par abonnement. Aube Fracturée est un jeu de rôle en vue du dessus :
+Il fait nuit depuis neuf ans : une entreprise a volé le soleil pour vendre
+la lumière. Aube Fracturée est un jeu de rôle en vue du dessus :
 exploration, combats au tour par tour, armes laser, quêtes annexes et trois
 fins.
 
@@ -44,13 +44,13 @@ fins.
 %install
 install -Dpm 0755 aube-fracturee.x86_64 %{buildroot}%{_bindir}/aube-fracturee
 install -Dpm 0644 com.stxtxm.aubefracturee.desktop %{buildroot}%{_datadir}/applications/com.stxtxm.aubefracturee.desktop
-install -Dpm 0644 aube-fracturee.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/aube-fracturee.svg
+install -Dpm 0644 aube-fracturee-512.png %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/aube-fracturee.png
 install -Dpm 0644 aube-fracturee-256.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/aube-fracturee.png
 install -Dpm 0644 com.stxtxm.aubefracturee.metainfo.xml %{buildroot}%{_datadir}/metainfo/com.stxtxm.aubefracturee.metainfo.xml
 
 %files
 %{_bindir}/aube-fracturee
 %{_datadir}/applications/com.stxtxm.aubefracturee.desktop
-%{_datadir}/icons/hicolor/scalable/apps/aube-fracturee.svg
+%{_datadir}/icons/hicolor/512x512/apps/aube-fracturee.png
 %{_datadir}/icons/hicolor/256x256/apps/aube-fracturee.png
 %{_datadir}/metainfo/com.stxtxm.aubefracturee.metainfo.xml

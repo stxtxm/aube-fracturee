@@ -1,13 +1,7 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "text": "L'hologramme est parti. Sur le comptoir, une clochette, et un mot : « Sonnez, on vient. »"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "memoire_prise", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Merci de votre visite. Vous emportez quelque chose qui… qui est à vous. Rien à déclarer."}, {"cmd": "sfx", "id": "glitch"}, {"cmd": "say", "who": "aube", "expr": "worried", "text": "Cours, Kael. — Bonne nuit !"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "accueil_vu", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Bonsoir, Fatou. Le couloir A est au nord. Les archives sont à l'ouest. Vous avez de très grands pieds, ce soir."}, {"cmd": "end"}]},
-    {"cmd": "sfx", "id": "hologram"},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Bonsoir. Les visites sont suspendues depuis trois ans. Motif de votre présence ?"},
-    {"cmd": "choice", "who": "kael", "options": [{"text": "Je viens faire le ménage.", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Badge reconnu. Bonsoir, Fatou. Vous avez beaucoup changé."}]}, {"text": "Je viens voir ma sœur.", "then": [{"cmd": "sfx", "id": "glitch"}, {"cmd": "say", "who": "aube", "expr": "worried", "text": "… Il n'y a… personne à ce… Badge reconnu. Bonsoir, Fatou. Ne dites plus jamais cette phrase devant une caméra."}]}]},
-    {"cmd": "say", "who": "aube", "text": "Il est 6 h 12. Il est toujours 6 h 12, ici. Retenez-le, on vous le demandera."},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Les archives sont à l'ouest. Le couloir A, au nord. Bon ménage."},
-    {"cmd": "set_flag", "flag": "accueil_vu"}
+    {"cmd": "if", "cond": "anesthesiste_vaincu", "then": [{"cmd": "say", "text": "L'écran affiche : « Hôpital fermé. Tous les patients sont rentrés chez eux. »"}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Accueil", "text": "« Bienvenue à Saint-Lazare. Vous avez des dettes ? Un lit vous attend. »"},
+    {"cmd": "say", "who": "Accueil", "text": "« Archives à l'ouest. Chambres à l'est. Grande salle au nord, avec le code. »"}
   ]
 }

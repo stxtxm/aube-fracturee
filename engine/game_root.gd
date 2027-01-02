@@ -224,7 +224,7 @@ func entity_commands(entity: Dictionary) -> Array:
 			return [
 				{"cmd": "sfx", "id": "save"},
 				{"cmd": "heal"},
-				{"cmd": "say", "text": "La borne bourdonne. Trente secondes d'aube, piratées sur le réseau de HELIA. Ça suffit pour se rappeler qui on est."},
+				{"cmd": "say", "text": "La borne éclaire ton visage. Tu te sens mieux : tous tes PV sont revenus."},
 				{"cmd": "save", "ask": true},
 			]
 		"exit":
@@ -272,7 +272,7 @@ func start_battle(enemy_id: String, opts: Dictionary = {}) -> String:
 		push_error("Combat : ennemi inconnu « %s »" % enemy_id)
 		return "win"
 	if not opts.has("bg"):
-		opts = opts.merged({"bg": world.map_data.get("tileset", "")})
+		opts = opts.merged({"bg": world.map_id})
 	Audio.play_sfx("encounter")
 	Controls.vibrate("medium")
 	if world.player != null and not fast:
@@ -324,12 +324,12 @@ func auto_battle_action(screen: BattleScreen) -> Dictionary:
 ## Défaite : on reprend à la dernière sauvegarde, ou à l'entrée du quartier si aucune.
 func _defeat() -> void:
 	if Game.has_save() and Game.load_game():
-		Game.notify("« Pas encore », dit une voix. Retour à ta dernière sauvegarde.", "heart")
+		Game.notify("Tu as perdu. Retour à ta dernière sauvegarde.", "heart")
 	else:
 		var spawn: Array = world.map_data["spawn"]["cell"]
 		Game.heal_full()
 		Game.cell = Vector2i(int(spawn[0]), int(spawn[1]))
-		Game.notify("« Pas encore », dit une voix.", "heart")
+		Game.notify("Tu as perdu. Retour à l'entrée du quartier.", "heart")
 	world.load_map(Game.map_id, Game.cell, Game.facing)
 	await Screen.fade(0.0, 0.0 if fast else 0.6)
 
@@ -351,6 +351,8 @@ func _update_objective() -> void:
 	if goal == null and step.has("target") and not runner.busy:
 		quest += " · pas encore accessible"
 	hud.set_objective(Game.format_text(str(step.get("text", ""))), goal, quest)
+	if world.guide != null:
+		world.guide.goal = goal
 
 
 ## Prévient quand une quête apparaît ou se termine (en silence au chargement).

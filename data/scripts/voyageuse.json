@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "cle_metro", "then": [{"cmd": "say", "who": "Voyageuse", "text": "J'ai revu mon frère. C'était une Ombre. Maintenant, il se souvient de mon prénom."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Voyageuse", "text": "Une Ombre, c'est quelqu'un à qui HELIA a pris toute sa lumière."},
+    {"cmd": "say", "who": "Voyageuse", "text": "Elles ne sont pas méchantes. Elles ont froid. Si tu les bats, un peu de lumière leur revient."}
+  ]
+}

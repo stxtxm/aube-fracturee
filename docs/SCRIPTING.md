@@ -43,7 +43,8 @@ par la commande `call`.
 | `say` | `text`, `who`, `portrait`, `expr`, `pitch` | Bulle de dialogue avec texte qui s'écrit lettre à lettre et voix. `who` est un id de `game.json › speakers` (nom, portrait et voix). `expr` vaut `neutral`, `happy`, `worried`, `surprised` ou `sad`. Sans `who`, c'est une narration |
 | `choice` | `options: [{text, if, then}]`, `text`, `who`, `portrait`, `expr` | Choix multiple. B vise la dernière option, A valide |
 | `notify` | `text`, `icon` | Notification discrète (toast) |
-| `banner` | `title`, `subtitle`, `time` | Grand titre centré (chapitre, prisme obtenu…) |
+| `banner` | `title`, `subtitle`, `time` | Grand titre centré (chapitre, clé obtenue…) |
+| `picture` | `id`, `time` | Image plein écran (`assets/pictures/<id>.webp`) sous les dialogues. Sans `id`, elle s'efface |
 
 ## Acteurs
 
@@ -97,9 +98,9 @@ par la commande `call`.
 {"commands": [
   {"cmd": "if", "cond": "fin", "then": [
     {"cmd": "say", "who": "orso", "expr": "happy", "text": "Regarde-moi ce ciel."}, {"cmd": "end"}]},
-  {"cmd": "if", "cond": {"item": "prisme", "gte": 3}, "then": [
-    {"cmd": "say", "who": "orso", "text": "Trois prismes. Une gamine entière."}, {"cmd": "end"}]},
-  {"cmd": "say", "who": "orso", "text": "Passe la porte nord. Et garde ta batterie au sec."}
+  {"cmd": "if", "cond": "cle_metro", "then": [
+    {"cmd": "say", "who": "orso", "text": "Alors, ces clés, ça avance ?"}, {"cmd": "end"}]},
+  {"cmd": "say", "who": "orso", "text": "La porte des Néons est au nord."}
 ]}
 ```
 
@@ -110,14 +111,14 @@ par la commande `call`.
 ```json
 {"cmd": "battle", "enemy": "anesthesiste", "music": "boss", "on_win": [
   {"cmd": "set_flag", "flag": "anesthesiste_vaincu"},
-  {"cmd": "say", "text": "Les bras se replient un par un."},
+  {"cmd": "say", "text": "Dans les lits, un par un, les gens ouvrent les yeux."},
   {"cmd": "give_gold", "amount": 60},
   {"cmd": "save"}
 ]}
 ```
 
 **Cinématique** : `letterbox on` → `fade 1` → `teleport`/`camera` → `fade 0` → dialogues →
-`letterbox off`. Voir `data/scripts/prologue.json`.
+`letterbox off`. Avec des images plein écran (`picture`), voir `data/scripts/prologue.json`.
 
 ## Ajouter une commande
 

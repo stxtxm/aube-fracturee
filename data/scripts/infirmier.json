@@ -1,10 +1,7 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Infirmier", "text": "On a rouvert les fenêtres. Je ne savais même pas qu'elles s'ouvraient."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "memoire_prise", "then": [{"cmd": "say", "who": "Infirmier", "text": "Les lits s'éteignent un par un. Les gens dedans, ils… ils souriaient. Il faut que je m'asseye."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Infirmier", "text": "Il ne reste que moi, et la ventilation. Elle, au moins, a un contrat."},
-    {"cmd": "say", "who": "Infirmier", "text": "Les lits brillent, la nuit. Le règlement dit de les border quand même. Alors je les borde."},
-    {"cmd": "heal"},
-    {"cmd": "say", "who": "Infirmier", "text": "Tenez, vous étiez tout pâle. Ça ne coûte rien. Ne le répétez pas, ils trouveraient un prix."}
+    {"cmd": "if", "cond": "anesthesiste_vaincu", "then": [{"cmd": "say", "who": "Infirmier", "text": "Ils se sont tous réveillés ! Une dame m'a demandé quel jour on était. Je n'ai pas osé lui dire."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Infirmier", "text": "Je sais que c'est mal. Mais j'ai deux enfants et un loyer."},
+    {"cmd": "say", "who": "Infirmier", "text": "Le code de la grande salle est dans les archives, à l'ouest. Je ne t'ai rien dit."}
   ]
 }

@@ -1,13 +1,14 @@
 {
   "commands": [
-    {"cmd": "if", "cond": ["coeur_pris", "!veillee"], "then": [{"cmd": "call", "script": "veillee"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": ["!bloc12_quete", "lou_nef"], "then": [{"cmd": "say", "who": "lou", "expr": "worried", "text": "Tant que je te tiens : le Bloc 12 est coupé depuis onze jours. Ma grand-mère monte six étages à la frontale."}, {"cmd": "say", "who": "lou", "text": "Trois fusibles 400 ampères, et tout se rallume. Un au port, un dans la friche du nord, un dans le métro. Le tableau est au Bloc 12, tout à l'ouest."}, {"cmd": "set_flag", "flag": "bloc12_quete"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "!bloc12_quete", "then": [{"cmd": "say", "who": "lou", "text": "Stop. Tu fais grésiller mon casque. T'es une antenne ou t'es mort ?"}, {"cmd": "say", "who": "kael", "text": "Un peu des deux, il paraît."}, {"cmd": "say", "who": "lou", "expr": "happy", "text": "Cool. Moi, c'est Lou. Je pirate des lampadaires. C'est de la santé publique."}, {"cmd": "say", "who": "lou", "expr": "worried", "text": "Le Bloc 12 est coupé depuis onze jours. Trois impayés sur quarante logements, et hop, tout le monde dans le noir. Ma grand-mère monte six étages à la frontale."}, {"cmd": "say", "who": "lou", "text": "Le tableau est là, à gauche. Il me faut trois fusibles 400 ampères. Ça ne se vend plus. Il y en a au port, dans la friche du nord, et dans le métro."}, {"cmd": "say", "who": "lou", "expr": "happy", "text": "Si tu en croises, je paie. Avec l'argent de HELIA, évidemment."}, {"cmd": "set_flag", "flag": "bloc12_quete"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "lou", "expr": "happy", "text": "J'ai lu tout le code d'AUBE. Il y a un commentaire, ligne 612 : « Penser à arroser le basilic. »"}, {"cmd": "say", "who": "lou", "text": "Je ne pirate plus de lampadaires. Je fais un stage. Ne le dis à personne."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "coeur_pris", "then": [{"cmd": "say", "who": "lou", "expr": "happy", "text": "La grille est ouverte. J'ai mis leurs caméras en mode chaton."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": ["voix_lue", "bloc12_allume"], "then": [{"cmd": "say", "who": "lou", "text": "Mira t'a dit d'où elle sort ce qu'elle sait ? Non ? Elle ne me l'a pas dit non plus. C'est bizarre, pour quelqu'un qui parle autant."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "bloc12_allume", "then": [{"cmd": "say", "who": "lou", "expr": "happy", "text": "Ma grand-mère a rallumé la télé. Elle râle déjà. Merci."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "lou", "text": "Fusibles : {item:fusible} sur 3. Un au port, au fond du dédale. Un dans la friche, au nord-est. Un dans le métro."},
-    {"cmd": "if", "cond": {"item": "fusible", "gte": 3}, "then": [{"cmd": "say", "who": "lou", "expr": "happy", "text": "Attends, tu les as tous ? Le tableau est juste là, à gauche !"}]}
+    {"cmd": "if", "cond": "fin_ines", "then": [{"cmd": "say", "who": "lou", "expr": "happy", "text": "Inès m'apprend la physique. On cherche comment réveiller le soleil en douceur. On va trouver !"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "lou", "expr": "happy", "text": "J'ai vu le ciel bleu. J'ai pleuré. Si tu le répètes, je pirate ton téléphone."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": ["bloc12_quete", {"item": "fusible", "gte": 3}, "!bloc12_allume"], "then": [{"cmd": "say", "who": "lou", "expr": "happy", "text": "Tu as les trois fusibles ! Mets-les dans le tableau électrique, juste là, à gauche."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "bloc12_allume", "then": [{"cmd": "say", "who": "lou", "expr": "happy", "text": "Deux cents personnes qui rallument la lumière en même temps. Tu as entendu ce cri ?"}, {"cmd": "say", "who": "lou", "text": "Si un jour tu as besoin du Bloc 12, on sera là."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "bloc12_quete", "then": [{"cmd": "say", "who": "lou", "text": "Il me faut trois fusibles. Un sur le quai, un dans les Néons, un dans le métro."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "lou", "text": "Tu vois cet immeuble tout noir ? C'est chez moi, le Bloc 12."},
+    {"cmd": "say", "who": "lou", "expr": "worried", "text": "Trois familles n'ont pas pu payer. Alors HELIA a coupé la lumière à tout le monde. Deux cents personnes."},
+    {"cmd": "say", "who": "lou", "text": "Avec trois fusibles, je peux tout rallumer. J'en ai repéré un sur le quai, un dans les Néons et un dans le métro."},
+    {"cmd": "say", "who": "lou", "expr": "happy", "text": "Si tu me les rapportes, tout le Bloc 12 te devra un service."},
+    {"cmd": "set_flag", "flag": "bloc12_quete"}
   ]
 }

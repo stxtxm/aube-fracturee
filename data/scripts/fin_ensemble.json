@@ -1,0 +1,24 @@
+{
+  "commands": [
+    {"cmd": "say", "who": "kael", "text": "Lou ? C'est maintenant."},
+    {"cmd": "say", "who": "lou", "expr": "happy", "text": "À toute la ville, ici Lou ! Allumez vos lampes ! TOUTES !"},
+    {"cmd": "picture", "id": "fin_ensemble"},
+    {"cmd": "sfx", "id": "ignite"},
+    {"cmd": "wait", "time": 0.5},
+    {"cmd": "say", "text": "Une fenêtre s'est allumée. Puis dix. Puis toute la ville."},
+    {"cmd": "say", "text": "Madame Achour. Tomas et Ana. Le Bloc 12. Chacun a pris un petit morceau de soleil."},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Kael… Le soleil ne pèse plus rien. Je suis libre !"},
+    {"cmd": "flash", "color": "#fff3c4", "time": 1.5},
+    {"cmd": "set_flag", "flag": "fin_soleil", "value": false},
+    {"cmd": "set_flag", "flag": "fin_ines", "value": false},
+    {"cmd": "set_flag", "flag": "fin_ensemble", "value": false},
+    {"cmd": "set_flag", "flag": "fin_ensemble"},
+    {"cmd": "set_flag", "flag": "fin"},
+    {"cmd": "wait", "time": 0.8},
+    {"cmd": "say", "text": "Le soleil est monté doucement dans le ciel."},
+    {"cmd": "say", "text": "Et Inès est restée."},
+    {"cmd": "travel", "map": "souvenir", "to": [11, 12], "face": "up", "fade": false},
+    {"cmd": "picture", "id": null},
+    {"cmd": "call", "script": "generique"}
+  ]
+}

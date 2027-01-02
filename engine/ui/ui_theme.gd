@@ -1,31 +1,27 @@
 extends RefCounted
-## Style visuel unique du jeu (« néon sous la pluie » : encre indigo, filets cyan, or
-## réservé à la lumière que vend HELIA, aux crédits et aux objectifs) et petites fabriques
-## de widgets. Toute l'interface passe par ici : changer une couleur ici la change partout.
+## Style visuel unique du jeu : panneaux bleu nuit translucides aux grands arrondis, texte
+## blanc et un seul accent, l'ambre de l'aube. Toute l'interface passe par ici : changer une
+## couleur ici la change partout.
 
-const FONT: FontFile = preload("res://assets/fonts/ChakraPetch-Medium.ttf")
-const FONT_BOLD: FontFile = preload("res://assets/fonts/ChakraPetch-Bold.ttf")
-const NIGHT := Color("#0a0a1c")
-const PANEL := Color("#12132b")
-const PANEL_LIGHT := Color("#1d2349")
-const PANEL_PRESSED := Color("#11546f")
-const BORDER := Color("#1c8fb5")
-const BORDER_SOFT := Color("#3a3f78")
-const ACCENT := Color("#2de2ff")
-const HOT := Color("#ff3e98")
-const GOLD := Color("#f5b04c")
-const GOLD_LIGHT := Color("#ffdf9e")
-const TEXT := Color("#eef4ff")
-const TEXT_DIM := Color("#a3b3d9")
-const HP_GREEN := Color("#4df09b")
-const HP_YELLOW := Color("#ffcf4d")
-const HP_RED := Color("#ff4a55")
-const AP := ACCENT
-const XP := Color("#a98bff")
-const PRISM := Color("#ff9fd0")
-const VIRUS := Color("#c77dff")
-const BAD := Color("#ff6b7d")
-const GOOD := Color("#63f5a8")
+const MANROPE: FontFile = preload("res://assets/fonts/Manrope.ttf")
+const NIGHT := Color("#080c1a")
+const PANEL := Color("#111831")
+const RAISED := Color("#232d52")
+const BORDER := Color(0.75, 0.83, 1.0, 0.16)
+const ACCENT := Color("#ffb84a")
+const ACCENT_LIGHT := Color("#ffd896")
+const TEXT := Color("#f5f7fd")
+const TEXT_DIM := Color("#a9b4d4")
+const HP_GREEN := Color("#3fdc97")
+const HP_YELLOW := Color("#ffc94f")
+const HP_RED := Color("#ff5468")
+const AP := Color("#56ccff")
+const XP := Color("#a996ff")
+const VIRUS := Color("#cf8bff")
+const BAD := Color("#ff7686")
+const GOOD := Color("#5fe6a6")
+static var FONT := _font(560)
+static var FONT_BOLD := _font(800)
 ## Petit côté de l'écran, en unités d'interface : téléphone, puis bureau et tablette.
 const SHORT_SIDE := Vector2(540.0, 720.0)
 
@@ -60,79 +56,91 @@ static func hud_cover(size: Vector2) -> Vector2:
 	return Vector2(maxf(12.0, inset.y) + (216.0 if tall else 104.0), inset.w + 150.0 if tall else 0.0)
 
 
-## Panneau à deux coins coupés, filet néon et halo discret de la couleur du filet.
-static func panel_style(bg: Color = PANEL, border: Color = BORDER, cut: int = 12, width: int = 2, alpha: float = 0.94) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(bg.r, bg.g, bg.b, alpha)
+static func _font(weight: int) -> FontVariation:
+	var font := FontVariation.new()
+	font.base_font = MANROPE
+	font.fallbacks = [ThemeDB.fallback_font]  # Manrope n'a pas tous les symboles (☰)
+	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	return font
+
+
+## Panneau translucide : grands arrondis, filet clair d'un pixel, ombre douce.
+static func panel_style(alpha: float = 0.9, radius: int = 20, border: Color = BORDER) -> StyleBoxFlat:
+	var style := _box(Color(PANEL, alpha), radius, Vector2(18, 14))
 	style.border_color = border
-	style.set_border_width_all(width)
-	style.corner_detail = 1
-	style.corner_radius_top_right = cut
-	style.corner_radius_bottom_left = cut
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
-	style.shadow_color = Color(border.r, border.g, border.b, 0.14)
-	style.shadow_size = 8
+	style.set_border_width_all(1)
+	style.shadow_color = Color(0, 0, 0, 0.3)
+	style.shadow_size = 16
+	style.shadow_offset = Vector2(0, 6)
 	return style
 
 
-## Bouton : comme un panneau, avec une barre lumineuse à gauche.
-static func _button_style(bg: Color, bar_color: Color, alpha: float = 0.94) -> StyleBoxFlat:
-	var style := panel_style(bg, bar_color, 10, 1, alpha)
-	style.border_width_left = 4
-	style.shadow_size = 0
+static func _box(color: Color, radius: int, margin: Vector2 = Vector2.ZERO) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(radius)
+	style.corner_detail = 8
+	style.content_margin_left = margin.x
+	style.content_margin_right = margin.x
+	style.content_margin_top = margin.y
+	style.content_margin_bottom = margin.y
 	return style
+
+
+## Encart clair dans un panneau.
+static func section() -> StyleBoxFlat:
+	return _box(Color(1, 1, 1, 0.05), 18, Vector2(16, 12))
+
+
+## Onglet choisi : fond ambre, texte et icône nuit.
+static func highlight(node: Button, on: bool) -> void:
+	for property in ["font_color", "font_focus_color", "font_hover_color", "icon_normal_color", "icon_focus_color", "icon_hover_color"]:
+		if on:
+			node.add_theme_color_override(property, NIGHT)
+		else:
+			node.remove_theme_color_override(property)
+	if on:
+		node.add_theme_stylebox_override("normal", _box(ACCENT, 16, Vector2(18, 10)))
+		node.add_theme_stylebox_override("hover", _box(ACCENT_LIGHT, 16, Vector2(18, 10)))
+	else:
+		node.remove_theme_stylebox_override("normal")
+		node.remove_theme_stylebox_override("hover")
+
+
+## Pastille pleine : touche à presser, étiquette.
+static func pill(color: Color) -> StyleBoxFlat:
+	return _box(color, 14, Vector2(10, 2))
 
 
 static func build() -> Theme:
-	# Chakra Petch n'a pas tous les symboles (◇ ♥ ☰) : la police intégrée complète.
-	for font: FontFile in [FONT, FONT_BOLD]:
-		font.fallbacks = [ThemeDB.fallback_font]
 	var theme := Theme.new()
 	theme.default_font = FONT
 	theme.default_font_size = 19
 	theme.set_font("bold_font", "RichTextLabel", FONT_BOLD)
-	for type in ["Label", "RichTextLabel"]:
-		theme.set_color("font_color" if type == "Label" else "default_color", type, TEXT)
-		theme.set_color("font_shadow_color", type, Color(0, 0, 0, 0.6))
-		theme.set_constant("shadow_offset_x", type, 1)
-		theme.set_constant("shadow_offset_y", type, 2)
+	theme.set_color("font_color", "Label", TEXT)
+	theme.set_color("default_color", "RichTextLabel", TEXT)
 	theme.set_stylebox("panel", "PanelContainer", panel_style())
 	theme.set_stylebox("panel", "Panel", panel_style())
-	theme.set_stylebox("normal", "Button", _button_style(NIGHT, BORDER))
-	theme.set_stylebox("hover", "Button", _button_style(PANEL_LIGHT, ACCENT))
-	theme.set_stylebox("pressed", "Button", _button_style(PANEL_PRESSED, ACCENT))
-	theme.set_stylebox("disabled", "Button", _button_style(NIGHT, BORDER_SOFT, 0.7))
-	theme.set_stylebox("focus", "Button", _focus_style())
+	var margin := Vector2(18, 10)
+	theme.set_stylebox("normal", "Button", _box(Color(RAISED, 0.72), 16, margin))
+	theme.set_stylebox("hover", "Button", _box(Color(RAISED.lightened(0.12), 0.9), 16, margin))
+	theme.set_stylebox("pressed", "Button", _box(Color(ACCENT, 0.4), 16, margin))
+	theme.set_stylebox("disabled", "Button", _box(Color(RAISED, 0.3), 16, margin))
+	var focus := _box(Color(ACCENT, 0.12), 16)
+	focus.border_color = ACCENT
+	focus.set_border_width_all(2)
+	theme.set_stylebox("focus", "Button", focus)
 	theme.set_color("font_color", "Button", TEXT)
-	theme.set_color("font_hover_color", "Button", Color.WHITE)
-	theme.set_color("font_focus_color", "Button", Color.WHITE)
-	theme.set_color("font_pressed_color", "Button", Color.WHITE)
-	theme.set_color("font_disabled_color", "Button", Color(0.62, 0.67, 0.82, 0.7))
-	theme.set_constant("h_separation", "Button", 10)
+	for state in ["hover", "focus", "pressed", "hover_pressed"]:
+		theme.set_color("font_%s_color" % state, "Button", Color.WHITE)
+	theme.set_color("font_disabled_color", "Button", Color(TEXT_DIM, 0.6))
+	theme.set_font("font", "Button", _font(680))
+	theme.set_constant("h_separation", "Button", 12)
 	theme.set_font_size("font_size", "Button", 19)
-	theme.set_stylebox("slider", "HSlider", _bar_style(BORDER_SOFT))
-	theme.set_stylebox("grabber_area", "HSlider", _bar_style(BORDER))
-	theme.set_stylebox("grabber_area_highlight", "HSlider", _bar_style(ACCENT))
+	theme.set_stylebox("slider", "HSlider", _box(Color(RAISED), 4, Vector2(0, 4)))
+	theme.set_stylebox("grabber_area", "HSlider", _box(ACCENT, 4, Vector2(0, 4)))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", _box(ACCENT_LIGHT, 4, Vector2(0, 4)))
 	return theme
-
-
-static func _focus_style() -> StyleBoxFlat:
-	var style := panel_style(ACCENT, ACCENT, 10, 2, 0.08)
-	style.border_width_left = 4
-	style.shadow_size = 10
-	style.shadow_color = Color(ACCENT, 0.2)
-	return style
-
-
-static func _bar_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.content_margin_top = 3
-	style.content_margin_bottom = 3
-	return style
 
 
 static func label(text: String, size: int = 19, color: Color = TEXT) -> Label:
@@ -151,10 +159,27 @@ static func title(text: String, size: int, color: Color = TEXT) -> Label:
 	return node
 
 
-static func outlined(node: Label, outline: int = 6, color: Color = NIGHT) -> Label:
+## Texte posé sur une image : halo sombre et doux.
+static func outlined(node: Label, outline: int = 6) -> Label:
 	node.add_theme_constant_override("outline_size", outline)
-	node.add_theme_color_override("font_outline_color", color)
+	node.add_theme_color_override("font_outline_color", Color(NIGHT, 0.7))
 	return node
+
+
+## Voile nuit en dégradé, de `from` vers `to` (en parts du rectangle) : ce qu'on pose dessus se lit bien.
+static func shade(from: Vector2, to: Vector2) -> TextureRect:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(NIGHT, 0.88))
+	gradient.set_color(1, Color(NIGHT, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = from
+	texture.fill_to = to
+	var rect := TextureRect.new()
+	rect.texture = texture
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
 
 
 ## Bouton « Quitter » affiché ou non : un mobile se ferme par le système
@@ -174,20 +199,36 @@ static func button(text: String, min_size: Vector2 = Vector2(0, 52), font_size: 
 	return node
 
 
+## Met un bouton en avant : fond ambre, texte nuit.
+static func feature(node: Button) -> Button:
+	for state: String in ["normal", "hover", "pressed"]:
+		node.add_theme_stylebox_override(state, _box({"normal": ACCENT, "hover": ACCENT_LIGHT, "pressed": Color.WHITE}[state], 16, Vector2(18, 10)))
+	var focus := _box(ACCENT_LIGHT, 16)
+	focus.border_color = Color.WHITE
+	focus.set_border_width_all(2)
+	focus.draw_center = false
+	node.add_theme_stylebox_override("focus", focus)
+	for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		node.add_theme_color_override(state, NIGHT)
+	for text: Label in node.find_children("*", "Label", true, false):
+		text.add_theme_color_override("font_color", NIGHT)
+	return node
+
+
 ## Bouton-fiche : icône, titre, valeur à droite et description toujours lisible.
 static func card_button(text: String, desc: String, icon: Texture2D = null, right: String = "", lines: int = 1, disabled: bool = false) -> Button:
-	var node := button("", Vector2(0, 40 + 20 * lines if not desc.is_empty() else 58))
+	var node := button("", Vector2(0, 44 + 21 * lines if not desc.is_empty() else 58))
 	node.disabled = disabled
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.offset_left = 14
-	row.offset_right = -12
-	row.add_theme_constant_override("separation", 12)
+	row.offset_right = -16
+	row.add_theme_constant_override("separation", 14)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.modulate.a = 0.45 if disabled else 1.0
 	node.add_child(row)
 	if icon != null:
-		row.add_child(pixel_icon(icon, 32))
+		row.add_child(picture(icon, 50))
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -197,12 +238,12 @@ static func card_button(text: String, desc: String, icon: Texture2D = null, righ
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(top)
-	var heading := label(text, 18)
+	var heading := title(text, 18)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.clip_text = true
 	top.add_child(heading)
 	if not right.is_empty():
-		top.add_child(label(right, 17, GOLD_LIGHT))
+		top.add_child(title(right, 16, ACCENT))
 	if not desc.is_empty():
 		var details := label(desc, 15, TEXT_DIM)
 		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -212,38 +253,25 @@ static func card_button(text: String, desc: String, icon: Texture2D = null, righ
 	return node
 
 
-static func pixel_icon(texture: Texture2D, size: int) -> TextureRect:
+static func picture(texture: Texture2D, size: int) -> TextureRect:
 	var node := TextureRect.new()
 	node.texture = texture
 	node.custom_minimum_size = Vector2(size, size)
 	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return node
 
 
-## Barre de jauge (PV, XP…).
+## Barre de jauge (PV, XP…), arrondie.
 static func bar(fill: Color, height: int = 14) -> ProgressBar:
 	var node := ProgressBar.new()
 	node.show_percentage = false
 	node.custom_minimum_size = Vector2(0, height)
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.02, 0.02, 0.07, 0.9)
-	background.border_color = BORDER_SOFT
-	background.set_border_width_all(1)
-	node.add_theme_stylebox_override("background", background)
-	node.add_theme_stylebox_override("fill", _fill(fill, height))
+	node.add_theme_stylebox_override("background", _box(Color(1, 1, 1, 0.12), height / 2))
+	node.add_theme_stylebox_override("fill", _box(fill, height / 2))
 	return node
-
-
-static func _fill(color: Color, height: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.border_color = color.lightened(0.45)
-	style.border_width_top = 2 if height >= 10 else 1
-	return style
 
 
 static func hp_color(ratio: float) -> Color:
@@ -255,8 +283,7 @@ static func hp_color(ratio: float) -> Color:
 
 
 static func tint_bar(node: ProgressBar, color: Color) -> void:
-	var height := int(node.custom_minimum_size.y)
-	node.add_theme_stylebox_override("fill", _fill(color, maxi(height, 2)))
+	(node.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = color
 
 
 static func place(control: Control, anchors: Rect2, offsets: Rect2) -> void:

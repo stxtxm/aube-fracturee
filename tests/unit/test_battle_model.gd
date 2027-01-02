@@ -93,7 +93,7 @@ func test_boss_phase_changes_moves() -> void:
 	ok(not hit["phase"].is_empty(), "passage de phase sous 45 %")
 	eq(model.phase, 0, "phase 0 active")
 	var names: Array = model.current_moves().map(func(m: Dictionary) -> String: return m["name"])
-	contains(names, "Blindage contractuel", "nouvelles attaques")
+	contains(names, "Blindage", "nouvelles attaques")
 
 
 func test_flee_rules() -> void:

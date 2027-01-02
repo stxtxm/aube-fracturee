@@ -1,7 +1,7 @@
 {
   "commands": [
     {"cmd": "shake", "power": 3, "time": 0.5},
-    {"cmd": "say", "text": "Le tunnel bouge. Ce n'est pas un courant d'air."},
-    {"cmd": "battle", "enemy": "cables", "on_win": [{"cmd": "say", "text": "Dans le nid, une lampe frontale au nom de la RATB. Quelqu'un était « descendu voir ». Il n'est jamais remonté dans cinq minutes."}, {"cmd": "give_item", "item": "cellule"}]}
+    {"cmd": "say", "text": "Dans le tunnel, les câbles se mettent à bouger."},
+    {"cmd": "battle", "enemy": "cables", "on_win": [{"cmd": "say", "text": "Les câbles retombent. La voie est libre."}, {"cmd": "give_item", "item": "cellule"}]}
   ]
 }

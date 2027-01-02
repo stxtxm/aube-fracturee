@@ -53,17 +53,20 @@ d'**hôte** au lecteur de scripts. Cet hôte expose `world`, `dialogue`, `start_
 
 ## Monde (`engine/world/`)
 
-- `map_view.gd` : dessine les tuiles (`MapView.TILE_NAMES`) avec le jeu d'images du quartier
-  (`assets/tilesets/<tileset>.png` et `<tileset>_trees.png`), les parasites qui bruissent, les
-  fenêtres allumées, les fumées et les particules d'ambiance.
+- `map_view.gd` : affiche le quartier, une grande image peinte d'avance (voir [ART.md](ART.md)) et
+  découpée en morceaux. Seuls ceux qui entourent la caméra sont en mémoire : ils se chargent en
+  tâche de fond avant d'apparaître. S'y ajoutent l'eau qui ondule, les obstacles isolés (triés avec
+  les personnages) et les poussières lumineuses. Les tuiles (`MapView.TILE_NAMES`) ne servent plus
+  qu'aux règles : collisions, rencontres, plan.
 - `world.gd` : charge une carte JSON, crée les entités (`Actor` pour les PNJ, `Prop` pour le reste),
   gère les collisions, les invites (« Parler », « Ouvrir »…), les zones, les rencontres, la caméra,
   la teinte du ciel et la météo. `refresh_entities()` s'exécute à chaque `Game.changed` : les
   entités apparaissent ou disparaissent selon leur `if`, et leurs `states` changent d'image ou de lueur.
-- `actor.gd` : personnage animé. Feuille 8×4 d'images 32×44 : lignes bas/haut/gauche/droite ;
-  colonnes 0 repos, 1 respiration, 2 clignement, 3 à 6 marche, 7 geste. Méthodes : marche
+- `actor.gd` : personnage animé (planche décrite dans [ART.md](ART.md)). Méthodes : marche
   (awaitable), émotes, saut, poses, flash.
-- `prop.gd` : décor animé, ancré en bas au centre, avec lueur additive pulsée et dissolution.
+- `prop.gd` : décor ancré en bas au centre, avec lueur additive pulsée ; un gardien y reprend sa
+  planche de combat.
+- `guide.gd` : Lueur, la petite lumière qui vole devant le héros sur le chemin de l'objectif.
 
 ### Guidage
 
@@ -71,8 +74,9 @@ Le joueur ne doit jamais se demander où aller :
 - `World.guide_cell(target)` donne la case à rejoindre : la première cible présente sur la carte,
   sinon la sortie qui mène à celle où elle se trouve (parcours en largeur des passages ouverts).
 - `World.route_to(case)` calcule le trajet praticable (A*, murs et décors solides compris).
-- Le HUD en tire la distance, une flèche dorée autour du héros qui suit ce trajet (elle contourne
-  les murs), un repère au-dessus de la cible quand elle est à l'écran, et le nom des sorties.
+- Lueur (`guide.gd`) vole quelques cases devant le héros sur ce trajet, et l'attend au-dessus de la
+  cible. Le HUD en tire la distance, une flèche dorée autour du héros, un repère au-dessus de la
+  cible quand elle est à l'écran, et le nom des sorties.
 - Au bord d'une carte, la caméra dépasse de ce que couvrent le HUD et les boutons
   (`UI.hud_cover`), et `map_view.gd` y prolonge le décor : rien d'utile ne reste caché dessous.
 - L'onglet Carte du menu montre le plan du quartier, la voie principale, les bornes, les
@@ -85,7 +89,7 @@ Le joueur ne doit jamais se demander où aller :
 - `battle_model.gd` : les règles pures.
   - **Charge** (PA) : +2 sur un tir parfait, +1 sur un bon tir, +1 en garde, +1 sur une parade
     parfaite. Les techniques la dépensent.
-  - **Nature** : un ennemi est `machine` ou `remanent` ; une technique dont le `strong` y
+  - **Nature** : un ennemi est `machine` ou `ombre` ; une technique dont le `strong` y
     correspond frappe plus fort (`game.json › battle.strong_mult`).
   - **Timing** : `judge(écart)` renvoie `perfect`, `good` ou `miss`. Les fenêtres sont dans
     `game.json › battle.timing` et doublent avec l'aide au timing.
@@ -143,13 +147,13 @@ Le joueur ne doit jamais se demander où aller :
 ## Sauvegarde
 
 `engine/core/save_store.gd` gère la sauvegarde :
-- format JSON versionné (`FORMAT_VERSION = 3`) ;
+- format JSON versionné (`FORMAT_VERSION = 4`) ;
 - écriture atomique (fichier `.tmp` puis renommage) ;
 - validation stricte à la lecture ;
-- les formats 1 et 2 (l'ancienne île, ≤ 0.10.9) racontent une autre histoire : la partie n'est pas
-  convertie mais rangée à côté (`*_ancienne_ile.json`), jamais effacée, et l'écran titre le dit.
+- les formats 1 à 3 (jusqu'à la 0.11.0) racontent une autre histoire : la partie n'est pas
+  convertie mais rangée à côté (`*_ancienne_v<format>.json`), jamais effacée, et l'écran titre le dit.
 
-La partie est enregistrée aux bornes d'aube, à chaque changement de quartier et par la commande
+La partie est enregistrée aux bornes de soin, à chaque changement de quartier et par la commande
 de script `save`.
 
 `Game.to_save()` et `Game.apply_save()` font la conversion. Au chargement, un contenu qui a changé

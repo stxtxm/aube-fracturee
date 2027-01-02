@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "!seraphin_vaincu", "then": [{"cmd": "say", "text": "Le gardien bloque l'ascenseur."}, {"cmd": "end"}]},
+    {"cmd": "sfx", "id": "ui_confirm"},
+    {"cmd": "say", "text": "Tu utilises la clé de la Nef. L'ascenseur s'ouvre."},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "set_flag", "flag": "etage_3"}
+  ]
+}

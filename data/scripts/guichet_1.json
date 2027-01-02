@@ -1,16 +1,6 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "text": "Le guichet est éteint. Sur la vitre, un mot au feutre : « Plus d'abonnés. Plus d'étapes. »"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "etape_1", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Étapes 1 à 3 validées. L'ascenseur vous attend. Il ne vous attendra pas toute la vie. La vôtre, en tout cas."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Étape 1 sur 7. Souhaitez-vous ne pas renoncer à votre abonnement ?"},
-    {"cmd": "choice", "text": "« Souhaitez-vous ne pas renoncer à votre abonnement ? »", "options": [{"text": "Oui.", "then": [{"cmd": "sfx", "id": "ui_error"}, {"cmd": "say", "who": "aube", "expr": "happy", "text": "Merci de votre fidélité ! Un agent va vous raccompagner."}, {"cmd": "battle", "enemy": "molosse"}, {"cmd": "end"}]}, {"text": "Non.", "then": [{"cmd": "say", "who": "aube", "text": "… Réponse enregistrée. À contrecœur."}]}]},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Étape 2 sur 7. Confirmez-vous ne plus refuser de nous quitter ?"},
-    {"cmd": "choice", "text": "« Confirmez-vous ne plus refuser de nous quitter ? »", "options": [{"text": "Oui.", "then": [{"cmd": "sfx", "id": "glitch"}, {"cmd": "say", "who": "aube", "expr": "worried", "text": "… Hum. Hum hum. Réponse enregistrée."}]}, {"text": "Non.", "then": [{"cmd": "sfx", "id": "ui_error"}, {"cmd": "say", "who": "aube", "expr": "happy", "text": "Quelle joie ! Vous restez. Un agent va fêter ça avec vous."}, {"cmd": "battle", "enemy": "molosse"}, {"cmd": "end"}]}]},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Étape 3 sur 7. Vous êtes sur le point de résilier. Annuler ?"},
-    {"cmd": "choice", "text": "« Vous êtes sur le point de résilier. »", "options": [{"text": "Annuler", "then": [{"cmd": "sfx", "id": "ui_error"}, {"cmd": "say", "who": "aube", "expr": "happy", "text": "Résiliation annulée. Bienvenue chez vous !"}, {"cmd": "battle", "enemy": "seraphin"}, {"cmd": "end"}]}, {"text": "Annuler l'annulation", "then": [{"cmd": "say", "who": "aube", "expr": "worried", "text": "Cette option n'était pas censée fonctionner."}]}]},
-    {"cmd": "sfx", "id": "door_open"},
-    {"cmd": "set_flag", "flag": "etape_1"},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Étapes 1 à 3 validées. Présentez-vous au service Fidélité, par l'ascenseur du fond."},
-    {"cmd": "save"}
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Bonjour ! Souhaitez-vous payer votre soleil en une fois, ou en neuf ans ?"},
+    {"cmd": "say", "who": "kael", "text": "Je viens le reprendre."}
   ]
 }

@@ -1,20 +1,10 @@
 {
   "commands": [
-    {"cmd": "letterbox", "on": true},
     {"cmd": "sfx", "id": "hologram"},
-    {"cmd": "camera", "to": [28, 16], "time": 1.2},
-    {"cmd": "flash", "color": "#ffe0a0", "time": 0.4},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Bienvenue, Kael Morvan. Il fait nuit. Il fera nuit demain. Souhaitez-vous un échantillon d'aube ?"},
-    {"cmd": "camera", "follow": true, "time": 0.9},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Bienvenue aux Néons ! Avec HELIA, offrez-vous une heure de soleil pour 9 crédits 90."},
     {"cmd": "emote", "actor": "player", "icon": "exclaim"},
-    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Cette voix."},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Vous êtes décédé pendant quatre minutes : votre option Silence a expiré. Toutes nos condoléances, et dix pour cent de remise."},
-    {"cmd": "say", "who": "kael", "expr": "worried", "text": "C'est la voix de ma sœur."},
-    {"cmd": "say", "who": "Passante", "text": "Moi, elle a celle de mon frère. Elle prend la voix qui te manque. C'est dans les conditions."},
-    {"cmd": "say", "who": "kael", "text": "Comment on l'éteint ?"},
-    {"cmd": "say", "who": "Passante", "text": "Trois crédits par mois. Avant, c'était deux."},
-    {"cmd": "sfx", "id": "glitch"},
-    {"cmd": "say", "who": "aube", "text": "Kael, à dr… Sur votre droite, passé la place : les meilleures occasions du quartier. Bonne soirée, Kael Morvan."},
-    {"cmd": "letterbox", "on": false}
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Cette voix… C'est la voix d'Inès."},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "HELIA. Votre lumière, à votre prix."},
+    {"cmd": "say", "who": "kael", "text": "Il faut que je trouve Mira. Son étal est à l'est de la place."}
   ]
 }

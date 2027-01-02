@@ -1,0 +1,6 @@
+{
+  "commands": [
+    {"cmd": "say", "text": "La barque repart vers la ville."},
+    {"cmd": "choice", "who": "kael", "options": [{"text": "Rentrer en ville.", "then": [{"cmd": "travel", "map": "neons", "to": [27, 22], "face": "down"}]}, {"text": "Rester encore un peu.", "then": []}]}
+  ]
+}

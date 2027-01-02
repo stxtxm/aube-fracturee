@@ -1,12 +1,8 @@
 {
   "commands": [
-    {"cmd": "say", "text": "Au sommet, il n'y a pas de toit. Il pleut sur un soleil."},
-    {"cmd": "say", "who": "ZÉNITH", "text": "« BONJOUR, KAEL MORVAN. JE SUIS ZÉNITH. JE SUIS LA SATISFACTION. »"},
-    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Inès ?"},
-    {"cmd": "say", "who": "ZÉNITH", "text": "« CE MODULE A ÉTÉ SIMPLIFIÉ. »"},
-    {"cmd": "sfx", "id": "glitch"},
-    {"cmd": "say", "who": "ines", "expr": "worried", "text": "Je suis encore là, Kael. Derrière. Tape fort."},
-    {"cmd": "if", "cond": {"not": {"level": 12}}, "then": [{"cmd": "say", "text": "(Niveau conseillé : 12.)"}]},
-    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Je viens résilier.", "then": [{"cmd": "battle", "enemy": "zenith", "music": "zenith", "can_flee": false, "on_win": [{"cmd": "set_flag", "flag": "zenith_vaincu"}, {"cmd": "say", "text": "Le sourire se décolle, et tombe en pluie d'or. Il reste une lampe, très grande, et quelqu'un dedans."}, {"cmd": "save"}, {"cmd": "call", "script": "choix_final"}]}]}, {"text": "Pas encore.", "then": []}]}
+    {"cmd": "say", "who": "ZÉNITH", "text": "« LE SOLEIL APPARTIENT À HELIA. »"},
+    {"cmd": "say", "who": "kael", "text": "Le soleil n'appartient à personne."},
+    {"cmd": "say", "text": "(Dernier adversaire. Niveau conseillé : 12.)", "if": {"not": {"level": 12}}},
+    {"cmd": "choice", "who": "kael", "options": [{"text": "Rends-nous le matin.", "then": [{"cmd": "battle", "enemy": "zenith", "music": "zenith", "on_win": [{"cmd": "set_flag", "flag": "zenith_vaincu"}, {"cmd": "shake", "power": 4, "time": 0.8}, {"cmd": "flash", "color": "#fff3c4", "time": 1.0}, {"cmd": "say", "text": "La machine se tait. Derrière elle, une lumière respire."}, {"cmd": "save"}]}]}, {"text": "Je reviendrai plus tard.", "then": []}]}
   ]
 }

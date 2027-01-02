@@ -2,8 +2,9 @@
   "commands": [
     {"cmd": "sfx", "id": "charge"},
     {"cmd": "shake", "power": 3, "time": 0.5},
-    {"cmd": "say", "who": "Collecteur", "text": "« KAEL MORVAN. COLIS 0612. STATUT : NON LIVRÉ. »"},
-    {"cmd": "if", "cond": {"not": {"level": 3}}, "then": [{"cmd": "say", "text": "(Trois tonnes. Niveau conseillé : 3.)"}]},
-    {"cmd": "choice", "text": "Un phare rouge te balaie de haut en bas.", "options": [{"text": "Il est livré, le colis. À moi.", "then": [{"cmd": "say", "who": "Collecteur", "text": "« RÉPONSE NON RECONNUE. PROCÉDURE DE SAISIE. »"}, {"cmd": "battle", "enemy": "collecteur", "music": "boss", "can_flee": false, "on_win": [{"cmd": "set_flag", "flag": "premier_combat"}, {"cmd": "set_flag", "flag": "collecteur_vaincu"}, {"cmd": "say", "who": "Collecteur", "text": "« DOSSIER… CLOS. MERCI D'AVOIR CHOISI… HE… LIA. »"}, {"cmd": "say", "who": "kael", "expr": "happy", "text": "Trois tonnes d'huissier. Et dire que j'avais peur des recommandés."}, {"cmd": "say", "text": "La porte nord s'ouvre toute seule. La serrure clignote deux fois, comme un clin d'œil."}, {"cmd": "save"}]}]}, {"text": "Je repasserai.", "then": []}]}
+    {"cmd": "say", "who": "Le Collecteur", "text": "« KAEL MORVAN. VOUS TRANSPORTEZ UN MORCEAU DE SOLEIL. »"},
+    {"cmd": "say", "who": "Le Collecteur", "text": "« LE SOLEIL APPARTIENT À HELIA. RENDEZ-LE. »"},
+    {"cmd": "say", "text": "(Ce robot est puissant. Niveau conseillé : 3.)", "if": {"not": {"level": 3}}},
+    {"cmd": "choice", "who": "kael", "options": [{"text": "Viens le chercher.", "then": [{"cmd": "battle", "enemy": "collecteur", "on_win": [{"cmd": "set_flag", "flag": "premier_combat"}, {"cmd": "set_flag", "flag": "collecteur_vaincu"}, {"cmd": "say", "who": "Le Collecteur", "text": "« PAIEMENT… REFUSÉ… »"}, {"cmd": "say", "who": "kael", "expr": "happy", "text": "Voilà. Tu ne prendras plus rien à personne."}, {"cmd": "say", "text": "La porte nord est ouverte. Derrière, c'est le quartier des Néons."}, {"cmd": "save"}]}]}, {"text": "Je reviendrai plus tard.", "then": []}]}
   ]
 }

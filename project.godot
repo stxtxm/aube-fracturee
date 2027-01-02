@@ -10,7 +10,7 @@ run/main_scene="res://scenes/Boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.039, 0.039, 0.11, 1)
 boot_splash/show_image=false
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
 config/quit_on_go_back=false
 
 [autoload]
@@ -38,11 +38,19 @@ window/stretch/aspect="expand"
 window/handheld/orientation=6
 window/handheld/use_safe_area=true
 
+[importer_defaults]
+
+texture={
+"compress/lossy_quality": 0.9,
+"compress/mode": 1,
+"mipmaps/generate": true
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/canvas_textures/default_texture_filter=0
+textures/canvas_textures/default_texture_filter=2
 2d/snap/snap_2d_transforms_to_pixel=false
 environment/defaults/default_clear_color=Color(0.039, 0.039, 0.11, 1)
 textures/vram_compression/import_etc2_astc=true

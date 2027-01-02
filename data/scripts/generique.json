@@ -1,11 +1,8 @@
 {
   "commands": [
-    {"cmd": "sfx", "id": "phone"},
-    {"cmd": "say", "who": "VITE", "text": "« Course terminée. Comment s'est passée votre livraison ? »"},
-    {"cmd": "choice", "who": "kael", "options": [{"text": "Cinq étoiles.", "then": [{"cmd": "say", "text": "« Merci ! Une course vous attend à 200 m. » Tu poses le téléphone sur un banc, écran contre le bois."}]}, {"text": "Désinstaller.", "then": [{"cmd": "say", "who": "VITE", "text": "« Nous sommes tristes de vous voir partir. Êtes-vous sûr de ne pas vouloir rester ? »"}, {"cmd": "say", "who": "kael", "expr": "happy", "text": "Oui. Non. Oui."}]}]},
     {"cmd": "letterbox", "on": false},
     {"cmd": "banner", "title": "Aube Fracturée", "subtitle": "Merci d'avoir joué.", "time": 4.0},
-    {"cmd": "say", "text": "(Huit échos, quatre minutes : il existe une troisième porte. Au sommet de la Tour, on peut refaire son choix.)", "if": "!fin_souvenir"},
+    {"cmd": "say", "text": "(Aide Mme Achour, Tomas et le Bloc 12 : il existe une autre fin. Retourne en haut de la Tour pour refaire ton choix.)", "if": "!fin_ensemble"},
     {"cmd": "save"}
   ]
 }

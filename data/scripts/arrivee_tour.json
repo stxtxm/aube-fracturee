@@ -1,8 +1,8 @@
 {
   "commands": [
     {"cmd": "sfx", "id": "hologram"},
-    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Bienvenue au siège de HELIA. Pour vous abonner, dites « oui ». Pour résilier, veuillez patienter. Durée estimée : neuf ans."},
-    {"cmd": "sfx", "id": "glitch"},
-    {"cmd": "say", "who": "aube", "expr": "worried", "text": "Guichet 1, à droite. Lis bien les questions. Je n'ai pas le droit de t'aider, mais j'ai le droit de tousser."}
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Bienvenue chez HELIA, Kael. Nous vous attendions."},
+    {"cmd": "say", "who": "kael", "text": "Trois ascenseurs, trois clés. Allons-y."},
+    {"cmd": "set_flag", "flag": "tour_entree"}
   ]
 }

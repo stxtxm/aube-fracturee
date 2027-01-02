@@ -1,6 +1,5 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Vigile", "text": "On m'a demandé de garder un bâtiment vide. J'ai demandé contre quoi. On cherche encore."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Vigile", "text": "Vous venez résilier ? En personne ? Je peux avoir une photo ? C'est pour mes enfants."}
+    {"cmd": "say", "who": "Vigile", "text": "Je devrais t'arrêter. Mais j'ai regardé la nuit trop longtemps, moi aussi."}
   ]
 }

@@ -45,8 +45,8 @@ func test_acquire_wears_only_upgrades() -> void:
 
 func test_quest_tracking() -> void:
 	eq(str(Game.tracked_quest()["id"]), "principale", "la quête principale par défaut")
-	eq(str(Game.quest_step(Game.tracked_quest())["id"]), "phare", "première étape")
-	Game.set_flag("reveil")
+	eq(str(Game.quest_step(Game.tracked_quest())["id"]), "colis", "première étape")
+	Game.set_flag("colis_ouvert")
 	eq(str(Game.quest_step(Game.tracked_quest())["id"]), "orso", "l'étape suit les drapeaux")
 	Game.set_flag("collecteur_vaincu")
 	eq(str(Game.quest_step(Game.tracked_quest())["id"]), "mira", "les étapes sautées ne retiennent pas le joueur")
@@ -68,15 +68,15 @@ func test_gold_cannot_go_negative() -> void:
 
 func test_flags_and_text_format() -> void:
 	Game.set_flag("compteur", 2)
-	Game.add_item("prisme")
-	eq(Game.format_text("{hero} a {item:prisme} prisme, compteur {flag:compteur}"), "Kael a 1 prisme, compteur 2", "format")
+	Game.add_item("fusible")
+	eq(Game.format_text("{hero} a {item:fusible} fusible, compteur {flag:compteur}"), "Kael a 1 fusible, compteur 2", "format")
 	Game.set_flag("compteur", false)
 	ok(not Game.flags.has("compteur"), "un drapeau faux est effacé")
 
 
 func test_save_and_load_round_trip() -> void:
-	Game.add_item("prisme", 2)
-	Game.set_flag("reveil")
+	Game.add_item("fusible", 2)
+	Game.set_flag("colis_ouvert")
 	Game.set_flag("photon", 2)
 	Game.gain_xp(50)
 	Game.cell = Vector2i(20, 12)
@@ -86,8 +86,8 @@ func test_save_and_load_round_trip() -> void:
 	ok(Game.has_save(), "la sauvegarde existe")
 	ok(Game.load_game(), "chargement")
 	eq(Game.level, level, "niveau rechargé")
-	eq(Game.item_count("prisme"), 2, "objets rechargés")
-	ok(Game.flag("reveil"), "drapeaux rechargés")
+	eq(Game.item_count("fusible"), 2, "objets rechargés")
+	ok(Game.flag("colis_ouvert"), "drapeaux rechargés")
 	eq(Game.format_text("{flag:photon}/5"), "2/5", "compteurs sans virgule")
 	eq(Game.cell, Vector2i(20, 12), "position rechargée")
 

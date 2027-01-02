@@ -1,8 +1,10 @@
 {
   "commands": [
-    {"cmd": "say", "text": "Douze bras descendent du plafond. Le scialytique s'allume comme un petit soleil pressé."},
-    {"cmd": "say", "who": "Anesthésiste", "text": "« Vous n'êtes pas à jeun. Vous n'êtes pas inscrit. Vous n'êtes pas tout à fait vivant. Parfait. »"},
-    {"cmd": "if", "cond": {"not": {"level": 8}}, "then": [{"cmd": "say", "text": "(Niveau conseillé : 8.)"}]},
-    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Rends-la-moi.", "then": [{"cmd": "battle", "enemy": "anesthesiste", "music": "boss", "can_flee": false, "on_win": [{"cmd": "set_flag", "flag": "anesthesiste_vaincu"}, {"cmd": "say", "text": "« Heure du… décès… » Les bras cherchent une montre, n'en trouvent pas, et se replient un par un."}, {"cmd": "say", "text": "Trois ans que ça chantait derrière la porte. Ça vient de s'arrêter."}, {"cmd": "save"}]}]}, {"text": "Reculer.", "then": []}]}
+    {"cmd": "say", "who": "L'Anesthésiste", "text": "« Chut. Les patients dorment. »"},
+    {"cmd": "say", "who": "L'Anesthésiste", "text": "« Leurs rêves éclairent toute la ville. C'est beau, non ? »"},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Réveillez-les."},
+    {"cmd": "say", "who": "L'Anesthésiste", "text": "« Vous aussi, vous avez des dettes. Allongez-vous. »"},
+    {"cmd": "say", "text": "(Adversaire puissant. Niveau conseillé : 8.)", "if": {"not": {"level": 8}}},
+    {"cmd": "choice", "who": "kael", "options": [{"text": "Réveillez-les. Maintenant.", "then": [{"cmd": "battle", "enemy": "anesthesiste", "on_win": [{"cmd": "set_flag", "flag": "anesthesiste_vaincu"}, {"cmd": "sfx", "id": "heal"}, {"cmd": "flash", "color": "#eafff6", "time": 0.6}, {"cmd": "say", "text": "La machine s'arrête. Dans les lits, un par un, les gens ouvrent les yeux."}, {"cmd": "say", "who": "Une patiente", "text": "J'ai fait un long rêve. On me volait la fin à chaque fois."}, {"cmd": "save"}]}]}, {"text": "Je reviendrai plus tard.", "then": []}]}
   ]
 }

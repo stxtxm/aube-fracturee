@@ -10,7 +10,7 @@ func test_interaction_prompt_stays_horizontal() -> void:
 	await frames(2)
 	hud.set_prompt("Se réchauffer")
 	await frames(2)
-	var label := hud._prompt.get_child(0) as Label
+	var label: Label = hud._prompt_label
 	eq(label.autowrap_mode, TextServer.AUTOWRAP_OFF, "l'invite ne se coupe pas toute seule")
 	ok(label.text.contains("Se réchauffer"), "le libellé de l'action est affiché")
 	var minimum: Vector2 = hud._prompt.get_combined_minimum_size()
@@ -25,7 +25,7 @@ func test_prompt_hides_the_panel_when_empty() -> void:
 	hud.set_prompt("")
 	await frames(2)
 	eq(hud.prompt_text, "", "plus d'invite une fois hors portée")
-	eq((hud._prompt.get_child(0) as Label).text, "", "le cartouche est vidé")
+	eq(hud._prompt_label.text, "", "le cartouche est vidé")
 
 
 func test_toasts_wait_for_the_end_of_a_scene() -> void:

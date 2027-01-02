@@ -1,0 +1,20 @@
+{
+  "commands": [
+    {"cmd": "say", "who": "ines", "expr": "worried", "text": "Tu es sûr ? La nuit va continuer."},
+    {"cmd": "say", "who": "kael", "text": "Alors on se battra contre elle. Ensemble."},
+    {"cmd": "flash", "color": "#fff3c4", "time": 1.5},
+    {"cmd": "picture", "id": "fin_ines"},
+    {"cmd": "set_flag", "flag": "fin_soleil", "value": false},
+    {"cmd": "set_flag", "flag": "fin_ines", "value": false},
+    {"cmd": "set_flag", "flag": "fin_ensemble", "value": false},
+    {"cmd": "set_flag", "flag": "fin_ines"},
+    {"cmd": "set_flag", "flag": "fin"},
+    {"cmd": "wait", "time": 0.8},
+    {"cmd": "say", "text": "Le soleil s'est rendormi. Il fait encore nuit."},
+    {"cmd": "say", "text": "Mais Inès est rentrée à la maison. Et tout le monde sait, maintenant, où est le soleil."},
+    {"cmd": "say", "text": "Un jour, on le réveillera. Elle y travaille déjà."},
+    {"cmd": "travel", "map": "neons", "to": [44, 19], "face": "up", "fade": false},
+    {"cmd": "picture", "id": null},
+    {"cmd": "call", "script": "generique"}
+  ]
+}

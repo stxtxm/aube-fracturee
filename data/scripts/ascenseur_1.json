@@ -1,0 +1,8 @@
+{
+  "commands": [
+    {"cmd": "sfx", "id": "ui_confirm"},
+    {"cmd": "say", "text": "Tu utilises la clé du métro. L'ascenseur s'ouvre."},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "set_flag", "flag": "etage_1"}
+  ]
+}

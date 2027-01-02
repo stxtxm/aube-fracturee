@@ -11,14 +11,23 @@ signal finished(result: String)
 const Model = preload("res://engine/battle/battle_model.gd")
 const UI = preload("res://engine/ui/ui_theme.gd")
 const Icons = preload("res://engine/ui/icons.gd")
-const CHARACTER_SHADER = preload("res://assets/shaders/pixel_character.gdshader")
-const HERO_TEX := preload("res://assets/hero_battle.png")
-const VFX_TEX := preload("res://assets/vfx_sheet.png")
-const BG_PATH := "res://assets/battle_bg_%s.png"
-## Images de assets/vfx_sheet.png ; « impact » est teinté par la couleur de l'arme.
-const VFX := {"impact": [0, 1, 2], "burst": [3, 4, 5], "heal": [6, 7, 8], "claw": [9, 10], "emp": [11, 12, 13], "virus": [14, 15]}
-## Bouche du canon dans l'image de tir de hero_battle.png (contrat avec le dessin).
-const MUZZLE := Vector2(6, 27)
+const Prop = preload("res://engine/world/prop.gd")
+const HERO_TEX := preload("res://assets/hero_battle.webp")
+const VFX_TEX := preload("res://assets/vfx.webp")
+const BG_PATH := "res://assets/battle/%s.webp"
+## Effets : couleur ("" = celle de l'arme) et images superposées de assets/vfx.webp
+## (0 éclat, 1 onde, 2 griffes, 3 arcs électriques, 4 soin, 5 bulles).
+const VFX := {
+	"impact": ["", 0, 1], "burst": ["#ffdf9e", 0, 1, 0], "heal": ["#63f5a8", 4, 1],
+	"claw": ["#ff8f7a", 2, 0], "emp": ["#5fe3ff", 3, 1, 0], "virus": ["#c77dff", 5, 1],
+}
+const VFX_COUNT := 6
+## Contrat avec tools/art/fighters.py : pieds et bouche du canon de hero_battle.webp,
+## en parts d'une image, et échelles à l'écran.
+const HERO_FOOT := 0.12
+const MUZZLE := Vector2(0.15, 0.6)
+const HERO_SCALE := 0.74
+const FOE_SCALE := 0.86
 ## Repères du décor de combat (480×270) : ligne où l'ennemi pose les pieds.
 const BG_SIZE := Vector2(480, 270)
 const BG_FOE_LINE := 150.0
@@ -44,9 +53,8 @@ var _weapon_color := UI.ACCENT
 var _stage: Node2D
 var _hero: Sprite2D
 var _foe: Sprite2D
-var _hero_shadow: Polygon2D
-var _foe_shadow: Polygon2D
-var _vfx: Sprite2D
+var _hero_shadow: Sprite2D
+var _foe_shadow: Sprite2D
 var _ring: Node2D
 var _aura: CPUParticles2D
 var _sparks: CPUParticles2D
@@ -143,30 +151,23 @@ func _build() -> void:
 	_bg = TextureRect.new()
 	_bg.texture = load(BG_PATH % options.get("bg", "quai"))
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shake_root.add_child(_bg)
 	_stage = Node2D.new()
 	_shake_root.add_child(_stage)
-	_foe_shadow = _shadow(64.0)
-	_hero_shadow = _shadow(46.0)
+	_foe_shadow = _shadow()
+	_hero_shadow = _shadow()
 	var enemy: Dictionary = model.enemy
 	_foe = Sprite2D.new()
 	_foe.texture = load(str(enemy["sprite"]))
-	_foe.hframes = int(enemy.get("frames", 4))
-	_foe.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_foe.material = _character_material(Vector2(_foe.hframes, _foe.vframes))
-	_foe_foot = _foot_offset(_foe.texture, _foe.vframes) - float(enemy.get("hover", 0))
+	_foe.hframes = 4
+	_foe_foot = (Prop.FOE_FOOT - 0.5) * _foe.texture.get_height()
 	_foe.offset.y = _foe_foot
-	if enemy.has("tint"):
-		_foe.self_modulate = Color(str(enemy["tint"]))
 	_stage.add_child(_foe)
 	_hero = Sprite2D.new()
 	_hero.texture = HERO_TEX
 	_hero.hframes = 8
-	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_hero.material = _character_material(Vector2(_hero.hframes, _hero.vframes))
-	_hero_foot = _foot_offset(HERO_TEX, _hero.vframes)
+	_hero_foot = (HERO_FOOT - 0.5) * HERO_TEX.get_height()
 	_hero.offset.y = _hero_foot
 	_stage.add_child(_hero)
 	if enemy.has("aura"):
@@ -179,39 +180,31 @@ func _build() -> void:
 		_aura.gravity = Vector2(0, -40)
 		_aura.initial_velocity_min = 10.0
 		_aura.initial_velocity_max = 30.0
-		_aura.scale_amount_min = 3.0
-		_aura.scale_amount_max = 6.0
-		_aura.color = Color(str(enemy["aura"]), 0.55)
-		var additive := CanvasItemMaterial.new()
-		additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		_aura.material = additive
+		_aura.scale_amount_min = 0.15
+		_aura.scale_amount_max = 0.35
+		_aura.texture = Prop.disc()
+		_aura.color = Color(str(enemy["aura"]), 0.7)
+		_aura.material = _additive()
 		_stage.add_child(_aura)
-	_vfx = Sprite2D.new()
-	_vfx.texture = VFX_TEX
-	_vfx.hframes = 16
-	_vfx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_vfx.visible = false
-	_vfx.z_index = 5
-	_stage.add_child(_vfx)
 	_sparks = CPUParticles2D.new()
 	_sparks.emitting = false
 	_sparks.one_shot = true
 	_sparks.explosiveness = 0.95
-	_sparks.amount = 22
+	_sparks.amount = 28
 	_sparks.lifetime = 0.5
 	_sparks.spread = 180.0
 	_sparks.gravity = Vector2(0, 380)
 	_sparks.initial_velocity_min = 140.0
 	_sparks.initial_velocity_max = 320.0
-	_sparks.scale_amount_min = 3.0
-	_sparks.scale_amount_max = 6.0
+	_sparks.scale_amount_min = 0.12
+	_sparks.scale_amount_max = 0.3
+	_sparks.texture = Prop.disc()
+	_sparks.material = _additive()
 	_sparks.z_index = 6
 	_stage.add_child(_sparks)
 	_beam = Node2D.new()
 	_beam.z_index = 4
-	var light := CanvasItemMaterial.new()
-	light.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_beam.material = light
+	_beam.material = _additive()
 	_beam.draw.connect(_draw_beam)
 	_stage.add_child(_beam)
 	var weapon := Content.item(Game.equipped("weapon"))
@@ -226,47 +219,33 @@ func _build() -> void:
 	root.resized.connect(_layout)
 
 
-func _shadow(radius: float) -> Polygon2D:
-	var shadow := Polygon2D.new()
-	var points := PackedVector2Array()
-	for i in 20:
-		points.append(Vector2(cos(TAU * i / 20.0) * radius, sin(TAU * i / 20.0) * radius * 0.24))
-	shadow.polygon = points
-	shadow.color = Color(0.02, 0.03, 0.08, 0.4)
+func _shadow() -> Sprite2D:
+	var shadow := Sprite2D.new()
+	shadow.texture = Prop.disc()
+	shadow.modulate = Color(0.01, 0.01, 0.04, 0.9)
 	_stage.add_child(shadow)
 	return shadow
 
 
-func _character_material(frame_grid: Vector2) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = CHARACTER_SHADER
-	material.set_shader_parameter("frame_grid", frame_grid)
+static func _additive() -> CanvasItemMaterial:
+	var material := CanvasItemMaterial.new()
+	material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	return material
-
-
-## Décalage vertical pour poser le bas du dessin (pieds) sur l'origine du sprite
-## plutôt que de centrer la texture : sans ça les personnages semblent flotter.
-func _foot_offset(texture: Texture2D, vframes: int) -> float:
-	var frame_height := float(texture.get_height()) / maxf(float(vframes), 1.0)
-	var image := texture.get_image()
-	if image == null or image.is_empty():
-		return -frame_height * 0.5
-	return frame_height * 0.5 - float(image.get_used_rect().end.y)
 
 
 func _build_panels() -> void:
 	_foe_panel = PanelContainer.new()
-	_foe_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER_SOFT, 12, 2, 0.9))
+	_foe_panel.add_theme_stylebox_override("panel", UI.panel_style(0.82))
 	root.add_child(_foe_panel)
 	var foe_box := VBoxContainer.new()
 	_foe_panel.add_child(foe_box)
 	var foe_top := HBoxContainer.new()
 	foe_top.add_theme_constant_override("separation", 14)
 	foe_box.add_child(foe_top)
-	_foe_name = UI.label("", 21, UI.TEXT)
+	_foe_name = UI.title("", 20)
 	_foe_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foe_top.add_child(_foe_name)
-	_foe_status = UI.label("", 17, UI.AP)
+	_foe_status = UI.title("", 15, UI.ACCENT)
 	foe_top.add_child(_foe_status)
 	var bars := Control.new()
 	bars.custom_minimum_size = Vector2(0, 14)
@@ -280,26 +259,26 @@ func _build_panels() -> void:
 	_foe_bar.add_theme_stylebox_override("background", transparent)
 	bars.add_child(_foe_bar)
 	_hero_panel = PanelContainer.new()
-	_hero_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 14, 2, 0.94))
+	_hero_panel.add_theme_stylebox_override("panel", UI.panel_style(0.82))
 	root.add_child(_hero_panel)
 	var hero_box := VBoxContainer.new()
 	hero_box.add_theme_constant_override("separation", 6)
 	_hero_panel.add_child(hero_box)
 	var hero_top := HBoxContainer.new()
 	hero_box.add_child(hero_top)
-	_hero_name = UI.label("", 21, UI.TEXT)
+	_hero_name = UI.title("", 20)
 	_hero_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero_top.add_child(_hero_name)
-	_hero_status = UI.label("", 17, UI.GOOD)
+	_hero_status = UI.title("", 15, UI.ACCENT)
 	hero_top.add_child(_hero_status)
-	_hero_hp = UI.label("", 18, UI.TEXT_DIM)
+	_hero_hp = UI.title("", 17)
 	hero_top.add_child(_hero_hp)
-	_hero_bar = UI.bar(UI.HP_GREEN, 16)
+	_hero_bar = UI.bar(UI.HP_GREEN, 14)
 	hero_box.add_child(_hero_bar)
 	var ap_row := HBoxContainer.new()
 	ap_row.add_theme_constant_override("separation", 6)
 	hero_box.add_child(ap_row)
-	ap_row.add_child(UI.label("Charge", 17, UI.AP))
+	ap_row.add_child(UI.title("Charge", 15, UI.AP))
 	_ap_box = HBoxContainer.new()
 	_ap_box.add_theme_constant_override("separation", 4)
 	ap_row.add_child(_ap_box)
@@ -308,7 +287,7 @@ func _build_panels() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_message)
 	_menu_panel = PanelContainer.new()
-	_menu_panel.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.BORDER, 12, 2, 0.94))
+	_menu_panel.add_theme_stylebox_override("panel", UI.panel_style(0.86, 24))
 	_menu_panel.hide()
 	root.add_child(_menu_panel)
 	_menu_scroll = ScrollContainer.new()
@@ -321,7 +300,7 @@ func _build_panels() -> void:
 	_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_menu_scroll.add_child(_menu)
 	_hint = PanelContainer.new()
-	_hint.add_theme_stylebox_override("panel", UI.panel_style(UI.NIGHT, UI.ACCENT, 12, 2, 0.95))
+	_hint.add_theme_stylebox_override("panel", UI.panel_style(0.95, 24, UI.ACCENT))
 	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hint_label = UI.label("", 20, UI.TEXT)
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -346,12 +325,16 @@ func _layout() -> void:
 	# Un redimensionnement pendant un écrasement laisserait une échelle de base périmée.
 	_kill_squash(_hero)
 	_kill_squash(_foe)
-	_foe.scale = Vector2.ONE * float(model.enemy.get("scale", 3.0)) * _unit
-	_foe_home = Vector2(size.x * (0.3 if _portrait else 0.29), size.y * (0.47 if _portrait else 0.59))
-	# Écran trapu (tablette debout, téléphone couché) : la scène descend, l'ennemi tient sous les plaques.
+	# Écran trapu (tablette debout, téléphone couché) : la scène descend et un grand gardien
+	# rétrécit, pour tenir entre les plaques et le menu.
 	var foe_bottom := top + _foe_panel.get_combined_minimum_size().y + 8.0
 	var plates := foe_bottom + (_hero_panel.get_combined_minimum_size().y + 8.0 if _portrait else 0.0)
-	_foe_home.y = maxf(_foe_home.y, plates + (_foe.texture.get_height() * 0.5 - _foe_foot) * _foe.scale.y)
+	var foe_height := (_foe.texture.get_height() * 0.5 - _foe_foot) * FOE_SCALE
+	if not _portrait:
+		_unit = minf(_unit, (size.y - bottom - 150.0 - plates) / foe_height)
+	_foe.scale = Vector2.ONE * FOE_SCALE * _unit
+	_foe_home = Vector2(size.x * (0.3 if _portrait else 0.29), size.y * (0.56 if _portrait else 0.59))
+	_foe_home.y = maxf(_foe_home.y, plates + foe_height * _unit)
 	# Le décor est calé sur les pieds de l'ennemi : personne ne flotte, quel que soit l'écran.
 	var bg_scale := maxf(size.x / BG_SIZE.x, _foe_home.y / BG_FOE_LINE) * 1.04
 	if not _portrait:
@@ -359,18 +342,17 @@ func _layout() -> void:
 	_bg.size = BG_SIZE * bg_scale
 	_bg.position = Vector2(size.x * 0.5 - _bg.size.x * 0.5, _foe_home.y - BG_FOE_LINE * bg_scale)
 	_hero_home = Vector2(size.x * (0.74 if _portrait else 0.7), _foe_home.y + 20.0 * bg_scale)
-	_hero.scale = Vector2.ONE * 3.0 * _unit
+	_hero.scale = Vector2.ONE * HERO_SCALE * _unit
 	_foe_scale0 = _foe.scale
 	_hero_scale0 = _hero.scale
 	_foe.position = _foe_home
 	_hero.position = _hero_home
 	_foe_shadow.position = _foe_home
 	_hero_shadow.position = _hero_home
-	_foe_shadow.scale = Vector2.ONE * (_foe.texture.get_height() * _foe.scale.y / 240.0)
-	_hero_shadow.scale = Vector2.ONE * _unit
+	_foe_shadow.scale = Vector2(0.9, 0.24) * _foe.texture.get_height() * _foe.scale.y / 64.0
+	_hero_shadow.scale = Vector2(0.62, 0.17) * HERO_TEX.get_height() * _hero.scale.y / 64.0
 	_foe_shadow_scale0 = _foe_shadow.scale
 	_hero_shadow_scale0 = _hero_shadow.scale
-	_vfx.scale = Vector2.ONE * 3.2 * _unit
 	if _aura != null:
 		_aura.position = _foe_center()
 	if _portrait:
@@ -402,8 +384,8 @@ func _fit_menu() -> void:
 func _refresh_panels(animate: bool = true) -> void:
 	var foe: Dictionary = model.foe
 	var hero: Dictionary = model.hero
-	var type: String = {"machine": " · Machine", "remanent": " · Rémanent"}.get(foe["type"], "")
-	_foe_name.text = "%s  Nv %d%s" % [foe["name"], foe["level"], type]
+	var type: String = {"machine": " · Machine", "ombre": " · Ombre"}.get(foe["type"], "")
+	_foe_name.text = "%s · Nv %d%s" % [foe["name"], foe["level"], type]
 	_foe_bar.max_value = foe["max_hp"]
 	_foe_ghost.max_value = foe["max_hp"]
 	var statuses: Array = []
@@ -439,10 +421,10 @@ func _refresh_panels(animate: bool = true) -> void:
 		_ap_box.remove_child(child)
 		child.queue_free()
 	for i in int(hero["max_ap"]):
-		var pip := Label.new()
-		pip.text = "◆" if i < int(hero["ap"]) else "◇"
-		pip.add_theme_font_size_override("font_size", 20)
-		pip.add_theme_color_override("font_color", UI.AP if i < int(hero["ap"]) else UI.BORDER_SOFT)
+		var pip := UI.bar(UI.AP, 8)
+		pip.custom_minimum_size.x = 26
+		pip.value = 100.0 if i < int(hero["ap"]) else 0.0
+		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_ap_box.add_child(pip)
 
 
@@ -500,7 +482,7 @@ func _hero_phase() -> String:
 			_hero_pose = "hurt"
 			_squash(_hero, _hero_scale0, 0.12)
 			Audio.play_sfx("guard")
-			_popup(_hero_home + Vector2(0, -170), "Garde  +%d Charge" % guard["ap_gain"], UI.XP, 24)
+			_popup(_hero_home + Vector2(0, -170), "Garde  +%d Charge" % guard["ap_gain"], UI.AP, 24)
 			_refresh_panels()
 			await _wait(0.5)
 		"flee":
@@ -602,8 +584,8 @@ func _impact_on_hero(hit: Dictionary, charged: bool) -> void:
 		Audio.play_sfx("parry")
 		Controls.vibrate("medium")
 		_hero_pose = "strike"
-		_spark(at, UI.ACCENT)
-		_popup(at + Vector2(0, -90), "PARADE !", UI.ACCENT, 34)
+		_spark(at, UI.AP)
+		_popup(at + Vector2(0, -90), "PARADE !", UI.AP, 34)
 		Screen.hit_stop(0.09)
 	elif block == "good":
 		Audio.play_sfx("guard")
@@ -657,7 +639,7 @@ func _hero_strike(kind: String, skill_id: String) -> Dictionary:
 		_hero_pose = "strike"
 		var width := 34.0 if vfx == "burst" else (13.0 if timing == "perfect" else 8.0)
 		Audio.play_sfx("laser_big" if vfx == "burst" else ("emp" if vfx == "emp" else "laser"), randf_range(0.95, 1.08))
-		_fire(_muzzle(), _foe_center(), UI.GOLD_LIGHT if vfx == "burst" else _weapon_color, width)
+		_fire(_muzzle(), _foe_center(), UI.ACCENT_LIGHT if vfx == "burst" else _weapon_color, width)
 		_hero.position.x = _hero_home.x - 18.0 * _unit
 		if i < shots.size() - 1:
 			_play_vfx(_foe_center(), vfx)
@@ -705,9 +687,9 @@ func _strike_feedback(hit: Dictionary, vfx: String, amount: int) -> void:
 	var text := str(amount)
 	if bool(hit.get("crit", false)):
 		text += " CRITIQUE"
-	_popup(text_at + Vector2(-30, -40), text, UI.GOLD if big else Color.WHITE, 46 if big else 36)
+	_popup(text_at + Vector2(-30, -40), text, UI.ACCENT_LIGHT if big else Color.WHITE, 46 if big else 36)
 	if bool(hit.get("strong", false)):
-		_popup(text_at + Vector2(0, 30), "Point faible", UI.HOT, 24)
+		_popup(text_at + Vector2(0, 30), "Point faible !", UI.ACCENT, 24)
 	if int(hit.get("ap_gain", 0)) > 0:
 		_popup(_hero_home + Vector2(0, -180), "+%d Charge" % hit["ap_gain"], UI.AP, 22)
 	if bool(hit.get("stunned", false)):
@@ -719,7 +701,7 @@ func _strike_feedback(hit: Dictionary, vfx: String, amount: int) -> void:
 ## Position à l'écran de la bouche du canon.
 func _muzzle() -> Vector2:
 	var frame := Vector2(HERO_TEX.get_width() / 8.0, HERO_TEX.get_height())
-	return _hero.position + (MUZZLE - frame * 0.5 + _hero.offset) * _hero.scale
+	return _hero.position + ((MUZZLE - Vector2(0.5, 0.5)) * frame + _hero.offset) * _hero.scale
 
 
 func _fire(from: Vector2, to: Vector2, color: Color, width: float) -> void:
@@ -851,7 +833,7 @@ func _victory() -> void:
 
 func _results(rewards: Dictionary, growth: Dictionary) -> void:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.ACCENT, 16, 2, 0.96))
+	panel.add_theme_stylebox_override("panel", UI.panel_style(0.96, 28))
 	var width := minf(560.0, root.get_viewport_rect().size.x - 32.0)
 	panel.custom_minimum_size.x = width
 	# À la place de l'ennemi vaincu (sous la scène en portrait) : le héros reste visible.
@@ -863,12 +845,12 @@ func _results(rewards: Dictionary, growth: Dictionary) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
-	var title := UI.outlined(UI.title("CIBLE NEUTRALISÉE" if model.foe["type"] == "machine" else "ÉCHO APAISÉ", 32, UI.ACCENT), 8)
+	var title := UI.title("Victoire !", 34, UI.ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var xp_label := UI.label("XP +0", 24, UI.XP)
+	var xp_label := UI.title("XP +0", 22, UI.XP)
 	box.add_child(xp_label)
-	var gold_label := UI.label("Crédits +0", 24, UI.GOLD_LIGHT)
+	var gold_label := UI.title("Crédits +0", 22, UI.ACCENT_LIGHT)
 	box.add_child(gold_label)
 	for drop in rewards["drops"]:
 		box.add_child(UI.label("Butin : %s" % Content.item(drop).get("name", drop), 22, UI.GOOD))
@@ -889,7 +871,7 @@ func _results(rewards: Dictionary, growth: Dictionary) -> void:
 		Screen.flash(Color(0.6, 0.95, 1.0, 0.5), 0.4)
 		var before: Dictionary = growth["before"]
 		var after: Dictionary = growth["after"]
-		var level := UI.outlined(UI.title("NIVEAU %d" % after["level"], 32, UI.HOT), 8)
+		var level := UI.title("Niveau %d !" % after["level"], 30, UI.ACCENT)
 		level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(level)
 		box.add_child(UI.label("PV %d → %d   ATQ %d → %d   DÉF %d → %d" % [before["max_hp"], after["max_hp"], before["atk"], after["atk"], before["def"], after["def"]], 20, UI.TEXT))
@@ -917,11 +899,11 @@ func _choose_action() -> Dictionary:
 func _show_main_menu() -> void:
 	_clear_menu(5)
 	var entries := [
-		["Attaque", "attack", {"type": "attack"}, "Tir en rythme"],
-		["Techniques", "star", {"type": "menu_skills"}, "Coûte des ◆"],
-		["Objets", "bag", {"type": "menu_items"}, "Soins et piles"],
-		["Garde", "shield", {"type": "guard"}, "Dégâts ÷2, +1◆"],
-		["Fuite", "run", {"type": "flee"}, "Sans gloire"],
+		["Attaque", "attack", {"type": "attack"}, "Vise, puis tire"],
+		["Techniques", "star", {"type": "menu_skills"}, "Coups spéciaux"],
+		["Objets", "bag", {"type": "menu_items"}, "Soins, batteries"],
+		["Garde", "shield", {"type": "guard"}, "Bloque, +1 Charge"],
+		["Fuite", "run", {"type": "flee"}, "Quitte le combat"],
 	]
 	for entry in entries:
 		var disabled: bool = entry[1] == "run" and (not bool(options.get("can_flee", true)) or model.foe["boss"])
@@ -934,7 +916,7 @@ func _show_skills() -> void:
 	_clear_menu(3)
 	for id in model.hero.get("skills", []):
 		var skill: Dictionary = model.skills.get(id, {})
-		_add_command(str(skill.get("name", id)), "star", {"type": "skill", "id": id}, str(skill.get("desc", "")), not model.can_use_skill(id), "%d ◆" % int(skill.get("ap", 0)))
+		_add_command(str(skill.get("name", id)), "star", {"type": "skill", "id": id}, str(skill.get("desc", "")), not model.can_use_skill(id), "Charge %d" % int(skill.get("ap", 0)))
 	_add_command("Retour", "", {"type": "back"}, "", false)
 	_fit_menu()
 	_focus_first()
@@ -1060,8 +1042,9 @@ func _draw_ring() -> void:
 	if _ring_alpha <= 0.0:
 		return
 	var close := clampf((110.0 - _ring_radius) / 80.0, 0.0, 1.0)
-	var color := UI.HOT.lerp(Color.WHITE, close)
-	_ring.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 40, Color(UI.ACCENT, 0.7 * _ring_alpha), 3.0, true)
+	var color := Color.WHITE.lerp(UI.ACCENT, close)
+	_ring.draw_circle(Vector2.ZERO, 30.0, Color(UI.NIGHT, 0.45 * _ring_alpha), true, -1.0, true)
+	_ring.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 48, Color(UI.ACCENT, _ring_alpha), 3.0, true)
 	# Quatre arcs et quatre mires : un viseur qui tourne en se refermant.
 	for i in 4:
 		var angle := TAU * i / 4.0 + (1.0 - close) * 0.9
@@ -1133,7 +1116,7 @@ func _kill_squash(sprite: Sprite2D) -> void:
 
 ## Garde l'ombre collée au sol : suit le sprite en x, reste à la hauteur d'accueil,
 ## et rétrécit quand le personnage est en l'air.
-func _update_shadow(shadow: Polygon2D, sprite: Sprite2D, home: Vector2, base_scale: Vector2) -> void:
+func _update_shadow(shadow: Sprite2D, sprite: Sprite2D, home: Vector2, base_scale: Vector2) -> void:
 	var lift := maxf(home.y - sprite.position.y, 0.0)
 	shadow.position = Vector2(sprite.position.x, home.y)
 	shadow.scale = base_scale * (1.0 - 0.45 * clampf(lift / 160.0, 0.0, 1.0))
@@ -1153,23 +1136,34 @@ func _spark(at: Vector2, color: Color) -> void:
 	_sparks.emitting = true
 
 
+## Éclat lumineux qui s'ouvre et s'éteint.
 func _play_vfx(at: Vector2, name: String) -> void:
-	var frames: Array = VFX.get(name, VFX["impact"])
-	_vfx.position = at
-	_vfx.visible = true
-	_vfx.modulate = _weapon_color.lightened(0.35) if name == "impact" else Color.WHITE
-	var tween := create_tween()
-	for frame in frames:
-		tween.tween_callback(func() -> void: _vfx.frame = int(frame))
-		tween.tween_interval(0.06)
-	tween.tween_callback(func() -> void: _vfx.visible = false)
+	var effect: Array = VFX.get(name, VFX["impact"])
+	var color := _weapon_color if effect[0] == "" else Color(str(effect[0]))
+	for frame: int in effect.slice(1):
+		var sprite := Sprite2D.new()
+		sprite.texture = VFX_TEX
+		sprite.hframes = VFX_COUNT
+		sprite.frame = frame
+		sprite.position = at
+		sprite.modulate = color.lightened(0.25)
+		sprite.material = _additive()
+		sprite.z_index = 5
+		sprite.rotation = randf_range(-0.5, 0.5) if frame == 0 else 0.0
+		var size := 290.0 * _unit / VFX_TEX.get_height() * randf_range(0.85, 1.15)
+		sprite.scale = Vector2.ONE * size * 0.45
+		_stage.add_child(sprite)
+		var tween := sprite.create_tween().set_parallel()
+		tween.tween_property(sprite, "scale", Vector2.ONE * size, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(sprite, "modulate:a", 0.0, 0.26).set_delay(0.1)
+		tween.chain().tween_callback(sprite.queue_free)
 
 
 ## Nombre/texte qui jaillit, rebondit et s'efface.
 func _popup(at: Vector2, text: String, color: Color, size: int) -> void:
 	if text.is_empty():
 		return
-	var label := UI.outlined(UI.label(text, size, color), maxi(size / 5, 4))
+	var label := UI.outlined(UI.title(text, size, color), maxi(size / 4, 5))
 	label.theme = root.theme  # la scène n'est pas un Control : le thème ne descend pas jusqu'ici
 	label.z_index = 20
 	_stage.add_child(label)

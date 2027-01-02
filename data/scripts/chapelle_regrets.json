@@ -1,7 +1,0 @@
-{
-  "commands": [
-    {"cmd": "say", "who": "Pare-feu", "text": "« Accès à la mémoire. Pour vous authentifier, nommez ce que vous regrettez. »"},
-    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Une notification.", "then": [{"cmd": "say", "who": "Pare-feu", "text": "« Réponse exacte. Accès refusé. »"}]}, {"text": "Rien.", "then": [{"cmd": "say", "who": "Pare-feu", "text": "« Réponse fausse. Accès refusé. »"}]}]},
-    {"cmd": "battle", "enemy": "parefeu"}
-  ]
-}

@@ -13,9 +13,10 @@ const ITEM_KINDS := ["consumable", "weapon", "armor", "charm", "key"]
 const MOVE_EFFECTS := ["guard", "harden", "poison", "stun", "drain", "heal"]
 const SKILL_EFFECTS := ["stun", "poison"]
 ## Nature d'un ennemi : certaines techniques sont plus fortes contre l'une d'elles.
-const ENEMY_TYPES := ["machine", "remanent"]
-const BATTLE_BG := "res://assets/battle_bg_%s.png"
-const PORTRAIT := "res://assets/portraits/%s.png"
+const ENEMY_TYPES := ["machine", "ombre"]
+const BATTLE_BG := "res://assets/battle/%s.webp"
+const PORTRAIT := "res://assets/portraits/%s.webp"
+const PICTURE := "res://assets/pictures/%s.webp"
 
 
 static func validate(content: Object) -> Array:
@@ -50,6 +51,11 @@ static func _check_config(content: Object, errors: Array) -> void:
 	for id in start.get("items", {}):
 		if not content.items.has(id):
 			errors.append("game.json : start.items référence l'objet inconnu « %s »" % id)
+	var guide: Dictionary = cfg.get("guide", {})
+	if not guide.is_empty():
+		_check_color(guide.get("color", ""), "game.json : guide", errors)
+		for e in Conditions.lint(guide.get("if")):
+			errors.append("game.json : guide : %s" % e)
 	for state in cfg.get("dawn", []):
 		for key in ["tint", "sun"]:
 			if state.has(key):
@@ -101,7 +107,7 @@ static func _check_items(content: Object, errors: Array) -> void:
 			errors.append("%s : nom manquant" % where)
 		if not ITEM_KINDS.has(str(item.get("kind", ""))):
 			errors.append("%s : kind doit être parmi %s" % [where, ITEM_KINDS])
-		if not Icons.NAMES.has(str(item.get("icon", ""))):
+		if Icons.texture(str(item.get("icon", ""))) == null:
 			errors.append("%s : icône inconnue « %s »" % [where, item.get("icon")])
 		if float(item.get("price", 0)) < 0:
 			errors.append("%s : prix négatif" % where)
@@ -207,11 +213,13 @@ static func _check_map(content: Object, map_id: String, data: Dictionary, errors
 				errors.append("%s : zone « %s » : %s" % [where, zone.get("id"), e])
 	if data.has("music"):
 		_check_audio("music", str(data["music"]), where, errors)
-	var theme := str(data.get("tileset", ""))
-	for path in [MapView.TILESET_PATH % theme, MapView.TILESET_PATH % (theme + "_trees"), BATTLE_BG % theme]:
+	var images: Array = MapView.images(map_id, width, rows.size()).values() + [MapView.OBSTACLES % map_id]
+	if data.get("zones", []).any(func(zone: Dictionary) -> bool: return zone.has("encounters")):
+		images.append(BATTLE_BG % map_id)
+	for path in images:
 		if not ResourceLoader.exists(path):
-			errors.append("%s : tileset « %s » : image introuvable (%s)" % [where, theme, path])
-	for color in data.get("lights", []) + [data.get("motes", "#ffffff"), data.get("tint", "#ffffff")]:
+			errors.append("%s : image introuvable (%s)" % [where, path])
+	for color in [data.get("motes", "#ffffff"), data.get("tint", "#ffffff")]:
 		_check_color(color, where, errors)
 	var ids := {}
 	var entities: Array = data.get("entities", [])
@@ -305,6 +313,9 @@ static func _check_commands(content: Object, list: Variant, where: String, error
 					_check_audio("music", str(cmd["music"]), label, errors)
 			"travel":
 				_check_arrival(content, cmd, label, errors)
+			"picture":
+				if cmd.get("id") != null and not ResourceLoader.exists(PICTURE % cmd["id"]):
+					errors.append("%s : image introuvable (%s)" % [label, PICTURE % cmd["id"]])
 			"say":
 				# Un nom libre commence par une majuscule ; en minuscules, c'est un id de speakers.
 				var who := str(cmd.get("who", ""))

@@ -1,0 +1,29 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "cle_nef", "then": [{"cmd": "say", "text": "Le socle est vide. Tu as déjà pris la clé."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "!choeur_vaincu", "then": [{"cmd": "say", "text": "La clé est protégée. Il faut d'abord battre le Chœur."}, {"cmd": "end"}]},
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "sfx", "id": "shard"},
+    {"cmd": "flash", "color": "#ffe6a8", "time": 0.5},
+    {"cmd": "give_item", "item": "cle", "quiet": true},
+    {"cmd": "set_flag", "flag": "cle_nef"},
+    {"cmd": "banner", "title": "Clé de la Nef", "subtitle": "3 clés sur 3", "time": 2.6},
+    {"cmd": "sfx", "id": "hologram"},
+    {"cmd": "set_flag", "flag": "holo"},
+    {"cmd": "music", "id": "souvenir", "fade": 1.0},
+    {"cmd": "wait", "time": 0.4},
+    {"cmd": "say", "who": "ines", "text": "La troisième clé. Il ne reste plus que la Tour."},
+    {"cmd": "say", "who": "ines", "expr": "worried", "text": "Écoute-moi bien, Kael. Le soleil et moi, nous sommes attachés l'un à l'autre."},
+    {"cmd": "say", "who": "ines", "text": "Si tu le libères, je pars avec lui. Si tu me libères, il se rendort."},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Non. Il y a forcément une autre solution."},
+    {"cmd": "say", "who": "ines", "expr": "worried", "text": "J'ai cherché. Toute seule, je n'ai rien trouvé. Pardon de te demander ça."},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Viens quand même. J'aimerais tellement te revoir."},
+    {"cmd": "sfx", "id": "glitch"},
+    {"cmd": "set_flag", "flag": "holo", "value": false},
+    {"cmd": "music", "id": "nef", "fade": 1.0},
+    {"cmd": "wait", "time": 0.3},
+    {"cmd": "say", "who": "kael", "text": "Il faut que j'en parle aux autres. Ils m'attendent chez Mira."},
+    {"cmd": "letterbox", "on": false},
+    {"cmd": "save"}
+  ]
+}

@@ -1,8 +1,7 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "coeur_pris", "then": [{"cmd": "say", "who": "Vigile", "text": "Rien à signaler. Les caméras montrent des chatons. C'est… inhabituel, mais ce n'est pas mon service."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Vigile", "text": "Siège de HELIA. Sur rendez-vous. Prochain créneau : dans neuf ans, entre 8 h et 18 h."},
-    {"cmd": "say", "who": "kael", "text": "Vous, vous voyez le soleil, là-haut ?"},
-    {"cmd": "say", "who": "Vigile", "text": "J'ai la formule Agent. Je le vois en photo."}
+    {"cmd": "if", "cond": "cle_nef", "then": [{"cmd": "say", "who": "Vigile", "text": "Tu as les trois clés ? Alors je n'ai rien vu. J'ai une petite fille, moi aussi."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Vigile", "text": "La Tour Phare est fermée au public. Il faut trois clés pour entrer."},
+    {"cmd": "say", "who": "Vigile", "text": "Et personne n'a jamais réuni les trois clés."}
   ]
 }

@@ -29,17 +29,20 @@ func test_rejects_invalid_data() -> void:
 	eq(SaveStore.read_data(PATH), {}, "un fichier corrompu donne {}")
 
 
-## L'île des formats 1 et 2 n'existe plus : la partie est mise de côté, jamais effacée.
-func test_old_island_save_is_archived() -> void:
-	var v2 := JSON.stringify({"format_version": 2, "level": 4, "map": "island", "cell": [12, 9]})
-	var file := FileAccess.open(PATH, FileAccess.WRITE)
-	file.store_string(v2)
-	file.close()
-	eq(SaveStore.read_data(PATH), {}, "elle n'est pas chargée")
-	ok(not FileAccess.file_exists(PATH), "elle libère l'emplacement")
-	var archive := SaveStore.archive_path(PATH)
-	eq(FileAccess.get_file_as_string(archive), v2, "elle est conservée telle quelle")
-	SaveStore.delete(archive)
+## L'histoire des anciens formats n'existe plus : chaque partie est mise de côté, jamais effacée.
+func test_old_saves_are_archived() -> void:
+	ok(not SaveStore.has_archive(PATH), "rien de côté au départ")
+	for version: int in range(1, SaveStore.FORMAT_VERSION):
+		var old := JSON.stringify({"format_version": version, "level": 4, "map": "island", "cell": [12, 9]})
+		var file := FileAccess.open(PATH, FileAccess.WRITE)
+		file.store_string(old)
+		file.close()
+		eq(SaveStore.read_data(PATH), {}, "elle n'est pas chargée")
+		ok(not FileAccess.file_exists(PATH), "elle libère l'emplacement")
+		eq(FileAccess.get_file_as_string(SaveStore.archive_path(PATH, version)), old, "elle est conservée telle quelle")
+	ok(SaveStore.has_archive(PATH), "l'écran titre peut le dire")
+	for version: int in range(1, SaveStore.FORMAT_VERSION):
+		SaveStore.delete(SaveStore.archive_path(PATH, version))
 
 
 func test_future_save_is_left_alone() -> void:

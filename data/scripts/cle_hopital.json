@@ -1,0 +1,29 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "cle_hopital", "then": [{"cmd": "say", "text": "Le socle est vide. Tu as déjà pris la clé."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "!anesthesiste_vaincu", "then": [{"cmd": "say", "text": "La clé est protégée. Il faut d'abord battre l'Anesthésiste."}, {"cmd": "end"}]},
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "sfx", "id": "shard"},
+    {"cmd": "flash", "color": "#ffe6a8", "time": 0.5},
+    {"cmd": "give_item", "item": "cle", "quiet": true},
+    {"cmd": "set_flag", "flag": "cle_hopital"},
+    {"cmd": "banner", "title": "Clé de l'hôpital", "subtitle": "2 clés sur 3", "time": 2.6},
+    {"cmd": "sfx", "id": "hologram"},
+    {"cmd": "set_flag", "flag": "holo"},
+    {"cmd": "music", "id": "souvenir", "fade": 1.0},
+    {"cmd": "wait", "time": 0.4},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Deuxième clé ! Tu vas plus vite que moi."},
+    {"cmd": "say", "who": "ines", "text": "J'ai essayé de libérer le soleil. Ève m'a surprise."},
+    {"cmd": "say", "who": "ines", "expr": "worried", "text": "Maintenant, je suis reliée à lui. Il a peur, tu sais. Alors je lui parle, pour le calmer. Nuit et jour."},
+    {"cmd": "say", "who": "ines", "text": "C'est comme quand tu étais petit et que tu avais peur du noir. Tu te souviens ?"},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Tu laissais la porte ouverte, avec la lumière du couloir."},
+    {"cmd": "sfx", "id": "glitch"},
+    {"cmd": "set_flag", "flag": "holo", "value": false},
+    {"cmd": "music", "id": "hopital", "fade": 1.0},
+    {"cmd": "wait", "time": 0.3},
+    {"cmd": "say", "who": "kael", "text": "Plus qu'une clé. Mira saura où chercher."},
+    {"cmd": "say", "text": "Une sortie de secours vient de s'ouvrir, à droite."},
+    {"cmd": "letterbox", "on": false},
+    {"cmd": "save"}
+  ]
+}

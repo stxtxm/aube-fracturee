@@ -1,8 +1,0 @@
-{
-  "commands": [
-    {"cmd": "say", "text": "Un masque descend des voûtes, très lentement, comme une araignée bien élevée."},
-    {"cmd": "say", "who": "Choriste", "text": "« Un invité. Reprenons à la mesure des regrets. Vous connaissez ? »"},
-    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Par cœur."},
-    {"cmd": "battle", "enemy": "choriste", "on_win": [{"cmd": "say", "text": "Le masque se fend. Derrière, une seconde, le visage d'une dame. Elle cherche ses lunettes."}]}
-  ]
-}

@@ -1,0 +1,32 @@
+{
+  "commands": [
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "flash", "color": "#ffe6a8", "time": 0.5},
+    {"cmd": "say", "text": "Dans la boîte, il y a une petite lumière. Elle flotte toute seule."},
+    {"cmd": "say", "who": "kael", "text": "On dirait… un morceau de soleil."},
+    {"cmd": "sfx", "id": "hologram"},
+    {"cmd": "set_flag", "flag": "holo"},
+    {"cmd": "wait", "time": 0.5},
+    {"cmd": "emote", "actor": "player", "icon": "exclaim"},
+    {"cmd": "say", "who": "ines", "text": "Kael ? C'est moi, Inès. Ceci est un message enregistré, alors écoute bien."},
+    {"cmd": "say", "who": "ines", "text": "Le soleil n'est pas mort. HELIA l'a volé. Il est enfermé tout en haut de la Tour Phare."},
+    {"cmd": "say", "who": "ines", "text": "Pour ouvrir la tour, il faut trois clés. La petite lumière sait où elles sont."},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Je l'ai appelée Lueur. Suis-la, elle te montrera toujours le chemin."},
+    {"cmd": "say", "who": "ines", "text": "Va voir Mira, dans le quartier des Néons. Elle t'aidera."},
+    {"cmd": "say", "who": "ines", "expr": "worried", "text": "Ils arrivent. S'ils m'attrapent, je serai là-haut, avec le soleil. Viens me chercher, petit frère."},
+    {"cmd": "sfx", "id": "glitch"},
+    {"cmd": "set_flag", "flag": "holo", "value": false},
+    {"cmd": "wait", "time": 0.5},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Inès ? Inès !"},
+    {"cmd": "say", "who": "kael", "text": "Ce message a un an. Le colis s'était perdu… Tiens bon, Inès. J'arrive."},
+    {"cmd": "set_flag", "flag": "colis_ouvert"},
+    {"cmd": "sfx", "id": "charge"},
+    {"cmd": "shake", "power": 2, "time": 0.4},
+    {"cmd": "say", "who": "Drone HELIA", "text": "« LUMIÈRE VOLÉE DÉTECTÉE. RENDEZ-LA IMMÉDIATEMENT. »"},
+    {"cmd": "say", "who": "Une voix, au loin", "text": "Hé, petit ! Par ici, vite !"},
+    {"cmd": "letterbox", "on": false},
+    {"cmd": "notify", "text": "Suis Lueur : elle mène toujours à l'objectif.", "icon": "map"},
+    {"cmd": "save"}
+  ]
+}

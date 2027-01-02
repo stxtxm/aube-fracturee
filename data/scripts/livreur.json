@@ -1,7 +1,7 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Livreur", "text": "VITE a fermé. Je livre encore, remarque. Du pain, à des gens que je connais. J'arrive en retard, et ils m'offrent un café."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Livreur", "text": "Morvan ? L'appli dit que t'es décédé. Elle m'a déjà refilé tes courses."},
-    {"cmd": "say", "who": "Livreur", "text": "Quatre virgule neuf étoiles, et tu meurs un vendredi. T'as jamais eu le sens du timing."}
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Livreur", "text": "Livrer sous le soleil, ça change tout. Je transpire, mais ça change tout."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "cle_metro", "then": [{"cmd": "say", "who": "Livreur", "text": "Il paraît que tu te bats contre HELIA ? Toute la tournée parle de toi."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Livreur", "text": "Salut, Kael ! Ta tournée est finie ? Moi, j'en ai encore pour quatre heures."}
   ]
 }

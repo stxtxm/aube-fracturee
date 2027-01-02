@@ -1,7 +1,10 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "!zenith_vaincu", "then": [{"cmd": "call", "script": "zenith"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "text": "Là où brillait le faux soleil, il reste une fissure. Dedans, un autre matin, avec les mêmes gens.", "if": "!fin_rallumer"}, {"cmd": "say", "text": "La grande lampe respire doucement. Derrière, très loin, il y a un autre matin, avec les mêmes gens.", "if": "fin_rallumer"}, {"cmd": "choice", "options": [{"text": "Regarder l'autre matin (refaire le choix)", "then": [{"cmd": "set_flag", "flag": "fin", "value": false}, {"cmd": "set_flag", "flag": "fin_eteindre", "value": false}, {"cmd": "set_flag", "flag": "fin_rallumer", "value": false}, {"cmd": "set_flag", "flag": "fin_souvenir", "value": false}, {"cmd": "tint", "dawn": true, "time": 1.0}, {"cmd": "call", "script": "choix_final"}]}, {"text": "Redescendre", "then": []}]}, {"cmd": "end"}]},
-    {"cmd": "call", "script": "choix_final"}
+    {"cmd": "if", "cond": "!zenith_vaincu", "then": [{"cmd": "say", "text": "La lumière est chaude. ZÉNITH monte la garde devant elle."}, {"cmd": "end"}]},
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "music", "id": "souvenir", "fade": 1.5},
+    {"cmd": "if", "cond": "!fin", "then": [{"cmd": "say", "who": "ines", "expr": "happy", "text": "Kael… Tu as grandi."}, {"cmd": "say", "who": "kael", "expr": "worried", "text": "Ça fait un an, Inès."}, {"cmd": "say", "who": "ines", "expr": "happy", "text": "Pour moi aussi. C'était long."}, {"cmd": "say", "who": "ines", "text": "Le soleil est réveillé. Il a un peu peur. Alors, petit frère ? Qu'est-ce qu'on fait ?"}], "else": [{"cmd": "say", "text": "Tu repenses à cet instant. Et si tu avais choisi autrement ?"}]},
+    {"cmd": "say", "text": "(Si Mme Achour, Tomas et le Bloc 12 te connaissaient, il y aurait une autre solution.)", "if": {"not": ["cassette_rendue", "tomas_rentre", "bloc12_allume"]}},
+    {"cmd": "choice", "who": "kael", "expr": "worried", "text": "Que faire ?", "options": [{"text": "Libérer le soleil. Inès partira avec lui.", "then": [{"cmd": "call", "script": "fin_soleil"}]}, {"text": "Sauver Inès. Le soleil se rendormira.", "then": [{"cmd": "call", "script": "fin_ines"}]}, {"text": "Demander de l'aide à toute la ville.", "then": [{"cmd": "call", "script": "fin_ensemble"}], "if": ["cassette_rendue", "tomas_rentre", "bloc12_allume"]}]}
   ]
 }

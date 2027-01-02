@@ -1,8 +1,0 @@
-{
-  "commands": [
-    {"cmd": "if", "cond": "tomas_rentre", "then": [{"cmd": "say", "text": "La petite fille dessine sur le quai, à la craie. Elle a l'air de quelqu'un qui n'attend plus personne."}, {"cmd": "end"}]},
-    {"cmd": "sfx", "id": "glitch"},
-    {"cmd": "say", "text": "Dans la déchirure, une petite fille en pyjama compte les rames. « Dix. Onze. Douze. » Elle recommence."},
-    {"cmd": "say", "text": "Un homme est assis juste devant, dans le noir. Il a apporté deux goûters."}
-  ]
-}

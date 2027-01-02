@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": {"any": ["cierges_ok", {"flag": "cierges", "gte": 2}]}, "then": [{"cmd": "say", "text": "Le cierge doré brûle."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": {"flag": "cierges", "eq": 1}, "then": [{"cmd": "sfx", "id": "ignite"}, {"cmd": "set_flag", "flag": "cierges", "value": 2}, {"cmd": "say", "text": "Tu allumes le cierge doré. (2 sur 3)"}, {"cmd": "end"}]},
+    {"cmd": "call", "script": "fausse_note"}
+  ]
+}

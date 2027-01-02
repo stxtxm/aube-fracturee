@@ -1,7 +1,7 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Passant", "text": "J'ai rêvé de rien, cette nuit. Rien du tout. C'était splendide."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Passant", "text": "Je loue mes rêves. Vingt minutes de pub par nuit. Hier, j'ai rêvé de yaourt."},
-    {"cmd": "say", "who": "Passant", "text": "J'étais le yaourt."}
+    {"cmd": "if", "cond": "fin_ines", "then": [{"cmd": "say", "who": "Passant", "text": "J'ai résilié mon abonnement. Mon voisin aussi. On partage une lampe."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Passant", "text": "J'ai posé ma journée. Motif : il fait beau."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Passant", "text": "Je travaille pour payer ma lumière. Et j'ai besoin de lumière pour travailler."}
   ]
 }

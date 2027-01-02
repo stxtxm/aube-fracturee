@@ -1,0 +1,31 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "cle_metro", "then": [{"cmd": "say", "text": "Le socle est vide. Tu as déjà pris la clé."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "!controleur_vaincu", "then": [{"cmd": "say", "text": "La clé est protégée. Il faut d'abord battre le Contrôleur."}, {"cmd": "end"}]},
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "sfx", "id": "shard"},
+    {"cmd": "flash", "color": "#ffe6a8", "time": 0.5},
+    {"cmd": "give_item", "item": "cle", "quiet": true},
+    {"cmd": "set_flag", "flag": "cle_metro"},
+    {"cmd": "banner", "title": "Clé du métro", "subtitle": "1 clé sur 3", "time": 2.6},
+    {"cmd": "sfx", "id": "hologram"},
+    {"cmd": "set_flag", "flag": "holo"},
+    {"cmd": "music", "id": "souvenir", "fade": 1.0},
+    {"cmd": "wait", "time": 0.4},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Kael ? Bravo, petit frère. Tu as la première clé !"},
+    {"cmd": "say", "who": "kael", "expr": "happy", "text": "Inès ! Tu m'entends ?"},
+    {"cmd": "say", "who": "ines", "text": "Oui ! Quand tu prends une clé, je peux te parler un petit moment."},
+    {"cmd": "say", "who": "ines", "expr": "worried", "text": "Il faut que je te dise la vérité. Ces clés, c'est moi qui les ai fabriquées."},
+    {"cmd": "say", "who": "ines", "text": "Ma patronne, Ève Castellane, disait que le soleil était malade. Il fallait le mettre à l'abri. Je l'ai crue."},
+    {"cmd": "say", "who": "ines", "expr": "worried", "text": "Mais elle ne l'a pas soigné. Elle s'est mise à le vendre."},
+    {"cmd": "say", "who": "kael", "text": "Tu ne pouvais pas savoir."},
+    {"cmd": "sfx", "id": "glitch"},
+    {"cmd": "set_flag", "flag": "holo", "value": false},
+    {"cmd": "music", "id": "metro", "fade": 1.0},
+    {"cmd": "wait", "time": 0.3},
+    {"cmd": "say", "text": "Au fond du couloir, la sortie de secours vient de s'ouvrir."},
+    {"cmd": "say", "who": "kael", "text": "La deuxième clé est à l'hôpital. Mira doit connaître quelqu'un là-bas."},
+    {"cmd": "letterbox", "on": false},
+    {"cmd": "save"}
+  ]
+}

@@ -1,9 +1,9 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Père Anselme", "text": "Des gens sont venus, ce matin. Ils ont parlé à leurs morts à voix haute, dans le silence. C'était plein à craquer."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "coeur_pris", "then": [{"cmd": "say", "who": "Père Anselme", "text": "C'est la première fois en six ans que j'entends mes propres pas. Merci. Je crois que je vais rouvrir la porte de devant."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Père Anselme", "text": "Je change les disques. C'est encore une sorte de prière."},
-    {"cmd": "say", "who": "Père Anselme", "text": "Avant, les gens venaient parler à leurs morts. Maintenant, leurs morts sont là pour de bon, et plus personne ne vient."},
-    {"cmd": "say", "who": "Père Anselme", "text": "Au fond, sous l'autel, quelque chose bat. Je mets les serveurs en sourdine, la nuit, pour l'écouter."}
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Anselme", "text": "Les gens reviennent allumer des cierges. Pour eux, cette fois."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "choeur_vaincu", "then": [{"cmd": "say", "who": "Anselme", "text": "Ce silence… Je l'attendais depuis neuf ans."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Anselme", "text": "Avant, on venait ici allumer un cierge en pensant à quelqu'un."},
+    {"cmd": "say", "who": "Anselme", "text": "Les trois cierges ? Bleu comme la nuit, doré comme l'aube, rouge comme le cœur. Dans cet ordre."},
+    {"cmd": "set_flag", "flag": "ordre_lu"}
   ]
 }

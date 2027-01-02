@@ -1,8 +1,9 @@
 {
   "commands": [
-    {"cmd": "emote", "actor": "player", "icon": "exclaim"},
+    {"cmd": "sfx", "id": "charge"},
     {"cmd": "shake", "power": 2, "time": 0.3},
-    {"cmd": "say", "text": "Le sol grésille. Quelque chose, dedans, vient de lire ton nom."},
-    {"cmd": "battle", "enemy": "drone", "can_flee": false, "tutorial": true, "on_win": [{"cmd": "set_flag", "flag": "premier_combat"}, {"cmd": "say", "text": "« Pas mal, pour un mort ! » La voix d'Orso, dans la radio du camp."}, {"cmd": "say", "who": "kael", "text": "Il y a des caisses partout dans le dédale. Autant se servir avant d'aller voir le Collecteur."}, {"cmd": "notify", "text": "La flèche mène toujours à l'objectif. Menu › Carte pour le plan.", "icon": "map"}], "on_lose": [{"cmd": "heal"}, {"cmd": "say", "text": "Tu te réveilles contre le brasero. « Deux fois dans la journée, dit Orso. On va te faire une carte de fidélité. »"}, {"cmd": "teleport", "actor": "player", "to": [24, 17], "face": "right"}]}
+    {"cmd": "emote", "actor": "player", "icon": "exclaim"},
+    {"cmd": "say", "who": "Drone HELIA", "text": "« RENDEZ LA LUMIÈRE. »"},
+    {"cmd": "battle", "enemy": "drone", "can_flee": false, "tutorial": true, "on_win": [{"cmd": "set_flag", "flag": "premier_combat"}, {"cmd": "say", "who": "orso", "expr": "happy", "text": "Bien visé ! Où est-ce que tu vas, avec ce bout de soleil ?"}, {"cmd": "say", "who": "kael", "text": "Voir Mira, dans les Néons. Ma sœur est enfermée dans la Tour Phare."}, {"cmd": "say", "who": "orso", "expr": "worried", "text": "Alors il faut passer la porte nord. Un gros robot la garde : le Collecteur."}, {"cmd": "say", "who": "orso", "text": "Entraîne-toi d'abord dans les conteneurs, à l'ouest. Et reviens te soigner à la borne quand tu veux."}], "on_lose": [{"cmd": "heal"}, {"cmd": "say", "who": "orso", "expr": "worried", "text": "Doucement, petit ! Respire. Attends que le viseur se referme, puis tire."}]}
   ]
 }

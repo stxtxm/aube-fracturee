@@ -81,9 +81,9 @@ func _layout() -> void:
 	var right := size.x - inset.z
 	var bottom := size.y - inset.w
 	_buttons = {
-		"a": {"center": Vector2(right - 118, bottom - 150), "radius": 60.0, "action": "accept", "glyph": "A", "color": UI.HOT},
-		"b": {"center": Vector2(right - 248, bottom - 84), "radius": 46.0, "action": "cancel", "glyph": "B", "color": UI.ACCENT},
-		"menu": {"center": Vector2(right - 46, inset.y + 46), "radius": 32.0, "action": "menu", "glyph": "≡", "color": UI.TEXT},
+		"a": {"center": Vector2(right - 112, bottom - 146), "radius": 58.0, "action": "accept"},
+		"b": {"center": Vector2(right - 236, bottom - 82), "radius": 42.0, "action": "cancel"},
+		"menu": {"center": Vector2(right - 46, inset.y + 46), "radius": 30.0, "action": "menu"},
 	}
 	if _stick_index < 0:
 		_stick_origin = _idle_origin()
@@ -239,38 +239,44 @@ func _process(delta: float) -> void:
 func _draw_pad() -> void:
 	if not active:
 		return
-	var font := UI.FONT_BOLD
-	# Joystick : base + anneau + manette.
+	# Joystick : discret au repos, net sous le pouce.
 	var using := _stick_index >= 0
-	var alpha := 0.85 if using else 0.38
-	_pad.draw_circle(_stick_origin, STICK_RADIUS, Color(0.05, 0.07, 0.16, 0.45 * alpha))
-	_pad.draw_arc(_stick_origin, STICK_RADIUS, 0.0, TAU, 48, Color(1, 1, 1, 0.5 * alpha), 3.0, true)
+	var alpha := 1.0 if using else 0.5
+	_disc(_stick_origin, STICK_RADIUS, Color(UI.NIGHT, 0.34 * alpha), Color(1, 1, 1, 0.3 * alpha))
 	if using and _stick_vector != Vector2.ZERO:
 		var angle := _stick_vector.angle()
-		_pad.draw_arc(_stick_origin, STICK_RADIUS, angle - 0.5, angle + 0.5, 16, Color(UI.ACCENT, 0.9), 5.0, true)
+		_pad.draw_arc(_stick_origin, STICK_RADIUS, angle - 0.5, angle + 0.5, 16, UI.ACCENT, 5.0, true)
 	var knob := _stick_origin + (_stick_knob - _stick_origin).limit_length(STICK_RADIUS) if using else _stick_origin
-	_pad.draw_circle(knob, 34.0, Color(0.95, 0.92, 0.85, 0.55 * alpha + 0.15))
-	_pad.draw_arc(knob, 34.0, 0.0, TAU, 32, Color(1, 1, 1, 0.7 * alpha), 2.0, true)
+	_disc(knob, 32.0, Color(1, 1, 1, 0.8 * alpha), Color(1, 1, 1, 0.9 * alpha))
 	for name in _buttons:
 		var data: Dictionary = _buttons[name]
+		var at: Vector2 = data["center"]
 		var held := is_held(name)
 		var radius: float = float(data["radius"]) * (0.92 if held else 1.0)
-		var color: Color = data["color"]
-		var fill := Color(color.r * 0.35, color.g * 0.35, color.b * 0.45, 0.78 if held else 0.5)
-		_pad.draw_circle(data["center"], radius, fill)
-		_pad.draw_arc(data["center"], radius, 0.0, TAU, 48, Color(color, 0.95 if held else 0.7), 3.0, true)
+		# Le bouton d'action s'allume quand il y a quelque chose à faire.
+		var lit: bool = name == "a" and not action_label.is_empty()
+		_disc(at, radius, Color(UI.ACCENT, 0.95) if lit else Color(UI.NIGHT, 0.7 if held else 0.45), Color(1, 1, 1, 0.5 if held or lit else 0.28))
 		var flash := float(_flash.get(name, 0.0))
 		if flash > 0.0:
-			_pad.draw_arc(data["center"], radius + (1.0 - flash) * 22.0, 0.0, TAU, 48, Color(color, flash * 0.8), 3.0, true)
-		var glyph := str(data["glyph"])
-		var font_size := int(radius * 0.8)
-		var text_size := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
-		var y_shift := -8.0 if name == "a" and not action_label.is_empty() else 0.0
-		_pad.draw_string_outline(font, data["center"] + Vector2(-text_size.x * 0.5, font_size * 0.36 + y_shift), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 6, Color(0, 0, 0, 0.6))
-		_pad.draw_string(font, data["center"] + Vector2(-text_size.x * 0.5, font_size * 0.36 + y_shift), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 1, 1, 0.95))
-		var caption := action_label if name == "a" else ("Courir" if name == "b" else "")
-		if not caption.is_empty():
-			var caption_size := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_CENTER, -1, 17)
-			var at: Vector2 = data["center"] + Vector2(-caption_size.x * 0.5, radius * 0.62 if name == "a" else radius + 22.0)
-			_pad.draw_string_outline(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0, 0, 0, 0.75))
-			_pad.draw_string(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.TEXT if name == "a" else Color(1, 1, 1, 0.8))
+			_pad.draw_arc(at, radius + (1.0 - flash) * 22.0, 0.0, TAU, 48, Color(UI.ACCENT_LIGHT, flash * 0.8), 3.0, true)
+		match name:
+			"menu":
+				for y: float in [-7.0, 0.0, 7.0]:
+					_pad.draw_line(at + Vector2(-10, y), at + Vector2(10, y), Color.WHITE, 3.0, true)
+			"b":
+				_text(at, "Courir", 15, Color(1, 1, 1, 0.9), radius)
+			"a":
+				_text(at, action_label if lit else "A", 18 if lit else 30, UI.NIGHT if lit else Color(1, 1, 1, 0.85), radius)
+
+
+func _disc(at: Vector2, radius: float, fill: Color, rim: Color) -> void:
+	_pad.draw_circle(at, radius, fill, true, -1.0, true)
+	_pad.draw_arc(at, radius, 0.0, TAU, 64, rim, 2.0, true)
+
+
+## Libellé centré dans un bouton rond, réduit s'il déborde.
+func _text(at: Vector2, text: String, size: int, color: Color, radius: float) -> void:
+	var width := UI.FONT_BOLD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	size = int(size * minf(1.0, (radius * 2.0 - 14.0) / width))
+	width = UI.FONT_BOLD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	_pad.draw_string(UI.FONT_BOLD, at + Vector2(-width * 0.5, size * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)

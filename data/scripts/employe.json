@@ -1,7 +1,7 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Employé", "text": "Vous êtes mon premier dossier abouti. J'ai encadré le formulaire."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Employé", "text": "Service Résiliation, bonjour. En six ans, j'ai eu deux dossiers. L'un était une erreur. L'autre pleurait."},
-    {"cmd": "say", "who": "Employé", "text": "On nous apprend à ne jamais dire « non ». On dit : « J'entends que vous restez. »"}
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Employé", "text": "J'ai démissionné. J'ai vidé mon bureau : une plante, une tasse. Neuf ans."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Employé", "text": "Moi, je remplis des tableaux. Je ne fais de mal à personne."},
+    {"cmd": "say", "who": "Employé", "text": "… Enfin, je crois."}
   ]
 }

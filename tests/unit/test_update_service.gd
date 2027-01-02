@@ -2,6 +2,7 @@ extends "res://tests/lib/test_case.gd"
 ## Manifeste de mise à jour, règles par plateforme et installation RPM Fedora.
 
 const UpdateService = preload("res://scripts/update_service.gd")
+const UpdatePanel = preload("res://scripts/update_panel.gd")
 
 
 class InstallerSingletonMock extends RefCounted:
@@ -78,3 +79,21 @@ func test_pck_delta_is_disabled_on_fedora() -> void:
 	ok(not UpdateService.pck_compatible_for_platform(remote, "linux"), "Fedora utilise le RPM, pas le PCK")
 	ok(not UpdateService.pck_compatible_for_platform(remote, "android"), "Android utilise l'APK, pas le PCK")
 	ok(UpdateService.pck_compatible_for_platform(remote, "windows"), "le delta reste disponible sur les autres bureaux")
+
+
+func test_panel_offers_only_what_can_be_done() -> void:
+	var panel: UpdatePanel = add(UpdatePanel.new())
+	var remote := {"version": "9.9.9", "build": 999, "message": "Du neuf", "rpm_size": 5 * 1048576}
+	panel.show_available(remote, "Installée", false, true)
+	eq(panel.primary_button.text, "Télécharger (5.0 Mo)", "le poids est annoncé")
+	contains(panel.info_label.text, "build 999", "le build publié est affiché")
+	panel.show_available(remote, "Installée", false, false)
+	ok(not panel.primary_button.visible, "pas de bouton quand ce système ne peut pas télécharger")
+	panel.show_package_downloading(remote, "rpm")
+	panel.set_download_progress(1048576, 4194304)
+	eq(panel.state, "rpm_downloading", "le type de paquet est gardé")
+	eq(int(panel.progress.value), 25, "la barre avance")
+	panel.show_package_install_status("", remote, "rpm")
+	ok(panel.primary_button.visible and not panel.check_button.visible, "il ne reste qu'à installer")
+	panel.show_latest(remote, "Installée")
+	ok(not panel.primary_button.visible and not panel.progress.visible, "à jour : rien à télécharger")

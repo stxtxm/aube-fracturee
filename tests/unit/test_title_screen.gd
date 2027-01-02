@@ -27,7 +27,7 @@ func test_quit_rule_follows_the_platform() -> void:
 
 
 func test_archived_save_is_explained() -> void:
-	var archive := SaveStore.archive_path(Game.save_path)
+	var archive := SaveStore.archive_path(Game.save_path, SaveStore.FORMAT_VERSION - 1)
 	var file := FileAccess.open(archive, FileAccess.WRITE)
 	file.store_string("{}")
 	file.close()

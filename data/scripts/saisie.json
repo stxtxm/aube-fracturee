@@ -1,10 +1,10 @@
 {
   "commands": [
     {"cmd": "camera", "to": [14, 15], "time": 0.6},
-    {"cmd": "say", "who": "Huissier automate", "text": "« Saisie de confort thermique. Motif : retard de onze crédits. »"},
-    {"cmd": "say", "who": "Voisine", "text": "C'est le radiateur de la petite. On est en décembre."},
-    {"cmd": "say", "who": "Huissier automate", "text": "« La petite n'est pas signataire. »"},
-    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Repose ce radiateur.", "then": [{"cmd": "battle", "enemy": "huissier", "on_win": [{"cmd": "set_flag", "flag": "saisie_empechee"}, {"cmd": "set_flag", "flag": "saisie_faite"}, {"cmd": "say", "text": "Le radiateur retombe sur ses pieds. Il n'a pas eu le temps de refroidir."}, {"cmd": "say", "who": "Voisine", "text": "Onze crédits. Ils envoient une machine à quarante mille pour onze crédits."}, {"cmd": "say", "who": "Voisine", "text": "Prenez ça. Si, si. Ma mère disait qu'on ne remercie pas les gens avec les mains vides."}, {"cmd": "give_gold", "amount": 20}]}]}, {"text": "Passer son chemin.", "then": [{"cmd": "say", "text": "Tu passes. Dans ton dos, on débranche une prise. C'est un tout petit bruit."}]}]},
+    {"cmd": "say", "who": "Huissier-robot", "text": "« Trois jours de retard. Je reprends cette lampe. »"},
+    {"cmd": "say", "who": "Une voisine", "text": "Non ! C'est la lampe de mon fils. Il a cinq ans !"},
+    {"cmd": "say", "who": "Huissier-robot", "text": "« Votre fils n'a pas signé le contrat. »"},
+    {"cmd": "choice", "who": "kael", "options": [{"text": "Lâche cette lampe.", "then": [{"cmd": "battle", "enemy": "huissier", "on_win": [{"cmd": "set_flag", "flag": "saisie_empechee"}, {"cmd": "say", "who": "Une voisine", "text": "Merci. Tout le monde regardait, et personne ne bougeait."}, {"cmd": "say", "who": "Une voisine", "text": "Prenez ça. Ce n'est pas beaucoup, mais c'est de bon cœur."}, {"cmd": "give_gold", "amount": 30}]}]}, {"text": "Ne pas s'en mêler.", "then": [{"cmd": "say", "text": "Le robot emporte la lampe. Une fenêtre s'éteint."}]}]},
     {"cmd": "set_flag", "flag": "saisie_faite"},
     {"cmd": "camera", "follow": true, "time": 0.6}
   ]

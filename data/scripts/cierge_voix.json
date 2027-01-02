@@ -1,7 +1,0 @@
-{
-  "commands": [
-    {"cmd": "if", "cond": {"any": ["cierges_ok", {"flag": "cierges", "gte": 1}]}, "then": [{"cmd": "say", "text": "Le cierge « VOX » brûle, droit, sans cire et sans bruit."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": true, "then": [{"cmd": "sfx", "id": "ignite"}, {"cmd": "set_flag", "flag": "cierges", "value": 1}, {"cmd": "say", "text": "VOX s'allume. Quelque part dans la pierre, quelqu'un prend sa respiration."}, {"cmd": "end"}]},
-    {"cmd": "call", "script": "fausse_note"}
-  ]
-}

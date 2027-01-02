@@ -1,9 +1,8 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Yann", "text": "On a rouvert le local. On n'a encore rien à revendiquer, mais on s'organise."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "cagnotte", "then": [{"cmd": "say", "who": "Yann", "text": "HELIA a remplacé le Collecteur par un autocollant : « Collecteur en approche ». Je l'ai gardé pour le frigo."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "collecteur_vaincu", "then": [{"cmd": "say", "who": "Yann", "text": "Tu l'as vraiment découpé ? On avait une cagnotte pour ça. Trois ans de tournées du vendredi. Prends."}, {"cmd": "give_gold", "amount": 25}, {"cmd": "set_flag", "flag": "cagnotte"}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Yann", "text": "HELIA a automatisé les grues. Puis les dockers. Puis la pause café."},
-    {"cmd": "say", "who": "Yann", "text": "Le Collecteur, on lui a tout fait : le barrage, la pétition, le café salé. Il adore le café salé."}
+    {"cmd": "if", "cond": "fin_ines", "then": [{"cmd": "say", "who": "Yann", "text": "Il fait toujours nuit. Mais depuis la Tour, les gens se parlent. C'est nouveau."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Yann", "text": "J'ai vu la mer ce matin. Elle est bleue ! Personne ne me l'avait dit."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "!collecteur_vaincu", "then": [{"cmd": "say", "who": "Yann", "text": "Le Collecteur vient chercher ceux qui ne paient pas leur lumière."}, {"cmd": "say", "who": "Yann", "text": "Il a pris ma lampe, mon frigo et mon chien. Il a rendu le chien."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Yann", "text": "Avant, on déchargeait des bateaux. Maintenant, on décharge des lampes."}
   ]
 }

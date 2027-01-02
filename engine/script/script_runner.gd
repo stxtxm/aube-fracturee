@@ -141,6 +141,9 @@ func _exec(name: String, cmd: Dictionary, ctx: Dictionary, depth: int) -> void:
 			await world.tint_to(color, float(cmd.get("time", 1.0)))
 		"letterbox":
 			await Screen.letterbox(bool(cmd["on"]), float(cmd.get("time", 0.45)))
+		"picture":
+			var id: Variant = cmd.get("id")
+			await Screen.picture("" if id == null else str(id), float(cmd.get("time", 0.9)))
 		"weather":
 			world.set_weather(str(cmd["type"]))
 		"music":

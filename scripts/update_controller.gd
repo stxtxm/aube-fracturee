@@ -7,8 +7,7 @@ signal badge_changed(text: String)
 
 const UpdateService = preload("res://scripts/update_service.gd")
 const UpdatePanel = preload("res://scripts/update_panel.gd")
-const APK_READY := "Un APK téléchargé est prêt. Appuie sur Installer pour continuer."
-const RPM_READY := "Un paquet RPM téléchargé est prêt. Appuie sur Installer pour continuer."
+const READY := "Appuie sur Installer pour terminer."
 
 var update_service
 var update_panel
@@ -125,9 +124,8 @@ func _on_check_finished(result: Dictionary) -> void:
 			update_service.rpm_available(remote)
 		)
 	else:
-		var build := int(remote.get("build", 0))
-		badge_changed.emit("MAJ %d" % build)
-		Game.notify("Mise à jour build %d disponible." % build, "gear")
+		badge_changed.emit("nouvelle version")
+		Game.notify("Nouvelle version %s disponible." % remote.get("version", ""), "gear")
 
 
 func _on_download_requested() -> void:
@@ -162,9 +160,9 @@ func _on_apk_install_requested() -> void:
 		"permission_required":
 			status = "Autorise les installations depuis Aube Fracturée dans les réglages, puis reviens appuyer sur Installer."
 		"missing":
-			status = "APK introuvable. Télécharge de nouveau la mise à jour."
+			status = "Le fichier a disparu. Télécharge de nouveau la mise à jour."
 		"corrupt":
-			status = "L'APK a changé ou est incomplet. Télécharge de nouveau la mise à jour."
+			status = "Le fichier est incomplet. Télécharge de nouveau la mise à jour."
 		"plugin_missing":
 			status = "Cette version ne contient pas l'installateur Android. Installe une fois le dernier APK manuellement ; les prochaines mises à jour pourront s'installer ici."
 		"plugin_incompatible":
@@ -184,13 +182,13 @@ func _on_rpm_install_requested() -> void:
 		"started":
 			update_panel.show_install_running()
 		"opened":
-			update_panel.show_install_manual("Le paquet a été ouvert dans l'installateur du système. Confirme l'installation, puis relance le jeu.")
+			update_panel.show_install_manual("Termine l'installation dans la fenêtre du système, puis relance le jeu.")
 		"ostree":
 			update_panel.show_install_error("Ce système Fedora est immuable (Atomic). Installe le RPM avec rpm-ostree puis redémarre.")
 		"missing":
-			update_panel.show_install_error("RPM introuvable. Télécharge de nouveau la mise à jour.")
+			update_panel.show_install_error("Le fichier a disparu. Télécharge de nouveau la mise à jour.")
 		"corrupt":
-			update_panel.show_install_error("Le RPM a changé ou est incomplet. Télécharge de nouveau la mise à jour.")
+			update_panel.show_install_error("Le fichier est incomplet. Télécharge de nouveau la mise à jour.")
 		"no_installer":
 			update_panel.show_install_error("Ni pkexec/dnf ni xdg-open n'ont été trouvés. Installe le RPM manuellement.")
 		"unsupported":
@@ -211,9 +209,9 @@ func _on_install_finished(ok: bool, message: String) -> void:
 func _on_download_finished(ok: bool, message: String) -> void:
 	if ok:
 		if update_panel.state == "apk_downloading":
-			update_panel.show_package_install_status("APK vérifié. Appuie sur Installer pour continuer.", update_panel.manifest, "apk")
+			update_panel.show_package_install_status(READY, update_panel.manifest, "apk")
 		elif update_panel.state == "rpm_downloading":
-			update_panel.show_package_install_status("RPM vérifié. Appuie sur Installer pour continuer.", update_panel.manifest, "rpm")
+			update_panel.show_package_install_status(READY, update_panel.manifest, "rpm")
 		else:
 			update_panel.show_downloaded(update_panel.manifest)
 			Game.notify("Mise à jour prête · relance pour l'appliquer.", "gear")
@@ -229,10 +227,10 @@ func _has_downloaded_package() -> bool:
 
 func _show_downloaded_package() -> bool:
 	if update_service.has_downloaded_apk():
-		update_panel.show_package_install_status(APK_READY, update_service.downloaded_apk_info(), "apk")
+		update_panel.show_package_install_status(READY, update_service.downloaded_apk_info(), "apk")
 		return true
 	if update_service.has_downloaded_rpm():
-		update_panel.show_package_install_status(RPM_READY, update_service.downloaded_rpm_info(), "rpm")
+		update_panel.show_package_install_status(READY, update_service.downloaded_rpm_info(), "rpm")
 		return true
 	return false
 
@@ -256,5 +254,5 @@ func _installed_label() -> String:
 	var boot := get_node_or_null("/root/UpdateBootstrap")
 	var patch_note := " · patch actif" if boot != null and bool(boot.get("active_pack_applied")) else ""
 	if not ver.is_empty():
-		return "Version %s (build %d%s)" % [ver, build, patch_note]
-	return "Build installé : %d%s" % [build, patch_note]
+		return "Installée : version %s (build %d%s)" % [ver, build, patch_note]
+	return "Installée : build %d%s" % [build, patch_note]

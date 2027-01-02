@@ -1,0 +1,6 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "anesthesiste_vaincu", "then": [{"cmd": "say", "text": "Le lit est vide. Quelqu'un a laissé un mot : « Merci. »"}, {"cmd": "end"}]},
+    {"cmd": "say", "text": "Une personne dort. Un tuyau emporte la lumière de ses rêves."}
+  ]
+}

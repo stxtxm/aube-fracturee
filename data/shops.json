@@ -1,34 +1,4 @@
 {
-  "mira": {
-    "name": "Chez Mira — occasion, garantie orale",
-    "speaker": "mira",
-    "greeting": "Entre, reste sous l'auvent : la pluie fait mauvais ménage avec le plasma.",
-    "thanks": "Si ça chauffe, c'est normal. Si ça chante, lâche tout et cours.",
-    "items": [
-      {"item": "injecteur"},
-      {"item": "antivirus"},
-      {"item": "cellule"},
-      {"item": "injecteur_plus", "if": "voix_lue"},
-      {"item": "nano", "if": "memoire_prise"},
-      {"item": "pistolet"},
-      {"item": "carabine", "if": "voix_lue"},
-      {"item": "arc", "if": "memoire_prise"},
-      {"item": "veste"},
-      {"item": "gilet"},
-      {"item": "manteau", "if": "voix_lue"},
-      {"item": "exo", "if": "memoire_prise"},
-      {"item": "pace"}
-    ]
-  },
-  "distributeur": {
-    "name": "Distributeur 24/7",
-    "items": [
-      {"item": "cafe"},
-      {"item": "injecteur"},
-      {"item": "antivirus"},
-      {"item": "injecteur_plus", "if": "voix_lue"},
-      {"item": "cellule"},
-      {"item": "nano", "if": "memoire_prise"}
-    ]
-  }
+  "mira": {"name": "Chez Mira", "speaker": "mira", "greeting": "Regarde, mais ne touche pas au bouton rouge.", "thanks": "Bon choix. Reviens entier.", "items": [{"item": "injecteur"}, {"item": "antivirus"}, {"item": "cellule"}, {"item": "injecteur_plus", "if": "cle_metro"}, {"item": "nano", "if": "cle_hopital"}, {"item": "pistolet"}, {"item": "carabine", "if": "cle_metro"}, {"item": "arc", "if": "cle_hopital"}, {"item": "veste"}, {"item": "gilet"}, {"item": "manteau", "if": "cle_metro"}, {"item": "exo", "if": "cle_hopital"}, {"item": "pace"}]},
+  "distributeur": {"name": "Distributeur 24/7", "items": [{"item": "cafe"}, {"item": "injecteur"}, {"item": "antivirus"}, {"item": "injecteur_plus", "if": "cle_metro"}, {"item": "cellule"}, {"item": "nano", "if": "cle_hopital"}]}
 }

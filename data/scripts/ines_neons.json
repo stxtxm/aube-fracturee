@@ -1,0 +1,6 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "fin_ines", "then": [{"cmd": "say", "who": "ines", "expr": "happy", "text": "Dormir dans un vrai lit… Merci, petit frère."}, {"cmd": "say", "who": "ines", "text": "Demain, on cherche comment réveiller le soleil sans lui faire peur. Tous ensemble."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "J'ai fait du café pour tout le monde. Pourquoi vous faites cette tête ?"}
+  ]
+}

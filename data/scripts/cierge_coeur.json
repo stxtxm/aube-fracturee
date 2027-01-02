@@ -1,7 +1,0 @@
-{
-  "commands": [
-    {"cmd": "if", "cond": {"any": ["cierges_ok", {"flag": "cierges", "gte": 3}]}, "then": [{"cmd": "say", "text": "Le cierge « COR » brûle, droit, sans cire et sans bruit."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": {"flag": "cierges", "eq": 2}, "then": [{"cmd": "sfx", "id": "ignite"}, {"cmd": "set_flag", "flag": "cierges_ok"}, {"cmd": "shake", "power": 3, "time": 0.6}, {"cmd": "flash", "color": "#ffe6b0", "time": 0.5}, {"cmd": "say", "text": "COR s'allume. Deux battements sourds, sous les dalles. La clôture du chœur s'efface."}, {"cmd": "sfx", "id": "heartbeat"}, {"cmd": "end"}]},
-    {"cmd": "call", "script": "fausse_note"}
-  ]
-}

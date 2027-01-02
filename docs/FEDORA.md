@@ -85,15 +85,13 @@ docker run --rm --security-opt label=disable \
 
 ## Icône
 
-`icon.svg` (celle du projet Godot, du menu des applications et du RPM) et les icônes du
-lanceur Android sont générées depuis une seule source : `tools/gen_icon.py`. Les PNG sont
-versionnés, donc ni la CI ni l'export n'ont besoin d'un rendu SVG. Pour changer l'icône,
-modifier les calques du script puis régénérer (le rendu PNG demande `rsvg-convert`, donc on
-passe par le conteneur Fedora) :
+`icon.png` (celle du projet Godot, du menu des applications et du RPM) et les icônes du
+lanceur Android viennent d'un seul rendu 3D, versionné comme les autres images. Pour changer
+l'icône, modifie `app_icon` dans `tools/art/scenes.py`, puis (voir [ART.md](ART.md)) :
 
 ```bash
-docker run --rm --security-opt label=disable -v "$PWD:/work" -w /work \
-  fedora:44 python3 tools/gen_icon.py
+blender -b --factory-startup -P tools/art/render.py -- scene:app_icon
+python3 tools/art/finish.py app_icon
 ```
 
 ## CI
@@ -124,6 +122,6 @@ dans un conteneur `fedora:44` neuf (installation, validation desktop/AppStream, 
 |---|---|
 | `/usr/bin/aube-fracturee` | binaire + PCK embarqué |
 | `/usr/share/applications/com.stxtxm.aubefracturee.desktop` | entrée du menu |
-| `/usr/share/icons/hicolor/scalable/apps/aube-fracturee.svg` | icône vectorielle |
+| `/usr/share/icons/hicolor/512x512/apps/aube-fracturee.png` | icône 512 px |
 | `/usr/share/icons/hicolor/256x256/apps/aube-fracturee.png` | icône 256 px |
 | `/usr/share/metainfo/com.stxtxm.aubefracturee.metainfo.xml` | métadonnées AppStream |

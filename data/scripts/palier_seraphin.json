@@ -1,8 +1,7 @@
 {
   "commands": [
-    {"cmd": "say", "who": "Séraphin", "text": "« N'ayez crainte. Nous allons simplement vous aider à rester. »"},
-    {"cmd": "sfx", "id": "glitch"},
-    {"cmd": "say", "who": "aube", "expr": "worried", "text": "Kael. L'aile gauche. Ils l'ont montée à l'envers."},
-    {"cmd": "battle", "enemy": "seraphin", "on_win": [{"cmd": "say", "text": "Les anneaux tombent un à un, avec un bruit de vaisselle. Quelqu'un, dans le plafond, étouffe un rire."}]}
+    {"cmd": "say", "who": "Séraphin", "text": "« INTRUS. À GENOUX DEVANT LA LUMIÈRE. »"},
+    {"cmd": "say", "who": "kael", "text": "Je suis resté assez longtemps à genoux."},
+    {"cmd": "battle", "enemy": "seraphin", "on_win": [{"cmd": "set_flag", "flag": "seraphin_vaincu"}, {"cmd": "say", "text": "Le gardien replie ses ailes. La voie est libre."}, {"cmd": "save"}]}
   ]
 }

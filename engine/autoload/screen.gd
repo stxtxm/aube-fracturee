@@ -1,17 +1,20 @@
 extends CanvasLayer
 ## Autoload « Screen » : effets plein écran au-dessus de tout le jeu —
-## fondus, flashs, bandes cinéma, cartons titre, arrêt sur image et la
+## fondus, flashs, bandes cinéma, images racontées, cartons titre, arrêt sur image et la
 ## transition « fracture » (l'écran éclate en éclats de verre). Il règle aussi la
 ## taille logique de l'interface selon la fenêtre (téléphone, rotation, bureau).
 ## Toutes les méthodes longues sont awaitables : `await Screen.fade(1.0)`.
 
 const UI = preload("res://engine/ui/ui_theme.gd")
 const BAR_HEIGHT := 58.0
+const PICTURE := "res://assets/pictures/%s.webp"
 
 var _fade: ColorRect
 var _flash: ColorRect
 var _bar_top: ColorRect
 var _bar_bottom: ColorRect
+var _pictures: CanvasLayer
+var _picture: TextureRect
 var _banner: VBoxContainer
 var _banner_title: Label
 var _banner_subtitle: Label
@@ -27,7 +30,11 @@ func _ready() -> void:
 	_effects = Node2D.new()
 	_effects.name = "Effects"
 	add_child(_effects)
-	# Bandes cinéma sous la boîte de dialogue (calque 40), au-dessus du HUD et du combat.
+	# Images et bandes cinéma sous la boîte de dialogue (calque 40), au-dessus du HUD et du combat ;
+	# une image prend tout l'écran, bandes comprises.
+	_pictures = CanvasLayer.new()
+	_pictures.layer = 36
+	add_child(_pictures)
 	var bars := CanvasLayer.new()
 	bars.layer = 35
 	add_child(bars)
@@ -89,6 +96,45 @@ func letterbox(on: bool, time: float = 0.45) -> void:
 
 func letterbox_on() -> bool:
 	return _bar_top.offset_bottom > 1.0
+
+
+func picture_shown() -> bool:
+	return _picture != null
+
+
+## Image d'une scène racontée, en fondu enchaîné puis en lent rapprochement ; "" la retire.
+func picture(id: String, time: float = 0.9) -> void:
+	var old := _picture
+	_picture = null
+	var tween := create_tween()
+	if not id.is_empty():
+		var shown := TextureRect.new()
+		shown.texture = load(PICTURE % id)
+		shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var shade := UI.shade(Vector2(0, 1), Vector2(0, 0.5))
+		shown.add_child(shade)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shown.resized.connect(func() -> void:
+			# Un écran large rogne l'image carrée : plutôt en bas, sous le texte, qu'en haut.
+			var view := shown.get_viewport_rect().size
+			shown.offset_bottom = clampf(view.x - view.y, 0.0, view.x * 0.12)
+			shade.offset_bottom = -shown.offset_bottom
+			shown.pivot_offset = shown.size * 0.5)
+		_pictures.add_child(shown)
+		shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shown.create_tween().tween_property(shown, "scale", Vector2.ONE * 1.1, 24.0)
+		_picture = shown
+		tween.tween_property(shown, "modulate:a", 1.0, time).from(0.0)
+	elif old != null:
+		tween.tween_property(old, "modulate:a", 0.0, time)
+	else:
+		tween.kill()
+		return
+	await tween.finished
+	if old != null:
+		old.queue_free()
 
 
 ## Carton titre centré (chapitre, objet clé, zone…).
@@ -215,15 +261,11 @@ func _build_banner() -> void:
 	_banner.hide()
 	add_child(_banner)
 	_banner.resized.connect(func() -> void: _banner.pivot_offset = _banner.size * 0.5)
-	_banner_title = UI.title("", 44, UI.TEXT)
+	_banner_title = UI.outlined(UI.title("", 52), 12)
 	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_banner_title.add_theme_constant_override("outline_size", 12)
-	_banner_title.add_theme_color_override("font_outline_color", UI.NIGHT)
 	_banner.add_child(_banner_title)
-	_banner_subtitle = UI.label("", 22, UI.ACCENT)
+	_banner_subtitle = UI.outlined(UI.label("", 22, UI.ACCENT_LIGHT), 8)
 	_banner_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_banner_subtitle.add_theme_constant_override("outline_size", 8)
-	_banner_subtitle.add_theme_color_override("font_outline_color", UI.NIGHT)
 	_banner.add_child(_banner_subtitle)

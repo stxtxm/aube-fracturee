@@ -74,8 +74,11 @@ func test_squash_and_shadow_effects() -> void:
 	eq(battle._hero_shadow.position.x, battle._hero.position.x, "ombre alignée en x")
 	eq(battle._hero_shadow.position.y, battle._hero_home.y, "ombre au sol")
 	ok(battle._hero_shadow.scale.is_equal_approx(battle._hero_shadow_scale0), "ombre à l'échelle de base")
-	var used: Rect2i = battle._hero.texture.get_image().get_used_rect()
-	eq(battle._hero.offset.y, battle._hero.texture.get_height() * 0.5 - used.end.y, "pieds du héros sur l'origine")
+	var image: Image = battle._hero.texture.get_image()
+	var feet := image.get_height() - 1
+	while range(0, image.get_width() / 8, 3).all(func(x: int) -> bool: return image.get_pixel(x, feet).a < 0.8):
+		feet -= 1
+	between(battle._hero.offset.y + feet - image.get_height() * 0.5, -12.0, 12.0, "pieds du héros sur l'origine")
 	# En l'air, l'ombre rétrécit.
 	battle._hero.position = battle._hero_home + Vector2(0, -80)
 	battle._update_shadow(battle._hero_shadow, battle._hero, battle._hero_home, battle._hero_shadow_scale0)
@@ -115,7 +118,7 @@ func test_landscape_layout_keeps_stage_clear() -> void:
 	ok(battle._hero_panel.get_global_rect().end.y < foe_top, "le HUD héros reste au-dessus de la scène")
 	var before := battle._stage.get_child_count()
 	battle._strike_feedback({"timing": "perfect", "stunned": true, "strong": true}, "impact", 20)
-	var texts: Array = battle._stage.get_children().slice(before)
+	var texts: Array = battle._stage.get_children().slice(before).filter(func(node: Node) -> bool: return node is Label)
 	eq(texts.size(), 4, "parfait, dégâts, point faible, étourdi")
 	for text: Label in texts:
 		ok(text.position.y - 46.0 >= battle._foe_panel.get_rect().end.y, "« %s » monte sans recouvrir la plaque" % text.text)

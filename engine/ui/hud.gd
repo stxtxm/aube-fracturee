@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Interface d'exploration : plaque du héros (niveau, PV, XP, crédits, prismes),
+## Interface d'exploration : plaque du héros (niveau, PV, XP, crédits, clés),
 ## quête suivie + flèche de guidage, nom de zone, notifications, invite
 ## d'interaction. Tout se met à jour via les signaux de Game.
 
@@ -14,11 +14,13 @@ var prompt_text := ""
 
 var root: Control
 var _name_label: Label
+var _level_label: Label
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _xp_bar: ProgressBar
 var _gold_label: Label
-var _prism_label: Label
+var _keys: HBoxContainer
+var _keys_label: Label
 var _objective_panel: PanelContainer
 var _quest_label: Label
 var _distance_label: Label
@@ -28,6 +30,7 @@ var _toasts: VBoxContainer
 ## Annonces reçues pendant une scène ou un combat, montrées au retour du HUD.
 var _waiting_toasts: Array = []
 var _prompt: PanelContainer
+var _prompt_key: Label
 var _prompt_label: Label
 var _arrow: Control
 var _card: PanelContainer
@@ -55,7 +58,7 @@ func _ready() -> void:
 	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_arrow.draw.connect(_draw_guides)
 	root.add_child(_arrow)
-	_zone_label = UI.outlined(UI.title("", 30, UI.TEXT), 8)
+	_zone_label = UI.outlined(UI.title("", 40, UI.TEXT), 10)
 	_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_zone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_zone_label.modulate.a = 0.0
@@ -66,18 +69,27 @@ func _ready() -> void:
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_toasts)
 	_prompt = PanelContainer.new()
-	var style := UI.panel_style(UI.NIGHT, UI.ACCENT, 8, 2, 0.92)
-	style.content_margin_top = 3
-	style.content_margin_bottom = 3
-	style.content_margin_left = 10
-	style.content_margin_right = 10
+	var style := UI.panel_style(0.92, 22)
+	style.content_margin_left = 7
+	style.content_margin_right = 18
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
 	_prompt.add_theme_stylebox_override("panel", style)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_prompt_label = UI.label("", 18, UI.TEXT)
+	var prompt_row := HBoxContainer.new()
+	prompt_row.add_theme_constant_override("separation", 10)
+	_prompt.add_child(prompt_row)
+	var key := PanelContainer.new()
+	key.add_theme_stylebox_override("panel", UI.pill(UI.ACCENT))
+	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_row.add_child(key)
+	_prompt_key = UI.title("", 17, UI.NIGHT)
+	key.add_child(_prompt_key)
 	# Pas de retour à la ligne automatique : sans largeur imposée, le panneau se
 	# rétracterait sur la largeur d'un caractère et l'invite s'écrirait à la verticale.
+	_prompt_label = UI.title("", 18)
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_prompt.add_child(_prompt_label)
+	prompt_row.add_child(_prompt_label)
 	_prompt.hide()
 	root.add_child(_prompt)
 	Game.changed.connect(_on_game_changed)
@@ -90,53 +102,69 @@ func _ready() -> void:
 
 func _build_card() -> void:
 	_card = PanelContainer.new()
-	_card.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.BORDER, 12, 2, 0.88))
+	var style := UI.panel_style(0.8, 24)
+	style.content_margin_left = 10
+	style.content_margin_top = 9
+	style.content_margin_bottom = 9
+	_card.add_theme_stylebox_override("panel", style)
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_card.add_child(row)
+	row.add_child(UI.picture(Icons.texture("kael"), 62))
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	_card.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 5)
+	row.add_child(box)
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
 	box.add_child(top)
-	_name_label = UI.label("", 20, UI.TEXT)
-	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_label = UI.title("", 18)
 	top.add_child(_name_label)
-	_hp_label = UI.label("", 17, UI.TEXT_DIM)
-	top.add_child(_hp_label)
-	_hp_bar = UI.bar(UI.HP_GREEN, 14)
-	box.add_child(_hp_bar)
-	_xp_bar = UI.bar(UI.XP, 5)
+	_level_label = UI.label("", 15, UI.TEXT_DIM)
+	_level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_level_label)
+	_keys = HBoxContainer.new()
+	_keys.add_theme_constant_override("separation", 3)
+	_keys.add_child(UI.picture(Icons.texture("cle"), 24))
+	_keys_label = UI.title("", 16, UI.ACCENT_LIGHT)
+	_keys.add_child(_keys_label)
+	top.add_child(_keys)
+	top.add_child(UI.picture(Icons.texture("coin"), 24))
+	_gold_label = UI.title("0", 16, UI.ACCENT_LIGHT)
+	top.add_child(_gold_label)
+	var life := HBoxContainer.new()
+	life.add_theme_constant_override("separation", 10)
+	box.add_child(life)
+	_hp_bar = UI.bar(UI.HP_GREEN, 12)
+	_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	life.add_child(_hp_bar)
+	_hp_label = UI.title("", 15)
+	life.add_child(_hp_label)
+	_xp_bar = UI.bar(UI.XP, 4)
 	box.add_child(_xp_bar)
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 6)
-	box.add_child(bottom)
-	bottom.add_child(_icon("coin"))
-	_gold_label = UI.label("0", 18, UI.GOLD_LIGHT)
-	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(_gold_label)
-	bottom.add_child(_icon("prisme"))
-	_prism_label = UI.label("0/3", 18, UI.PRISM)
-	bottom.add_child(_prism_label)
 
 
 func _build_objective() -> void:
 	_objective_panel = PanelContainer.new()
-	var style := UI.panel_style(UI.NIGHT, UI.GOLD, 10, 1, 0.84)
-	style.border_width_left = 4
-	style.content_margin_top = 6
-	style.content_margin_bottom = 8
+	var style := UI.panel_style(0.8, 20)
+	style.content_margin_top = 9
+	style.content_margin_bottom = 10
 	_objective_panel.add_theme_stylebox_override("panel", style)
 	_objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_objective_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
+	box.add_theme_constant_override("separation", 1)
 	_objective_panel.add_child(box)
 	var top := HBoxContainer.new()
 	box.add_child(top)
-	_quest_label = UI.label("", 15, UI.GOLD)
+	_quest_label = UI.title("", 14, UI.ACCENT)
 	_quest_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_quest_label)
-	_distance_label = UI.label("", 15, UI.TEXT_DIM)
+	_distance_label = UI.title("", 14, UI.TEXT_DIM)
 	top.add_child(_distance_label)
 	_objective_label = UI.label("", 18, UI.TEXT)
 	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -152,10 +180,10 @@ func _layout() -> void:
 	var left := maxf(12.0, inset.x)
 	var top := maxf(12.0, inset.y)
 	var right := size.x - maxf(12.0, inset.z)
-	var card_width := minf(290.0, right - left - 90.0)
+	var card_width := minf(330.0, right - left - 90.0)
 	UI.place(_card, Rect2(0, 0, 0, 0), Rect2(left, top, left + card_width, top))
 	# La quête passe sous la plaque en portrait, à sa droite sinon (sans toucher le bouton ☰).
-	var objective := Rect2(left, top + 116.0, right - left, 0.0)
+	var objective := Rect2(left, top + 92.0, right - left, 0.0)
 	if not UI.portrait(size):
 		var width := minf(560.0, right - 90.0 - left - card_width - 14.0)
 		objective = Rect2(maxf(left + card_width + 14.0, (size.x - width) * 0.5), top, width, 0.0)
@@ -168,19 +196,9 @@ func _layout() -> void:
 	UI.place(_toasts, Rect2(0, 0, 0, 0), Rect2(right - minf(380.0, right - left), below, right, below + 300.0))
 
 
-func _icon(name: String) -> TextureRect:
-	var rect := TextureRect.new()
-	rect.texture = Icons.texture(name)
-	rect.custom_minimum_size = Vector2(24, 24)
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return rect
-
-
 func refresh(animate: bool = true) -> void:
-	_name_label.text = "%s  Nv %d" % [Game.hero_name(), Game.level]
+	_name_label.text = Game.hero_name()
+	_level_label.text = "Nv %d" % Game.level
 	var max_hp := Game.max_hp()
 	_hp_bar.max_value = max_hp
 	_xp_bar.max_value = maxi(Game.xp_needed(), 1)
@@ -194,14 +212,15 @@ func refresh(animate: bool = true) -> void:
 	else:
 		_hp_bar.value = Game.hp
 	_shown_hp = Game.hp
-	_hp_label.text = "PV %d/%d" % [Game.hp, max_hp]
-	_prism_label.text = "%d/3" % Game.item_count("prisme")
+	_hp_label.text = "%d/%d" % [Game.hp, max_hp]
+	_keys.visible = Game.item_count("cle") > 0
+	_keys_label.text = "%d/3" % Game.item_count("cle")
 	if animate and Game.gold != _shown_gold:
 		if _gold_tween != null and _gold_tween.is_valid():
 			_gold_tween.kill()
 		_gold_tween = create_tween()
 		_gold_tween.tween_method(func(v: float) -> void: _gold_label.text = str(int(v)), float(_shown_gold), float(Game.gold), 0.45)
-		_punch(_gold_label, UI.GOLD_LIGHT * 1.4)
+		_punch(_gold_label, UI.ACCENT_LIGHT * 1.4)
 	else:
 		_gold_label.text = str(Game.gold)
 	_shown_gold = Game.gold
@@ -244,13 +263,13 @@ func toast(text: String, icon: String = "") -> void:
 		_toasts.remove_child(old)
 		old.queue_free()
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UI.panel_style(UI.PANEL, UI.ACCENT, 10, 1, 0.94))
+	panel.add_theme_stylebox_override("panel", UI.panel_style(0.92, 18))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
 	if not icon.is_empty() and Icons.texture(icon) != null:
-		row.add_child(_icon(icon))
+		row.add_child(UI.picture(Icons.texture(icon), 34))
 	var label := UI.label(text, 18, UI.TEXT)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -267,7 +286,8 @@ func toast(text: String, icon: String = "") -> void:
 
 func set_prompt(text: String) -> void:
 	prompt_text = text
-	_prompt_label.text = "%s  %s" % [Controls.glyph("accept"), text] if not text.is_empty() else ""
+	_prompt_key.text = Controls.glyph("accept")
+	_prompt_label.text = text
 
 
 func _on_game_changed(_what: String) -> void:
@@ -298,6 +318,7 @@ func _process(delta: float) -> void:
 		var inset := UI.safe_insets(size)
 		var margin := Vector2(maxf(12.0, inset.x), maxf(12.0, inset.y))
 		var desired := at + Vector2(-_prompt.size.x * 0.5, -96.0 + sin(_time * 4.0) * 2.0)
+		_prompt.reset_size()
 		_prompt.position = Vector2(clampf(desired.x, margin.x, size.x - _prompt.size.x - maxf(12.0, inset.z)), clampf(desired.y, margin.y, size.y - _prompt.size.y - maxf(12.0, inset.w)))
 
 
@@ -307,7 +328,7 @@ func _draw_guides() -> void:
 	if world == null or world.player == null or not world.controllable:
 		return
 	var screen := Rect2(Vector2.ZERO, _arrow.get_viewport_rect().size)
-	var goal: Vector2 = world.cell_to_screen(target) if target != null else Vector2.ZERO
+	var goal: Vector2 = world.get_viewport().get_canvas_transform() * world.above(target) if target != null else Vector2.ZERO
 	for exit in world.exits():
 		var cells: Array = world.cells_of(exit)
 		var at: Vector2 = (world.cell_to_screen(cells[0]) + world.cell_to_screen(cells[-1])) * 0.5
@@ -317,12 +338,14 @@ func _draw_guides() -> void:
 			_draw_exit_name(at, str(Content.maps[exit["map"]].get("name", "")), screen)
 	if target == null or not _objective_panel.visible:
 		return
-	var color := Color(UI.GOLD, 0.85 + 0.15 * sin(_time * 5.0))
+	var color := UI.ACCENT
 	# Trop près des plaques du HUD, le repère s'y perdrait : la flèche prend le relais.
 	if screen.grow(-40.0).has_point(goal) and goal.y - 102.0 > UI.hud_cover(screen.size).x:
 		var tip := goal + Vector2(0, -80 + sin(_time * 5.0) * 6.0)
 		_draw_chevron(tip, PI * 0.5, color)
 		return
+	if world.guide != null:
+		return  # la petite lumière montre déjà le chemin
 	var route: Array[Vector2i] = world.route_to(target)
 	var next: Vector2i = route[mini(6, route.size() - 1)] if not route.is_empty() else target
 	var hero: Vector2 = world.get_viewport().get_canvas_transform() * world.player.global_position
@@ -336,17 +359,18 @@ func _draw_guides() -> void:
 func _draw_chevron(at: Vector2, angle: float, color: Color) -> void:
 	var dir := Vector2.from_angle(angle)
 	var side := dir.orthogonal()
-	var shape := PackedVector2Array([at + dir * 22.0, at - dir * 16.0 + side * 20.0, at - dir * 6.0, at - dir * 16.0 - side * 20.0])
-	_arrow.draw_colored_polygon(shape, color)
-	shape.append(shape[0])
-	_arrow.draw_polyline(shape, UI.NIGHT, 4.0, true)
+	var shape := PackedVector2Array([at - dir * 12.0 + side * 17.0, at + dir * 13.0, at - dir * 12.0 - side * 17.0])
+	_arrow.draw_polyline(shape, Color(UI.NIGHT, 0.55), 17.0, true)
+	_arrow.draw_polyline(shape, color, 9.0, true)
+	for point in shape:
+		_arrow.draw_circle(point, 4.5, color, true, -1.0, true)
 
 
 func _draw_exit_name(at: Vector2, text: String, screen: Rect2) -> void:
-	var width := UI.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	var width := UI.FONT_BOLD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 	var inset := UI.safe_insets(screen.size)
 	var pos := Vector2(clampf(at.x - width * 0.5, maxf(12.0, inset.x), screen.size.x - width - maxf(12.0, inset.z)), clampf(at.y - 40.0, UI.hud_cover(screen.size).x + 26.0, screen.size.y - 20.0))
 	if _zone_label.modulate.a > 0.0 and pos.y < _zone_label.get_rect().end.y + 20.0:
 		return  # l'annonce du quartier passe d'abord
-	_arrow.draw_string_outline(UI.FONT, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 7, UI.NIGHT)
-	_arrow.draw_string(UI.FONT, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.ACCENT)
+	_arrow.draw_style_box(UI.panel_style(0.75, 16), Rect2(pos + Vector2(-14, -23), Vector2(width + 28.0, 33)))
+	_arrow.draw_string(UI.FONT_BOLD, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.ACCENT_LIGHT)

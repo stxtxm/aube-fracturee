@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Le soleil sur la peau… J'avais oublié que ça chatouille."},
+    {"cmd": "say", "who": "kael", "expr": "happy", "text": "Tu restes, hein ?"},
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Je reste. Enfin, je vais chercher des croissants. Et après, je reste."}
+  ]
+}

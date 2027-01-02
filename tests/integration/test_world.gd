@@ -58,7 +58,7 @@ func test_solid_entities_block() -> void:
 	await _hold("move_up", 0.4)
 	eq(world.player.cell, Vector2i(25, 15), "la borne bloque le passage")
 	eq(world.player.facing, Vector2i.UP, "mais le héros lui fait face")
-	eq(world.current_prompt(), "Se poser", "invite d'interaction")
+	eq(world.current_prompt(), "Se soigner", "invite d'interaction")
 
 
 func test_interaction_emits_entity() -> void:
@@ -81,13 +81,12 @@ func test_npc_turns_to_player() -> void:
 
 func test_trigger_fires_on_entry() -> void:
 	var fired: Array = []
+	world.load_map("neons", Vector2i(16, 18), Vector2i.LEFT)
 	world.trigger_entered.connect(func(entity: Dictionary) -> void: fired.append(entity["id"]))
-	Game.set_flag("arme")
-	world.player.place(Vector2i(19, 18))
 	await _hold("move_left", 0.25)
-	eq(fired, ["test_parasites"], "le tutoriel se déclenche en entrant dans le dédale")
-	Game.set_flag("premier_combat")
-	ok(not world.nodes.has("test_parasites"), "puis disparaît une fois le combat fait")
+	eq(fired, ["saisie"], "la scène se déclenche en entrant dans la rue")
+	Game.set_flag("saisie_faite")
+	ok(not world.nodes.has("saisie"), "puis disparaît une fois jouée")
 
 
 func test_rain_plays_over_the_district() -> void:
@@ -122,13 +121,13 @@ func test_entities_follow_flags() -> void:
 	Game.set_flag("chest:coffre_quai_1")
 	eq(world.nodes["coffre_quai_1"].fixed_frame, 1, "coffre ouvert")
 	eq(world.nodes["lampadaire_quai"].fixed_frame, 0, "lampadaire éteint")
-	Game.set_flag("fin_rallumer")
+	Game.set_flag("fin_ines")
 	eq(world.nodes["lampadaire_quai"].fixed_frame, 1, "lampadaire rallumé")
 
 
 func test_sky_follows_the_ending() -> void:
 	var night := world.dawn_color()
-	Game.set_flag("fin_eteindre")
+	Game.set_flag("fin")
 	ok(world.dawn_color().get_luminance() > night.get_luminance(), "le jour se lève sur le quai")
 	world.load_map("quai", Vector2i(16, 27))
 	ok(world.find_children("*", "TextureRect", true, false).size() == 1, "et le soleil entre là où il pleuvait")
@@ -154,15 +153,19 @@ func test_map_edges_stay_clear_of_the_hud() -> void:
 func test_arrow_crosses_districts() -> void:
 	Game.set_flag("arme")
 	eq(world.guide_cell("orso"), Vector2i(26, 16), "cible présente ici")
-	eq(world.guide_cell("etal_mira"), Vector2i(21, 0), "cible ailleurs : la sortie qui y mène")
+	eq(world.guide_cell("mira_etal"), Vector2i(21, 0), "cible ailleurs : la sortie qui y mène")
 	eq(world.guide_cell(["fusible_absent", "borne_quai"]), Vector2i(25, 14), "première cible qui existe")
-	eq(world.guide_cell("dossier_ines"), null, "quartier encore fermé : pas de fausse piste")
+	eq(world.guide_cell("zenith"), null, "quartier encore fermé : pas de fausse piste")
 	Game.set_flag("chest:coffre_quai_1")
 	eq(world.guide_cell("coffre_quai_1"), null, "caisse vidée : plus rien à montrer")
 	var route := world.route_to(Vector2i(26, 16))
 	eq(route[0], world.player.cell, "le trajet part du héros")
 	eq(route[-1], Vector2i(26, 16), "et finit sur la cible")
 	ok(world.route_to(Vector2i(99, 99)).is_empty(), "hors carte : aucun trajet")
+	Game.set_flag("mira_rencontree")
+	world.load_map("neons", Vector2i(43, 35))  # à la sortie du métro
+	ok(not world.route_to(Vector2i(6, 11)).has(Vector2i(43, 33)), "le trajet contourne la bouche du métro au lieu d'y redescendre")
+	ok(world.route_to(Vector2i(42, 33)).size() > 1, "mais y mène si c'est le but")
 
 
 func test_loading_never_leaves_the_hero_stuck() -> void:
@@ -175,5 +178,19 @@ func test_loading_never_leaves_the_hero_stuck() -> void:
 
 
 func test_ornaments_do_not_hide_what_is_behind() -> void:
-	world.load_map("neons", Vector2i(23, 39), Vector2i.UP)
-	eq(world.entity_at(Vector2i(23, 38)).get("id"), "porte_sud_2", "la porte, pas l'enseigne")
+	Content.maps["quai"]["entities"].push_front({"id": "enseigne", "kind": "prop", "cell": [25, 14], "solid": false})
+	world.load_map("quai", Vector2i(25, 15), Vector2i.UP)
+	Content.reload()
+	ok(world.nodes.has("enseigne"), "l'enseigne est là")
+	eq(world.entity_at(Vector2i(25, 14)).get("id"), "borne_quai", "mais on parle à la borne")
+
+
+func test_a_light_leads_the_hero_to_the_goal() -> void:
+	eq(world.guide, null, "rien avant le colis")
+	Game.set_flag("colis_ouvert")
+	var hero := world.player.global_position
+	world.guide.goal = Vector2i(40, 17)
+	await seconds(2.5)
+	ok(world.guide.global_position.x > hero.x + 48.0, "elle vole devant, vers la cible")
+	ok(world.guide.global_position.x < hero.x + 160.0, "sans semer le héros")
+	eq(world.above(Vector2i(21, 4)), Vector2(22, 3) * 32.0, "un gardien de deux cases : au-dessus de son milieu")

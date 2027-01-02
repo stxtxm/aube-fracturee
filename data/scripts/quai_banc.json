@@ -1,7 +1,0 @@
-{
-  "commands": [
-    {"cmd": "if", "cond": {"any": ["fin_eteindre", "fin_souvenir"]}, "then": [{"cmd": "say", "text": "Le soleil se lève derrière les grues. Il ne demande rien. Tu restes assis longtemps, au cas où il changerait d'avis."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "fin_rallumer", "then": [{"cmd": "say", "text": "Toutes les fenêtres du port sont allumées. Sur l'eau, on dirait un ciel que quelqu'un aurait rangé."}, {"cmd": "end"}]},
-    {"cmd": "say", "text": "Le port. Les grues travaillent sans personne. Au loin, la Tour Phare imite le soleil, et il pleut dessus."}
-  ]
-}

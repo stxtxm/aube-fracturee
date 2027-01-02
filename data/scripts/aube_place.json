@@ -1,11 +1,8 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin_souvenir", "then": [{"cmd": "say", "text": "Le projecteur est éteint. Quelqu'un a posé un pot de basilic dessus."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "fin_eteindre", "then": [{"cmd": "say", "text": "Le socle est froid. Dessus, des bougies, des photos, un mot : « Merci d'avoir eu sa voix. »"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "fin_rallumer", "then": [{"cmd": "say", "who": "ines", "expr": "happy", "text": "Bonjour, Kael. Il fait beau. J'ai fait de mon mieux."}, {"cmd": "say", "who": "ines", "text": "Tu viendras dimanche ?"}, {"cmd": "say", "who": "kael", "expr": "happy", "text": "Je viendrai dimanche."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "coeur_pris", "then": [{"cmd": "say", "who": "aube", "text": "Bienvenue, Kael Mor… Je ne peux parler qu'entre deux publicités."}, {"cmd": "say", "who": "kael", "expr": "worried", "text": "Inès."}, {"cmd": "say", "who": "aube", "expr": "worried", "text": "Demain, à 6 h 12, ils me remplacent. Monte. Je te garde un ascenseur. — Profitez de moins trente pour cent sur nos couchers de soleil !"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "voix_lue", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Bienvenue, Kael Morvan. Vous avez l'air d'avoir entendu un fantôme. Nous avons une formule pour ça."}, {"cmd": "say", "who": "kael", "expr": "worried", "text": "Inès ? Tu m'entends ?"}, {"cmd": "sfx", "id": "glitch"}, {"cmd": "say", "who": "aube", "expr": "worried", "text": "… Votre question nous intéresse. Elle a été transmise au service Oubli."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "echantillon", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Votre échantillon est épuisé, Kael Morvan. Il vous manque déjà, n'est-ce pas ? C'est à ça qu'il sert."}, {"cmd": "end"}]},
-    {"cmd": "choice", "who": "aube", "expr": "happy", "text": "Souhaitez-vous un échantillon d'aube ?", "options": [{"text": "Oui.", "then": [{"cmd": "tint", "color": "#ffe6b0", "time": 1.2}, {"cmd": "sfx", "id": "ignite"}, {"cmd": "say", "text": "Une lumière chaude te tombe sur les paupières. Trente secondes. Tu avais oublié que ça avait une odeur."}, {"cmd": "heal"}, {"cmd": "tint", "dawn": true, "time": 1.6}, {"cmd": "say", "who": "aube", "expr": "happy", "text": "Votre échantillon est terminé. Au quotidien : quarante-neuf crédits par mois, engagement à vie. La vôtre."}, {"cmd": "set_flag", "flag": "echantillon"}]}, {"text": "Non.", "then": [{"cmd": "say", "who": "aube", "expr": "happy", "text": "Votre refus a été noté comme un peut-être."}]}]}
+    {"cmd": "if", "cond": "cle_nef", "then": [{"cmd": "say", "text": "L'écran est noir. Il n'y a plus aucune publicité."}, {"cmd": "end"}]},
+    {"cmd": "sfx", "id": "hologram"},
+    {"cmd": "say", "who": "aube", "expr": "happy", "text": "Vous avez peur du noir ? Passez à l'abonnement Confort : deux heures de lumière par jour !"},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Arrêtez de parler avec sa voix.", "if": "!mira_rencontree"}
   ]
 }

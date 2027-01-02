@@ -193,7 +193,7 @@ func _poll_install() -> void:
 	if code == 0:
 		_cleanup_file(DOWNLOADED_RPM)
 		_cleanup_file(DOWNLOADED_RPM_META)
-		install_finished.emit(true, "Mise à jour installée. Relance le jeu pour en profiter.")
+		install_finished.emit(true, "Relance le jeu pour en profiter.")
 	elif code == 126 or code == 127:
 		install_finished.emit(false, "Installation annulée ou autorisation administrateur refusée.")
 	else:

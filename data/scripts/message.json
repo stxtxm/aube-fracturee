@@ -1,0 +1,20 @@
+{
+  "commands": [
+    {"cmd": "sfx", "id": "hologram"},
+    {"cmd": "flash", "color": "#ffe6a8", "time": 0.3},
+    {"cmd": "give_item", "item": "message", "quiet": true},
+    {"cmd": "say", "text": "Un vieux téléphone. Il contient un message vocal d'Inès.", "if": {"not": {"item": "message", "gte": 2}}},
+    {"cmd": "if", "cond": "!message_lu", "then": [{"cmd": "say", "who": "ines", "text": "Message 1. Premier jour chez HELIA ! J'ai un bureau avec une fenêtre. Dehors il fait nuit, mais j'ai une fenêtre."}]},
+    {"cmd": "if", "cond": {"flag": "message_lu", "eq": 1}, "then": [{"cmd": "say", "who": "ines", "text": "Message 2. J'ai rencontré une fille qui répare des lasers. Elle s'appelle Mira."}, {"cmd": "say", "who": "ines", "text": "Elle a dit que mon café était infect. Je crois que je suis amoureuse."}]},
+    {"cmd": "if", "cond": {"flag": "message_lu", "eq": 2}, "then": [{"cmd": "say", "who": "ines", "text": "Message 3. Aujourd'hui, j'ai vu le soleil. Le vrai ! Il est plus petit que je pensais. Et il tremble."}]},
+    {"cmd": "if", "cond": {"flag": "message_lu", "eq": 3}, "then": [{"cmd": "say", "who": "ines", "text": "Message 4. Ma patronne, Ève, dit qu'il est malade et qu'on le protège."}, {"cmd": "say", "who": "ines", "text": "J'ai fabriqué les trois clés de sa porte. Je suis fière de moi."}]},
+    {"cmd": "if", "cond": {"flag": "message_lu", "eq": 4}, "then": [{"cmd": "say", "who": "ines", "text": "Message 5. Ils vendent sa lumière, goutte après goutte."}, {"cmd": "say", "who": "ines", "text": "J'ai demandé pourquoi, en réunion. Personne n'a répondu."}]},
+    {"cmd": "if", "cond": {"flag": "message_lu", "eq": 5}, "then": [{"cmd": "say", "who": "ines", "text": "Message 6. J'ai volé un tout petit morceau de lumière. Il me suit partout. Je l'ai appelé Lueur."}]},
+    {"cmd": "if", "cond": {"flag": "message_lu", "eq": 6}, "then": [{"cmd": "say", "who": "ines", "text": "Message 7. Ils m'ont vue. J'envoie Lueur à la seule personne en qui j'ai confiance."}, {"cmd": "say", "who": "ines", "text": "Kael va râler, parce que le colis est lourd."}]},
+    {"cmd": "if", "cond": {"flag": "message_lu", "eq": 7}, "then": [{"cmd": "say", "who": "ines", "text": "Message 8. Kael, si tu écoutes ça, c'est que tu es tout près."}, {"cmd": "say", "who": "ines", "text": "Ne t'excuse pas d'avoir mis un an. Tu es venu."}]},
+    {"cmd": "set_flag", "flag": "message_lu", "add": 1},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Je donnerais tout pour l'entendre râler en vrai.", "if": {"flag": "message_lu", "eq": 1}},
+    {"cmd": "notify", "text": "Messages d'Inès : {item:message}/8", "icon": "message", "if": {"not": {"item": "message", "gte": 8}}},
+    {"cmd": "notify", "text": "Les 8 messages sont réunis. Apporte-les à Mira.", "icon": "message", "if": {"item": "message", "gte": 8}}
+  ]
+}

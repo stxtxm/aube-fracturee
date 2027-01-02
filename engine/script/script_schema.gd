@@ -36,6 +36,8 @@ const COMMANDS := {
 	"flash": {"req": [], "opt": ["color", "time"]},
 	"tint": {"req": [], "opt": ["color", "time", "dawn"]},
 	"letterbox": {"req": ["on"], "opt": ["time"]},
+	# Image plein écran sous les dialogues (assets/pictures/<id>.webp) ; sans id, elle s'efface.
+	"picture": {"req": [], "opt": ["id", "time"]},
 	"weather": {"req": ["type"], "opt": []},
 	# Audio
 	"music": {"req": [], "opt": ["id", "fade"]},

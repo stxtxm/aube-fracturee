@@ -114,6 +114,8 @@ jobs:
           # dans version.json. Le compteur d'exécutions est propre à un workflow et
           # repart de 1 si on le renomme : on le combine donc au plancher du preset
           # et au build déjà publié.
+          # Ne jamais baisser version/code sous 122, le build de la v0.10.5 : un jeu
+          # installé avec un build plus haut que le publié se croit à jour.
           code_match = re.search(r"(?m)^version/code=(\d+)$", text)
           preset_build = int(code_match.group(1)) if code_match else 0
           run_number = int(os.environ.get("GITHUB_RUN_NUMBER", "0") or 0)

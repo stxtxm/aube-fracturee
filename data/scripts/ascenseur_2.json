@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "!molosse_vaincu", "then": [{"cmd": "say", "text": "Le chien de garde bloque l'ascenseur."}, {"cmd": "end"}]},
+    {"cmd": "sfx", "id": "ui_confirm"},
+    {"cmd": "say", "text": "Tu utilises la clé de l'hôpital. L'ascenseur s'ouvre."},
+    {"cmd": "sfx", "id": "door_open"},
+    {"cmd": "set_flag", "flag": "etage_2"}
+  ]
+}

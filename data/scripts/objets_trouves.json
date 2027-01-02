@@ -1,8 +1,8 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "cassette_rendue", "then": [{"cmd": "say", "text": "Le tiroir « K » est vide. C'est la première fois que ce bureau rend quelque chose."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": {"item": "cassette"}, "then": [{"cmd": "say", "text": "Tu as déjà trouvé la cassette. Mme Achour habite au Bloc 12, dans les Néons."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "achour_quete", "then": [{"cmd": "say", "text": "Des parapluies, trois dentiers, un violoncelle. Une jambe de bois avec une étiquette : « Repassera. »"}, {"cmd": "say", "text": "Tiroir « K ». Et tout au fond, dans un sachet : une cassette. « Zohra, 14 juillet. »"}, {"cmd": "give_item", "item": "cassette"}, {"cmd": "say", "text": "Vingt ans qu'elle attend. Elle a l'air presque vexée."}, {"cmd": "end"}]},
-    {"cmd": "say", "text": "Des parapluies, trois dentiers, un violoncelle. Des milliers de choses qui attendent qu'on se souvienne d'elles."}
+    {"cmd": "if", "cond": "cassette_rendue", "then": [{"cmd": "say", "text": "Des parapluies, des gants, un violoncelle. Ils attendent encore quelqu'un."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": {"item": "cassette"}, "then": [{"cmd": "say", "text": "Tu as déjà la cassette. Mme Achour habite près du Bloc 12, dans les Néons."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "achour_quete", "then": [{"cmd": "say", "text": "Des parapluies, des gants, un violoncelle… Et au fond d'un tiroir, une cassette."}, {"cmd": "give_item", "item": "cassette"}, {"cmd": "say", "text": "Sur l'étiquette : « Zohra et Karim, 14 juillet »."}, {"cmd": "end"}]},
+    {"cmd": "say", "text": "Le bureau des objets trouvés. Des parapluies, des gants, un violoncelle."}
   ]
 }

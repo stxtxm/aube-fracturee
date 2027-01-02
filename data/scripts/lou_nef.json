@@ -1,13 +1,14 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "lou_nef", "then": [{"cmd": "say", "who": "lou", "text": "Le lutrin est dans l'allée. Trois cierges, dans l'ordre du cantique. Si tu te trompes, ils viennent chanter."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "lou", "expr": "worried", "text": "Stop, reste derrière le pilier. Il y a des masques qui chantent, là-dedans. Et ils chantent faux quand ils ont faim."},
-    {"cmd": "say", "who": "kael", "text": "C'est quoi, cet endroit ?"},
-    {"cmd": "say", "who": "lou", "text": "Une église. HELIA l'a rachetée pour le froid : la pierre refroidit les serveurs. Et puis, un jour, les serveurs se sont mis à prier."},
-    {"cmd": "say", "who": "lou", "expr": "worried", "text": "Mira m'a dit, pour ta sœur. Et… le double de mon grand-père, « Toujours Là ». Il est là-dedans aussi ?"},
-    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Un morceau de lui, sûrement.", "then": [{"cmd": "say", "who": "lou", "expr": "worried", "text": "OK. Alors on n'éteint pas n'importe comment. On éteint poliment."}]}, {"text": "Je ne sais pas.", "then": [{"cmd": "say", "who": "lou", "text": "Au moins, toi, tu le dis. Les adultes, d'habitude, ils me répondent avec une brochure."}]}]},
-    {"cmd": "say", "who": "lou", "expr": "happy", "text": "Je t'ouvre le portail. Après, trois cierges à allumer dans l'ordre. Le curé a affiché la solution. C'est la pire sécurité que j'aie vue de ma vie."},
+    {"cmd": "if", "cond": "lou_aide", "then": [{"cmd": "say", "who": "lou", "text": "Les trois cierges, dans l'ordre : bleu, doré, rouge. C'est écrit sur l'écran, dans la grande salle.", "if": "!cierges_ok"}, {"cmd": "say", "who": "lou", "text": "La grille est ouverte ! La clé est au fond. Mais quelque chose chante, là-dedans.", "if": "cierges_ok"}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "lou", "text": "Kael ? Moi, c'est Lou. Je pirate les publicités d'HELIA."},
+    {"cmd": "say", "who": "lou", "text": "Avant, c'était une église. Maintenant, toutes leurs publicités partent d'ici."},
+    {"cmd": "say", "who": "lou", "expr": "worried", "text": "Elles répètent aux gens qu'ils sont seuls et qu'ils ne peuvent rien changer. À force, ils y croient."},
+    {"cmd": "say", "who": "lou", "text": "La clé est au fond, derrière une grille. Pour l'ouvrir, il faut allumer trois cierges dans le bon ordre."},
+    {"cmd": "say", "who": "lou", "expr": "happy", "text": "L'ordre est écrit sur un écran, dans la grande salle. Et voilà, la porte est ouverte !"},
     {"cmd": "sfx", "id": "door_open"},
-    {"cmd": "set_flag", "flag": "lou_nef"}
+    {"cmd": "set_flag", "flag": "lou_aide"},
+    {"cmd": "heal"},
+    {"cmd": "save"}
   ]
 }

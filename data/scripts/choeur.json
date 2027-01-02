@@ -1,9 +1,10 @@
 {
   "commands": [
-    {"cmd": "say", "text": "Des masques, des tuyaux, mille bouches. Tout se tourne vers toi dans un seul froissement."},
-    {"cmd": "say", "who": "Le Chœur", "text": "« Nous sommes ceux qui ont accepté les conditions. »"},
-    {"cmd": "if", "cond": {"not": {"level": 10}}, "then": [{"cmd": "say", "text": "(Niveau conseillé : 10.)"}]},
-    {"cmd": "say", "who": "Le Chœur", "text": "« Elle est notre cœur. Si tu la prends, qui nous donnera la note ? »"},
-    {"cmd": "choice", "who": "kael", "expr": "worried", "options": [{"text": "Personne. C'est fini, le concert.", "then": [{"cmd": "battle", "enemy": "choeur", "music": "boss", "can_flee": false, "on_win": [{"cmd": "set_flag", "flag": "choeur_vaincu"}, {"cmd": "say", "text": "Les voix se détachent, une par une. Chacune dit un prénom. Le sien, tu crois. C'est long. Tu écoutes tout."}, {"cmd": "save"}]}]}, {"text": "Laisse-moi une minute.", "then": []}]}
+    {"cmd": "sfx", "id": "glitch"},
+    {"cmd": "shake", "power": 3, "time": 0.5},
+    {"cmd": "say", "who": "Le Chœur", "text": "« ACHETEZ. DORMEZ. OBÉISSEZ. »"},
+    {"cmd": "say", "who": "Le Chœur", "text": "« TU ES SEUL, KAEL. PERSONNE NE VIENDRA T'AIDER. »"},
+    {"cmd": "say", "text": "(Adversaire puissant. Niveau conseillé : 10.)", "if": {"not": {"level": 10}}},
+    {"cmd": "choice", "who": "kael", "options": [{"text": "Je ne suis pas seul.", "then": [{"cmd": "battle", "enemy": "choeur", "on_win": [{"cmd": "set_flag", "flag": "choeur_vaincu"}, {"cmd": "flash", "color": "#ffe6a8", "time": 0.6}, {"cmd": "say", "text": "Les voix se taisent. Dans toute la ville, les publicités s'éteignent."}, {"cmd": "say", "who": "lou", "expr": "happy", "text": "Kael, c'est Lou ! Tu entends ? On n'entend RIEN ! C'est magnifique !"}, {"cmd": "save"}]}]}, {"text": "Je reviendrai plus tard.", "then": []}]}
   ]
 }

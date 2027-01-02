@@ -1,9 +1,8 @@
 {
   "commands": [
-    {"cmd": "if", "cond": ["tomas_quete", "!ana_vue"], "then": [{"cmd": "say", "who": "kael", "text": "Ana ? J'ai une livraison. De la part de Tomas."}, {"cmd": "say", "who": "Ana", "text": "Il est vivant ?"}, {"cmd": "say", "who": "kael", "expr": "worried", "text": "Il est en bas. Il ne remonte plus."}, {"cmd": "take_item", "item": "veilleuse", "count": 1}, {"cmd": "sfx", "id": "shard"}, {"cmd": "say", "who": "Ana", "text": "La lune de Luz. Elle avait peur du noir. Dans cette ville, vous imaginez."}, {"cmd": "say", "who": "Ana", "text": "Il la voit, n'est-ce pas ? Moi, je ne vois rien. Je mets quand même trois assiettes."}, {"cmd": "wait", "time": 0.5}, {"cmd": "say", "who": "Ana", "text": "Dites-lui que la porte n'est pas fermée. Dites-lui que je ne lui demande pas d'oublier. Juste de rentrer dîner."}, {"cmd": "set_flag", "flag": "ana_vue"}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "tomas_rentre", "then": [{"cmd": "say", "who": "Ana", "text": "On a mis trois assiettes. On les a remplies toutes les trois. Et puis on a parlé d'elle, à voix haute. C'était la première fois."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "ana_vue", "then": [{"cmd": "say", "who": "Ana", "text": "Dites-lui juste que la porte n'est pas fermée."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Ana", "text": "Mon mari travaille en bas. Enfin. Il est en bas."},
-    {"cmd": "say", "who": "Ana", "text": "Tous les soirs, je viens ici un quart d'heure. Il ne remonte pas. Mais s'il remonte un jour, il y aura quelqu'un."}
+    {"cmd": "if", "cond": "tomas_rentre", "then": [{"cmd": "say", "who": "Ana", "text": "Papa est rentré ! On a mangé des pâtes dans le noir. C'était trop bien."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": ["tomas_quete", "!ana_vue"], "then": [{"cmd": "say", "who": "kael", "text": "Ana ? J'ai quelque chose pour toi."}, {"cmd": "take_item", "item": "veilleuse"}, {"cmd": "sfx", "id": "ignite"}, {"cmd": "emote", "actor": "self", "icon": "heart"}, {"cmd": "say", "who": "Ana", "text": "Ma veilleuse ! C'est papa qui te l'a donnée ? Il est où ?"}, {"cmd": "say", "who": "kael", "text": "Dans le métro. Il est parti pour que tu gardes la lumière."}, {"cmd": "say", "who": "Ana", "text": "Mais moi, je préfère être dans le noir avec lui que dans la lumière toute seule."}, {"cmd": "say", "who": "Ana", "text": "Tu peux le lui dire, s'il te plaît ?"}, {"cmd": "set_flag", "flag": "ana_vue"}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "ana_vue", "then": [{"cmd": "say", "who": "Ana", "text": "Tu lui as dit ? Dis-lui que je l'attends ici."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Ana", "text": "J'attends mon papa. Il est descendu dans le métro, et il n'est pas remonté."}
   ]
 }

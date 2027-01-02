@@ -29,9 +29,9 @@ func test_numeric_comparisons() -> void:
 	ok(Conditions.check({"flag": "compteur", "eq": 3.0}, Game), "eq tolère int/float (JSON)")
 	ok(not Conditions.check({"flag": "compteur", "lt": 3}, Game), "lt")
 	ok(Conditions.check({"flag": "inconnu", "lt": 1}, Game), "drapeau absent vaut 0")
-	Game.add_item("prisme", 2)
-	ok(Conditions.check({"item": "prisme"}, Game), "objet possédé (≥ 1 par défaut)")
-	ok(not Conditions.check({"item": "prisme", "gte": 3}, Game), "quantité insuffisante")
+	Game.add_item("fusible", 2)
+	ok(Conditions.check({"item": "fusible"}, Game), "objet possédé (≥ 1 par défaut)")
+	ok(not Conditions.check({"item": "fusible", "gte": 3}, Game), "quantité insuffisante")
 	ok(Conditions.check({"level": 1}, Game), "niveau minimal")
 	ok(not Conditions.check({"gold": 99999}, Game), "or insuffisant")
 

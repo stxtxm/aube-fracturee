@@ -1,0 +1,7 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": {"any": ["cierges_ok", {"flag": "cierges", "gte": 3}]}, "then": [{"cmd": "say", "text": "Le cierge rouge brûle."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": {"flag": "cierges", "eq": 2}, "then": [{"cmd": "sfx", "id": "ignite"}, {"cmd": "set_flag", "flag": "cierges", "value": 3}, {"cmd": "say", "text": "Tu allumes le cierge rouge. (3 sur 3)"}, {"cmd": "set_flag", "flag": "cierges_ok"}, {"cmd": "shake", "power": 3, "time": 0.6}, {"cmd": "sfx", "id": "door_open"}, {"cmd": "say", "text": "Les trois cierges brûlent. Au fond de la Nef, la grille s'ouvre."}, {"cmd": "save"}, {"cmd": "end"}]},
+    {"cmd": "call", "script": "fausse_note"}
+  ]
+}

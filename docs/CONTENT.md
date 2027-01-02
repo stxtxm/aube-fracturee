@@ -24,7 +24,7 @@ commande de script, option de choix, étapes de quête, ciel.
 | `["a", "!b", …]` | toutes les conditions de la liste sont vraies (ET) |
 | `{"all": [...]}` / `{"any": [...]}` / `{"not": c}` | ET / OU / NON |
 | `{"flag": "n", "gte": 2}` | comparaison numérique sur un drapeau (`eq ne gt gte lt lte` ; un drapeau absent vaut 0) |
-| `{"item": "prisme", "gte": 3}` | quantité possédée (par défaut ≥ 1) |
+| `{"item": "message", "gte": 8}` | quantité possédée (par défaut ≥ 1) |
 | `{"gold": 50}` / `{"level": 4}` | au moins 50 crédits / au moins le niveau 4 |
 
 Drapeaux posés par le moteur : `chest:<id>` (coffre ouvert) et `trigger:<id>` (déclencheur
@@ -35,8 +35,9 @@ Drapeaux posés par le moteur : `chest:<id>` (coffre ouvert) et `trigger:<id>` (
 | Clé | Contenu |
 |---|---|
 | `title`, `tagline` | Titre et sous-titre de l'écran titre |
-| `hero` | `name`, `sprite` (feuille d'exploration), `battle_sprite`, `portrait`, `base` (`max_hp atk def max_ap crit`), `growth` (gain par niveau), `xp_base` + `xp_growth` (XP du niveau n = base + (n−1) × growth), `max_level` |
+| `hero` | `name`, `sprite` (planche de marche), `battle_sprite`, `portrait`, `base` (`max_hp atk def max_ap crit`), `growth` (gain par niveau), `xp_base` + `xp_growth` (XP du niveau n = base + (n−1) × growth), `max_level` |
 | `start` | `map`, `cell`, `facing`, `gold`, `items`, `equipment`, `flags`, `script` (lancé sur une nouvelle partie), `rescue` (quartier où reprendre si la carte d'une sauvegarde n'existe plus) |
+| `guide` | Petite lumière qui vole devant le héros sur le chemin de l'objectif : `color`, et `if` pour la faire apparaître au bon moment |
 | `battle` | `start_ap`, `encounter_grace_steps` (pas sans rencontre après un combat), `timing` (fenêtres en secondes), `attack_mult` et `block_mult` (par jugement), `guard_mult`, `crit_mult`, `strong_mult` (technique contre la bonne nature d'ennemi), `flee_chance`, `victory_heal` |
 | `dawn` | Ciel de la ville : liste de `{if, tint, gain, weather, sun}`, le premier état vrai gagne. `gain` > 1 éclaircit, `sun` est la couleur du jour qui entre là où il pleuvait. Une carte qui a son propre `tint` l'ignore |
 | `quests` | Liste de `{id, name, if, steps: [{id, text, done, target}]}`. La première est la quête principale ; les autres apparaissent quand leur `if` est vrai. L'étape en cours est celle qui suit la dernière dont `done` est vrai : une étape facultative sautée ne retient pas le joueur ; `target` est un id d'entité ou une liste d'ids par ordre de préférence, sur n'importe quelle carte (la flèche traverse les quartiers). Pour une énigme, viser l'indice plutôt que la réponse. Si la cible est dans un quartier encore fermé, le HUD le dit |
@@ -45,7 +46,7 @@ Drapeaux posés par le moteur : `chest:<id>` (coffre ouvert) et `trigger:<id>` (
 ## `items.json`
 
 ```json
-"injecteur": {"name": "Injecteur", "kind": "consumable", "icon": "injecteur", "price": 12, "heal": 35, "desc": "Rend 35 PV."}
+"injecteur": {"name": "Kit de soin", "kind": "consumable", "icon": "injecteur", "price": 12, "heal": 35, "desc": "Rend 35 PV."}
 ```
 
 - `kind` : `consumable`, `weapon`, `armor`, `charm` ou `key`.
@@ -53,23 +54,22 @@ Drapeaux posés par le moteur : `chest:<id>` (coffre ouvert) et `trigger:<id>` (
 - Équipements : `stats` (`atk def max_hp max_ap crit`) et `tier` (rang, pour savoir ce qui
   améliore l'équipement). Un achat ou un cadeau meilleur que l'équipement porté est équipé d'office.
 - Armes : `color`, la couleur du rayon en combat.
-- `icon` : un nom parmi `engine/ui/icons.gd › NAMES`.
+- `icon` : une image de `assets/icons/`.
 
 ## `skills.json`
 
-`{name, level (niveau d'apprentissage), ap, power | heal_pct, hits, timed, strong (machine|remanent), effect (stun|poison), chance, cure, vfx, desc}`
+`{name, level (niveau d'apprentissage), ap, power | heal_pct, hits, timed, strong (machine|ombre), effect (stun|poison), chance, cure, vfx, desc}`
 
 ## `enemies.json`
 
 ```json
-"brancard": {"name": "Brancardier automate", "type": "machine", "sprite": "res://assets/enemies/enemy_brancard.png",
-             "frames": 4, "scale": 3.0, "level": 7, "hp": 80, "atk": 17, "def": 9, "xp": 40, "gold": 17,
+"brancard": {"name": "Brancard fou", "type": "machine", "sprite": "res://assets/enemies/brancard.webp", "level": 7, "hp": 80, "atk": 17, "def": 9, "xp": 40, "gold": 17,
              "drops": [{"item": "injecteur_plus", "chance": 0.15}],
              "moves": [{"name": "Sangles", "power": 1.1, "weight": 3},
-                       {"name": "Transfert urgent", "power": 2.1, "telegraph": "Le brancard recule…", "weight": 1}]}
+                       {"name": "Course folle", "power": 2.1, "telegraph": "Le brancard recule…", "weight": 1}]}
 ```
 
-- **Nature** (`type`) : `machine` ou `remanent`, obligatoire (voir `skills.json › strong`).
+- **Nature** (`type`) : `machine` ou `ombre`, obligatoire (voir `skills.json › strong`).
 - **Attaques** (`moves`) :
   - `weight` : poids du tirage ;
   - `power` : multiplicateur de dégâts ;
@@ -77,9 +77,9 @@ Drapeaux posés par le moteur : `chest:<id>` (coffre ouvert) et `trigger:<id>` (
   - `effect` : `poison`, `stun` ou `drain` sur un coup, ou `guard`, `harden` ou `heal` sans dégâts ;
   - `chance` : probabilité de l'effet ;
   - `telegraph` : texte d'avertissement, le coup part au tour suivant.
-- **Boss** : `boss: true` (fuite impossible), `intro`, `tint`, `aura`, et
+- **Boss** : `boss: true` (fuite impossible), `intro`, `aura` (couleur), et
   `phases: [{hp_below: 0.4, message, moves}]`.
-- **Sprite** : bande de 4 images (repos A, repos B, attaque, touché), 80×80 pour un ennemi courant, 128×128 pour un boss. `hover` le fait flotter au-dessus de son ombre (en pixels).
+- **Sprite** : bande de 4 images carrées (repos A, repos B, attaque, touché), voir [ART.md](ART.md).
 - **Équilibrage** : `tests/unit/test_balance.gd` vérifie qu'un joueur moyen gagne entre 60 et
   97 % des combats contre chaque gardien, au niveau prévu.
 
@@ -92,8 +92,7 @@ articles au fil de l'histoire.
 
 ```json
 {
-  "name": "Les Néons", "tileset": "neons", "music": "neons", "ambience": "city_loop", "weather": "rain",
-  "lights": ["#ff4fd0", "#2de2ff"], "motes": "#ff9fe8",
+  "name": "Les Néons", "music": "neons", "ambience": "city_loop", "weather": "rain", "motes": "#ffb3ec",
   "spawn": {"cell": [27, 38], "facing": "up"},
   "legend": {".": "grass", ",": "tall", "=": "path", "~": "water", "#": "tree", "H": "wall", "R": "roof"},
   "rows": ["RRRR", "HHHH", ".==.", "…"],
@@ -101,19 +100,19 @@ articles au fil de l'histoire.
 }
 ```
 
-- **Quartiers** : `souvenir quai neons metro hopital nef tour`. Le `tileset` donne à la fois les tuiles
-  (`assets/tilesets/<tileset>.png`, `<tileset>_trees.png`) et le décor de combat
-  (`assets/battle_bg_<tileset>.png`).
-- **Ambiance** : `lights` (couleurs des fenêtres allumées), `motes` (particules), `steam` (fumées),
-  `butterflies`, `tint` (lumière propre au lieu, sinon le ciel de `game.json › dawn`).
-- **Tuiles** (`legend`) : les noms décrivent un rôle, chaque quartier a sa propre image.
+- **Quartiers** : `souvenir quai neons metro hopital nef tour`. Sols et murs sont peints d'avance
+  (`assets/maps/<id>/`) : après une retouche des `rows`, refais le rendu (voir [ART.md](ART.md)).
+  Le décor de combat est `assets/battle/<id>.webp`.
+- **Ambiance** : `motes` (couleur des poussières), `weather`, `tint` (lumière propre au lieu, sinon
+  le ciel de `game.json › dawn`).
+- **Tuiles** (`legend`) : les noms décrivent un rôle, chaque quartier a son propre aspect.
   `grass` = sol, `flower` = sol orné, `sand` = second sol, `path` = voie principale (elle mène
-  toujours à l'essentiel), `tall` = câbles infestés de parasites où ont lieu les rencontres,
+  toujours à l'essentiel), `tall` = plantes d'ombre où ont lieu les rencontres,
   `water` = eau, rails ou vide, `tree` = mobilier haut, `wall` et `roof` = bâtiments, `door`, `sign`.
   `water tree wall roof sign` sont solides.
 - **Zones** : `{id, name, rect: [x, y, l, h], if, encounters: {rate, table: [{enemy, weight, if}]}}`.
   - Le `name` s'affiche en entrant dans la zone.
-  - `rate` est la probabilité de rencontre par pas dans les parasites. Elle augmente avec les
+  - `rate` est la probabilité de rencontre par pas dans les plantes d'ombre. Elle augmente avec les
     pas sans combat.
 
 ### Entités
@@ -134,13 +133,12 @@ Clés communes à toutes les entités :
 
 | `kind` | Clés propres | Par défaut |
 |---|---|---|
-| `npc` | `sprite` (feuille 8×4 d'images 32×44, comme le héros), `facing`, `wander` (rayon de balade), `portrait`, `pitch` | se tourne vers le héros quand on lui parle |
-| `shop` | `shop` (id dans shops.json), `keeper` (feuille du marchand), `sprite` | accueil, boutique, remerciement |
-| `stele` | `sprite` | borne d'aube : soigne et sauvegarde |
+| `npc` | `sprite` (planche de marche, comme le héros), `facing`, `wander` (rayon de balade), `portrait`, `pitch` | se tourne vers le héros quand on lui parle |
+| `shop` | `shop` (id dans shops.json), `keeper` (planche du marchand), `sprite` | accueil, boutique, remerciement |
+| `stele` | `sprite` | borne de soin : soigne et sauvegarde |
 | `chest` | `item`, `count`, `gold`, `sprite` | s'ouvre une fois (drapeau `chest:<id>`) |
 | `exit` | `map`, `to` (case d'arrivée), `dir` (sens de la marche) | chevrons au sol ; y marcher change de carte et sauvegarde |
-| `prop` | `sprite`, `frames`, `frame`, `fps`, `loop` (nombre d'images qui bouclent), `glow`, `light`, `states: [{if, frame, glow}]` | décor, examinable s'il a `interact` ; sans `sprite`, point d'intérêt invisible (porte, affiche) |
-| `fracture` | `interact` (obligatoire), `sprite`, `frames`, `fps`, `glow`, `light` | fissure animée et lumineuse |
+| `prop` | `sprite`, `glow` (couleur du halo), `light` (sa taille), `states: [{if, frame, glow}]`, `span` (gardien : sa planche de combat, large d'autant de cases) | décor, examinable s'il a `interact` ; sans `sprite`, point d'intérêt invisible (porte, affiche) |
 | `sign` | `text`, `sprite` | affiche le texte |
 | `trigger` | `touch` (script lancé à l'entrée dans la zone), `once` | invisible |
 
@@ -148,9 +146,8 @@ Clés communes à toutes les entités :
 
 | Type | Format |
 |---|---|
-| Images | `assets/` (PNG, filtre « nearest ») |
-| Décors | `assets/props/` : bandes horizontales d'images de même taille |
-| Portraits | `assets/portraits/<id>.png` : 3 × 64×64 (neutre, joyeux, inquiet/surpris/triste). Expressions possibles : `neutral happy worried surprised sad` |
+| Images | `assets/**/*.webp` : tailles et fabrication dans [ART.md](ART.md) |
+| Portraits | `assets/portraits/<id>.webp` : 3 images (calme, content, inquiet). Expressions possibles : `neutral happy worried surprised sad` |
 | Sons | `assets/audio/sfx/<id>.wav` |
 | Musiques | `assets/audio/music/<id>.ogg`, jouées en boucle |
 

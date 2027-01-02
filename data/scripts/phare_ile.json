@@ -1,0 +1,6 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "fin_soleil", "then": [{"cmd": "say", "text": "La lumière du matin glisse sur le phare, puis sur toi. Elle s'attarde un peu."}, {"cmd": "say", "who": "kael", "expr": "happy", "text": "Bonjour, Inès."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "kael", "expr": "happy", "text": "On venait ici avec Inès, quand on était petits. Le phare marche encore."}
+  ]
+}

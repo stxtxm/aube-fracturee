@@ -1,9 +1,6 @@
 {
   "commands": [
-    {"cmd": "say", "text": "Un chien blanc et or attend à la sortie de l'ascenseur. Il dépose un stylo à tes pieds."},
-    {"cmd": "say", "who": "Molosse", "text": "« RENOUVELER ? »"},
-    {"cmd": "say", "who": "kael", "text": "Non."},
-    {"cmd": "say", "who": "Molosse", "text": "« RENOUVELER. »"},
-    {"cmd": "battle", "enemy": "molosse", "on_win": [{"cmd": "say", "text": "Il pose la tête sur tes chaussures et s'éteint. Sur le collier : « Modèle offert aux familles. »"}]}
+    {"cmd": "say", "text": "Un chien de métal se lève et montre les dents."},
+    {"cmd": "battle", "enemy": "molosse", "on_win": [{"cmd": "set_flag", "flag": "molosse_vaincu"}, {"cmd": "say", "text": "Le chien s'assoit, remue la queue, puis s'éteint."}, {"cmd": "save"}]}
   ]
 }

@@ -1,10 +1,24 @@
 {
   "commands": [
-    {"cmd": "letterbox", "on": true, "time": 0},
-    {"cmd": "wait", "time": 0.8},
-    {"cmd": "say", "text": "Il y avait une île. Il y avait l'été. Il y avait du soleil, et personne ne le facturait."},
-    {"cmd": "fade", "to": 0, "time": 2.0},
-    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Dernier arrivé au phare paie les crêpes !"},
-    {"cmd": "letterbox", "on": false}
+    {"cmd": "letterbox", "on": true},
+    {"cmd": "music", "id": "souvenir", "fade": 1.5},
+    {"cmd": "picture", "id": "intro_1", "time": 0},
+    {"cmd": "fade", "to": 0, "time": 1.5},
+    {"cmd": "say", "text": "Il y a neuf ans, un matin, le soleil ne s'est pas levé."},
+    {"cmd": "picture", "id": "intro_2"},
+    {"cmd": "say", "text": "Depuis, il fait toujours nuit. L'entreprise HELIA vend la lumière."},
+    {"cmd": "say", "text": "Ceux qui ne peuvent pas payer vivent dans le noir."},
+    {"cmd": "picture", "id": "intro_3"},
+    {"cmd": "say", "text": "Ma sœur Inès travaillait pour HELIA. Il y a un an, elle a disparu."},
+    {"cmd": "picture", "id": "intro_4"},
+    {"cmd": "say", "text": "Moi, c'est Kael. Je livre des colis."},
+    {"cmd": "say", "text": "Cette nuit-là, le dernier colis de ma tournée était pour moi."},
+    {"cmd": "fade", "to": 1, "time": 0.6},
+    {"cmd": "picture", "id": null},
+    {"cmd": "music", "id": "quai", "fade": 1.5},
+    {"cmd": "fade", "to": 0, "time": 0.8},
+    {"cmd": "letterbox", "on": false},
+    {"cmd": "say", "who": "kael", "text": "Un colis à mon nom ? Je n'ai rien commandé."},
+    {"cmd": "save"}
   ]
 }

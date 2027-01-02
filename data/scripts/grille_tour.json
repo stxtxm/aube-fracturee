@@ -1,0 +1,6 @@
+{
+  "commands": [
+    {"cmd": "if", "cond": "cle_nef", "then": [{"cmd": "say", "text": "Tu as les trois clés. Mais avant de monter, parle aux autres, chez Mira."}, {"cmd": "end"}]},
+    {"cmd": "say", "text": "La grille de la Tour Phare. Il y a trois serrures. Tu as {item:cle} clé sur 3."}
+  ]
+}

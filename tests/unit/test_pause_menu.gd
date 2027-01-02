@@ -70,7 +70,6 @@ func _mouse(at: Vector2, pressed: bool) -> void:
 
 
 func test_journal_chooses_the_followed_quest() -> void:
-	Game.set_flag("reveil")
 	Game.set_flag("bloc12_quete")
 	var menu: PauseMenu = await _menu(Vector2i(1280, 720))
 	eq(menu._content.get_child_count(), 2, "deux quêtes en cours")

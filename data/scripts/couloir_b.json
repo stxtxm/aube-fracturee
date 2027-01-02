@@ -1,7 +1,7 @@
 {
   "commands": [
-    {"cmd": "say", "text": "Un brancard vide roule vers toi, draps au carré. Il s'arrête et abaisse ses barrières, poliment."},
-    {"cmd": "say", "who": "Brancardier", "text": "« Monsieur Morvan. On vous attendait il y a trois ans. »"},
-    {"cmd": "battle", "enemy": "brancard", "on_win": [{"cmd": "say", "text": "Sous l'oreiller, une étiquette : « Proche à prévenir : Kael M. Ne répond pas. »"}, {"cmd": "say", "who": "kael", "expr": "worried", "text": "J'étais en course."}]}
+    {"cmd": "say", "text": "Un lit d'hôpital roule vers toi, tout seul."},
+    {"cmd": "say", "who": "Brancard", "text": "« Vous avez l'air fatigué. Allongez-vous. »"},
+    {"cmd": "battle", "enemy": "brancard", "on_win": [{"cmd": "say", "who": "kael", "text": "Non merci. Je dors très bien debout."}]}
   ]
 }

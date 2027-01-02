@@ -53,16 +53,7 @@ mkdir -p "$STAGE"
 
 install -m 0755 "$EXPORT" "$STAGE/aube-fracturee.x86_64"
 install -m 0644 packaging/rpm/com.stxtxm.aubefracturee.desktop "$STAGE/"
-install -m 0644 icon.svg "$STAGE/aube-fracturee.svg"
-# L'icône 256 px est versionnée (générée par tools/gen_icon.py) ; on la recrée
-# seulement si rsvg-convert est disponible et qu'elle manque.
-if [ ! -s packaging/rpm/aube-fracturee.png ]; then
-  command -v rsvg-convert >/dev/null 2>&1 || {
-    echo "packaging/rpm/aube-fracturee.png absent et rsvg-convert introuvable." >&2
-    exit 1
-  }
-  rsvg-convert -w 256 -h 256 icon.svg -o packaging/rpm/aube-fracturee.png
-fi
+install -m 0644 icon.png "$STAGE/aube-fracturee-512.png"
 install -m 0644 packaging/rpm/aube-fracturee.png "$STAGE/aube-fracturee-256.png"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$DATE/g" \
   packaging/rpm/com.stxtxm.aubefracturee.metainfo.xml > "$STAGE/com.stxtxm.aubefracturee.metainfo.xml"

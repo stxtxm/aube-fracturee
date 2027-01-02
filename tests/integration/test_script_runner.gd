@@ -68,6 +68,13 @@ func test_staging_commands() -> void:
 	ok(not Screen.letterbox_on(), "bandes retirées")
 
 
+func test_picture_covers_the_world_until_it_is_removed() -> void:
+	await game.runner.run([{"cmd": "picture", "id": "intro_1", "time": 0.05}, {"cmd": "say", "text": "Une image"}, {"cmd": "picture", "id": "intro_2", "time": 0.05}])
+	ok(Screen.picture_shown(), "l'image reste sous les dialogues")
+	await game.runner.run([{"cmd": "picture", "time": 0.05}])
+	ok(not Screen.picture_shown(), "sans id, elle s'efface")
+
+
 func test_call_and_end() -> void:
 	Content.scripts["test_sub"] = {"commands": [{"cmd": "set_flag", "flag": "sous_script"}, {"cmd": "end"}, {"cmd": "set_flag", "flag": "apres_end"}]}
 	await game.runner.run([{"cmd": "call", "script": "test_sub"}, {"cmd": "set_flag", "flag": "apres_call"}])
@@ -123,7 +130,7 @@ func test_shop_buys_and_auto_equips_upgrades() -> void:
 	Game.add_gold(200)
 	game.shop_panel._shop = Content.shops["mira"]
 	contains(game.shop_panel.available_items(), "pistolet", "pistolet en vente")
-	ok(not game.shop_panel.available_items().has("carabine"), "carabine verrouillée avant la Ligne Zéro")
+	ok(not game.shop_panel.available_items().has("carabine"), "carabine verrouillée au début")
 	var gold := Game.gold
 	ok(game.shop_panel.buy("pistolet"), "achat")
 	eq(Game.gold, gold - int(Content.item("pistolet")["price"]), "prix payé")

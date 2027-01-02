@@ -1,7 +1,8 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "fin_rallumer", "then": [{"cmd": "say", "who": "Passante", "text": "Il dessine en plein jour, maintenant. Il a mis du jaune partout. Il a fallu racheter du jaune."}, {"cmd": "end"}]},
-    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Passante", "text": "Ce matin, on s'est réveillés tous les deux en même temps. On ne savait pas quoi faire. On a pris le petit déjeuner."}, {"cmd": "end"}]},
-    {"cmd": "say", "who": "Passante", "text": "J'ai pris la formule à deux heures. Le matin pour le petit, le soir pour moi. On se croise."}
+    {"cmd": "if", "cond": "fin_ines", "then": [{"cmd": "say", "who": "Passante", "text": "HELIA a baissé ses prix. Il paraît qu'ils ont eu peur."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "Passante", "text": "Je marche au soleil depuis ce matin. Je n'ai nulle part où aller, et c'est merveilleux."}, {"cmd": "end"}]},
+    {"cmd": "if", "cond": "cle_nef", "then": [{"cmd": "say", "who": "Passante", "text": "Les publicités se sont tues d'un coup. J'avais oublié le bruit de la pluie."}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "Passante", "text": "Moi, j'ai l'abonnement Confort : deux heures de lumière par jour. C'est déjà ça."}
   ]
 }

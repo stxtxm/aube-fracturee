@@ -8,7 +8,7 @@ extends RefCounted
 
 const COMMON := ["id", "kind", "cell", "if", "size", "solid", "interact", "name", "prompt"]
 const KINDS := {
-	# Personnage animé (feuille 8×4 comme le héros). wander = rayon de balade en cases.
+	# Personnage animé (planche comme celle du héros). wander = rayon de balade en cases.
 	"npc": {"req": ["sprite"], "opt": ["facing", "wander", "portrait", "pitch"]},
 	# Étal : décor en deux couches (dos/devant) avec le marchand entre les deux.
 	"shop": {"req": ["shop", "keeper"], "opt": ["sprite"]},
@@ -16,11 +16,9 @@ const KINDS := {
 	"stele": {"req": [], "opt": ["sprite"]},
 	# Caisse : s'ouvre une fois (drapeau "chest:<id>").
 	"chest": {"req": [], "opt": ["item", "count", "gold", "sprite"]},
-	# Décor quelconque, éventuellement animé (loop = seules les premières images bouclent).
-	# Sans sprite : point d'intérêt invisible (porte, affiche, vue…).
-	"prop": {"req": [], "opt": ["sprite", "frames", "frame", "fps", "loop", "states", "glow", "light"]},
-	# Fissure gardée : décor animé spectaculaire, l'interaction lance son script.
-	"fracture": {"req": ["interact"], "opt": ["sprite", "frames", "fps", "glow", "light"]},
+	# Décor quelconque. states = image et halo selon des conditions ; span = gardien (planche
+	# de combat), large d'autant de cases. Sans sprite : point d'intérêt invisible (porte, vue…).
+	"prop": {"req": [], "opt": ["sprite", "states", "glow", "light", "span"]},
 	# Terminal d'information : affiche un texte.
 	"sign": {"req": ["text"], "opt": ["sprite"]},
 	# Passage vers la case « to » de la carte « map », en marchant vers « dir » (chevrons
@@ -31,18 +29,16 @@ const KINDS := {
 }
 
 const DEFAULT_SPRITES := {
-	"stele": "res://assets/props/borne.png",
-	"chest": "res://assets/props/caisse.png",
-	"fracture": "res://assets/props/fissure.png",
-	"shop": "res://assets/props/etal.png",
-	"sign": "res://assets/props/terminal.png",
+	"stele": "res://assets/props/borne.webp",
+	"chest": "res://assets/props/caisse.webp",
+	"shop": "res://assets/props/etal.webp",
+	"sign": "res://assets/props/terminal.webp",
 }
-const DEFAULT_FRAMES := {"stele": 4, "chest": 2, "fracture": 6, "shop": 2, "sign": 2}
 const EXIT_SPRITES := {
-	"up": "res://assets/props/sortie_haut.png",
-	"down": "res://assets/props/sortie_bas.png",
-	"left": "res://assets/props/sortie_gauche.png",
-	"right": "res://assets/props/sortie_droite.png",
+	"up": "res://assets/props/sortie_haut.webp",
+	"down": "res://assets/props/sortie_bas.webp",
+	"left": "res://assets/props/sortie_gauche.webp",
+	"right": "res://assets/props/sortie_droite.webp",
 }
 
 

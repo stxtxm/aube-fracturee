@@ -1,0 +1,21 @@
+{
+  "commands": [
+    {"cmd": "say", "who": "ines", "expr": "happy", "text": "Merci. J'espérais que tu dirais ça."},
+    {"cmd": "say", "who": "kael", "expr": "worried", "text": "Je ne veux pas que tu partes."},
+    {"cmd": "say", "who": "ines", "text": "Je ne pars pas loin. Demain matin, regarde vers l'est. Je te ferai signe."},
+    {"cmd": "flash", "color": "#fff3c4", "time": 1.5},
+    {"cmd": "picture", "id": "fin_soleil"},
+    {"cmd": "set_flag", "flag": "fin_soleil", "value": false},
+    {"cmd": "set_flag", "flag": "fin_ines", "value": false},
+    {"cmd": "set_flag", "flag": "fin_ensemble", "value": false},
+    {"cmd": "set_flag", "flag": "fin_soleil"},
+    {"cmd": "set_flag", "flag": "fin"},
+    {"cmd": "wait", "time": 0.8},
+    {"cmd": "say", "text": "Ce matin-là, le soleil s'est levé."},
+    {"cmd": "say", "text": "Les gens sont sortis en pyjama. Personne ne parlait."},
+    {"cmd": "say", "text": "Depuis, chaque jour, la première lumière entre par ma fenêtre. Je lui dis bonjour."},
+    {"cmd": "travel", "map": "souvenir", "to": [11, 12], "face": "up", "fade": false},
+    {"cmd": "picture", "id": null},
+    {"cmd": "call", "script": "generique"}
+  ]
+}

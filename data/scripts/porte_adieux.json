@@ -1,6 +1,7 @@
 {
   "commands": [
-    {"cmd": "if", "cond": "!dossier_lu", "then": [{"cmd": "say", "text": "Un clavier à quatre chiffres. Derrière, très bas, quelqu'un chante."}, {"cmd": "say", "who": "kael", "text": "Je ne sais même pas ce que je cherche. D'abord, son dossier."}, {"cmd": "end"}]},
-    {"cmd": "choice", "text": "Quatre chiffres. Derrière la porte, quelqu'un chante.", "options": [{"text": "0 3 1 6", "then": [{"cmd": "call", "script": "mauvais_code"}]}, {"text": "0 6 1 2", "then": [{"cmd": "sfx", "id": "door_open"}, {"cmd": "say", "text": "« Code accepté. Bienvenue à l'Unité des Adieux. Merci de parler bas. »"}, {"cmd": "set_flag", "flag": "adieux_ouverts"}]}, {"text": "0 6 1 6", "then": [{"cmd": "say", "text": "L'heure vraie. Le clavier hésite, comme s'il avait honte."}, {"cmd": "call", "script": "mauvais_code"}]}, {"text": "Laisser tomber", "then": []}]}
+    {"cmd": "sfx", "id": "ui_confirm"},
+    {"cmd": "say", "text": "La porte de la grande salle. Il faut un code à quatre chiffres."},
+    {"cmd": "choice", "who": "kael", "text": "Quel code ?", "options": [{"text": "1234", "then": [{"cmd": "call", "script": "mauvais_code"}]}, {"text": "0612", "then": [{"cmd": "sfx", "id": "door_open"}, {"cmd": "say", "text": "La porte s'ouvre."}, {"cmd": "set_flag", "flag": "porte_ouverte"}], "if": "dossier_lu"}, {"text": "Je ne connais pas le code.", "then": [{"cmd": "say", "text": "Le code est noté dans les archives, à l'ouest.", "if": "!dossier_lu"}]}]}
   ]
 }

@@ -1,6 +1,7 @@
 {
   "commands": [
-    {"cmd": "say", "who": "tomas", "text": "Chaque soir je redescends lui dire bonne nuit. Et je remonte. C'est ça, le plus dur. Je remonte.", "if": {"any": ["!fin", "fin_rallumer"]}},
-    {"cmd": "say", "who": "tomas", "text": "Elle est partie avec les autres, en comptant les marches. Je ne redescends plus. Ce soir, on dîne à l'heure.", "if": ["fin", "!fin_rallumer"]}
+    {"cmd": "if", "cond": "fin", "then": [{"cmd": "say", "who": "tomas", "expr": "happy", "text": "Ana a couru après son ombre tout l'après-midi. Elle n'en avait jamais vu.", "if": "!fin_ines"}, {"cmd": "say", "who": "tomas", "expr": "happy", "text": "On a une seule lampe, et on est deux à en profiter. Ça me va.", "if": "fin_ines"}, {"cmd": "end"}]},
+    {"cmd": "say", "who": "tomas", "expr": "happy", "text": "Hier soir, on a éteint la lumière et on s'est raconté des histoires."},
+    {"cmd": "say", "who": "tomas", "text": "Si tu as besoin de moi, Kael, je suis là. Je te dois ma fille."}
   ]
 }
